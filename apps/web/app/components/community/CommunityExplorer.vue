@@ -26,7 +26,12 @@ import CommunityFlowLayer from "~/components/community/CommunityFlowLayer.vue";
 import CommunityMemoryMarker from "~/components/community/CommunityMemoryMarker.vue";
 import { getCountryMemories } from "~/services/api/photo-contests";
 import type { CountryMemory } from "~/types/interfaces/photo-contests";
-const props = defineProps<{ countries: Country[]; revision: number }>();
+const props = defineProps<{
+  countries: Country[];
+  revision: number;
+  selectedCountryIso3: string | null;
+}>();
+const emit = defineEmits<{ 'update:selected-country-iso3': [iso3: string | null] }>();
 const config = useRuntimeConfig();
 const { data: memories } = await useAsyncData<CountryMemory[]>("community-memories",
   () => getCountryMemories(config.public.apiBase), { server: false, default: () => [] });
@@ -35,13 +40,17 @@ const hoveredIso3 = ref<string | null>(null);
 const previewPosition = ref({ left: 12, top: 12 });
 const year = ref<number>(new Date().getUTCFullYear());
 const mode = ref<CommunityMapMode>("travelers");
-const selectedIso3 = ref<string | null>(null);
+const selectedIso3 = computed<string | null>({
+  get: () => props.selectedCountryIso3,
+  set: (iso3) => emit('update:selected-country-iso3', iso3),
+});
 const panelIso3 = ref<string | null>(null);
 const mapStageElement = ref<HTMLElement | null>(null);
 const countryDetails = shallowRef(new Map<string, CommunityCountryExplorer>());
 const countryDetailLoading = ref(false);
 const countryDetailFailed = ref(false);
 let countryDetailController: AbortController | null = null;
+let countryDetailRequest = 0;
 const { data, status, error, refresh } =
   await useAsyncData<CommunityStatistics>(
     computed<string>(() => `community-countries-${year.value}`),
@@ -130,6 +139,7 @@ async function loadCountryDetail(iso3: string, force = false): Promise<void> {
       return;
     }
   }
+  const request = ++countryDetailRequest;
   countryDetailController?.abort();
   const controller = new AbortController();
   countryDetailController = controller;
@@ -137,7 +147,7 @@ async function loadCountryDetail(iso3: string, force = false): Promise<void> {
   countryDetailFailed.value = false;
   try {
     const detail = await getCommunityCountryExplorer(config.public.apiBase, iso3, controller.signal);
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted || request !== countryDetailRequest || panelIso3.value !== iso3) return;
     countryDetails.value = new Map(countryDetails.value).set(iso3, detail);
   } catch {
     if (!controller.signal.aborted) countryDetailFailed.value = true;
@@ -283,6 +293,7 @@ onBeforeUnmount(() => countryDetailController?.abort());
         @close="closeCountryPanel"
       />
     </div>
+    <slot name="atlas" />
     <p class="mobile-map-note">
       Faites glisser la carte ou utilisez la recherche pour choisir un
       pays.<span v-if="mode === 'flows'">

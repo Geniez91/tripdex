@@ -91,20 +91,23 @@ function selectCity(cityId: string): void {
             </div>
           </template>
         </WorldMap>
-        <p v-if="ownerLoading" class="muted" role="status">
-          Chargement de vos villes visit&eacute;es&hellip;
-        </p>
-        <p v-else-if="ownerFailed" class="muted" role="status">
-          Vos villes visit&eacute;es ne sont pas disponibles pour le moment.
-          <button
-            class="text-button"
-            type="button"
-            @click="reloadOwnerVisits()"
-          >
-            R&eacute;essayer
-          </button>
-        </p>
-        <ul class="country-atlas-list" aria-label="Villes prises en charge">
+        <section v-if="authenticated" class="country-atlas-personal" aria-labelledby="my-exploration-title">
+          <h3 id="my-exploration-title">Mon exploration</h3>
+          <p v-if="ownerLoading" class="muted" role="status">
+            Chargement de vos villes visit&eacute;es&hellip;
+          </p>
+          <p v-else-if="ownerFailed" class="muted" role="status">
+            Vos villes visit&eacute;es ne sont pas disponibles pour le moment.
+            <button class="text-button" type="button" @click="reloadOwnerVisits()">R&eacute;essayer</button>
+          </p>
+          <p v-else-if="ownerVisits?.length" class="muted">
+            {{ ownerVisits.length === 1 ? "Une ville explicitement visit&eacute;e est enregistr&eacute;e ici." : ownerVisits.length + " villes explicitement visit&eacute;es sont enregistr&eacute;es ici." }}
+          </p>
+          <p v-else class="muted">Aucune ville explicitement visit&eacute;e n&apos;est encore enregistr&eacute;e pour ce pays.</p>
+        </section>
+        <section class="country-atlas-cities" aria-labelledby="country-atlas-cities-title">
+          <h3 id="country-atlas-cities-title">Villes</h3>
+          <ul class="country-atlas-list" aria-label="Villes prises en charge">
           <li v-for="city in atlasCities" :key="city.id">
             <button
               type="button"
@@ -125,13 +128,22 @@ function selectCity(cityId: string): void {
               </small>
             </button>
           </li>
-        </ul>
+          </ul>
+        </section>
       </template>
     </template>
   </section>
 </template>
 
 <style scoped>
+.country-atlas-personal,
+.country-atlas-cities {
+  margin-top: 18px;
+}
+.country-atlas-personal h3,
+.country-atlas-cities h3 {
+  margin: 0 0 8px;
+}
 .country-atlas-list {
   display: grid;
   gap: 6px;

@@ -164,11 +164,15 @@ test('Community Explorer click state opens panel, requests detail once and prese
   const exposed = ts.transpileModule(`(async () => { ${script}\n return { selectCountry, closeCountryPanel, setHoveredCountry, selectedIso3, panelIso3, hoveredIso3, panelDetail }; })()`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
+  const componentProps = Vue.reactive({ countries: [country], revision: 0, selectedCountryIso3: null });
   const scope = Vue.effectScope();
   const statePromise = scope.run(() => vm.runInNewContext(exposed, {
     ...Vue,
     AbortController,
-    defineProps: () => ({ countries: [country], revision: 0 }),
+    defineProps: () => componentProps,
+    defineEmits: () => (event, value) => {
+      if (event === 'update:selected-country-iso3') componentProps.selectedCountryIso3 = value;
+    },
     useRuntimeConfig: () => ({ public: { apiBase: 'https://api.test' } }),
     useAsyncData: async key => {
       const value = typeof key === 'string' ? key : key.value;

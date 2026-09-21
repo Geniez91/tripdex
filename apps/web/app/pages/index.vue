@@ -37,6 +37,10 @@ const {
 );
 const savedTrip = ref<CreatedTrip | null>(null);
 const communityRevision = ref(0);
+const selectedCountryIso3 = ref<string | null>(null);
+const selectedCountry = computed<Country | null>(() =>
+  countries.value.find((country) => country.iso3 === selectedCountryIso3.value) ?? null,
+);
 const visitedIso3 = computed<string[]>(() =>
   visited.value.map((country) => country.iso3),
 );
@@ -122,9 +126,17 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
         </div>
         <CommunityExplorer
           v-if="!personalMap"
+          v-model:selected-country-iso3="selectedCountryIso3"
           :countries="countries"
           :revision="communityRevision"
-        />
+        >
+          <template #atlas>
+            <CountryAtlasExperience
+              v-if="selectedCountry"
+              :country="selectedCountry"
+            />
+          </template>
+        </CommunityExplorer>
         <div class="map-footer">
           <template>
             <span class="footer-symbol" aria-hidden="true"
@@ -155,10 +167,6 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
           <span class="log-rule" aria-hidden="true" />
         </div>
         <div>
-          <SupportedCitiesBrowser
-            :countries="countries"
-            :loading="countriesStatus === 'pending' || countriesStatus === 'idle'"
-          />
           <div v-if="countriesError" class="feedback error" role="alert">
             Impossible de charger les pays.
             <button class="text-button" @click="refreshCountries()">
