@@ -108,6 +108,8 @@ test("tiny and wide geometries produce finite bounded focus", () => {
  test("country selection uses projected GeoJSON and keeps overlays in the camera layer", async () => {
   // Arrange
   const { geoNaturalEarth1, geoPath } = await import('d3-geo');
+  const createWorldProjection = viewport => geoNaturalEarth1().fitExtent([[0, 0], [viewport.width, viewport.height]], { type: 'Sphere' });
+  const projectCityCoordinates = (projection, longitude, latitude) => (Number.isFinite(longitude) && Number.isFinite(latitude) ? projection([longitude, latitude]) : null);
   const { parse } = await import('@vue/compiler-sfc');
   const Vue = await import('vue');
   const source = readFileSync(new URL('../../app/components/WorldMap.vue', import.meta.url), 'utf8');
@@ -120,7 +122,7 @@ test("tiny and wide geometries produce finite bounded focus", () => {
   }).outputText;
   const emitted = [];
   // Act
-  const state = await vm.runInNewContext(body, { ...Vue, ...module.exports, geoNaturalEarth1, geoPath,
+  const state = await vm.runInNewContext(body, { ...Vue, ...module.exports, geoNaturalEarth1, geoPath, createWorldProjection, projectCityCoordinates,
     geoGraticule10: () => ({ type: 'MultiLineString', coordinates: [] }),
     defineProps: () => props, defineEmits: () => (...args) => emitted.push(args),
     useAsyncData: async () => ({ data: Vue.ref({ features: [feature] }), error: Vue.ref(null), status: Vue.ref('success'), refresh() {} }),

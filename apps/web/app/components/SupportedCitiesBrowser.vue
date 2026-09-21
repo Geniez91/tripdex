@@ -28,7 +28,7 @@ const selectedCountry = computed<Country | null>(() =>
         </option>
       </select>
     </label>
-    <CountrySupportedCities :country="selectedCountry" />
+    <CountryAtlas :country="selectedCountry" />
   </section>
 </template>
 

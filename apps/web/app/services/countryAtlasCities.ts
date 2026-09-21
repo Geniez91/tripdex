@@ -1,0 +1,26 @@
+import type { City } from "~/types/tripdex";
+import type {
+  ICountryAtlasCity,
+  IVisitedCityFact,
+} from "~/types/interfaces/city-exploration";
+
+export function mergeCountryAtlasCities(
+  cities: City[],
+  visitedCities: IVisitedCityFact[] | null,
+): ICountryAtlasCity[] {
+  const visitsByCityId = new Map(
+    (visitedCities ?? []).map((city) => [city.cityId, city.visitCount]),
+  );
+  return cities.map((city) => {
+    const visitCount = visitsByCityId.get(city.id);
+    return visitCount === undefined ? city : { ...city, visitCount };
+  });
+}
+export function reconcileCountryAtlasSelection(
+  selectedCityId: string | null,
+  cities: ICountryAtlasCity[],
+): string | null {
+  return selectedCityId && cities.some((city) => city.id === selectedCityId)
+    ? selectedCityId
+    : null;
+}

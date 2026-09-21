@@ -1,0 +1,254 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+import * as Vue from "vue";
+import { compileScript, parse } from "@vue/compiler-sfc";
+
+const appRoot = new URL("../../app/", import.meta.url);
+const readApp = (path) => readFileSync(new URL(path, appRoot), "utf8");
+
+function loadModule(path, dependencies = {}) {
+  const module = { exports: {} };
+  vm.runInNewContext(
+    ts.transpileModule(readApp(path), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    }).outputText,
+    {
+      module,
+      exports: module.exports,
+      require: (name) => dependencies[name] ?? {},
+      ...dependencies,
+    },
+  );
+  return module.exports;
+}
+
+test("owner visited-city API service scopes and encodes countryId", async () => {
+  let request;
+  const api = {
+    get: async (...args) => {
+      request = args;
+      return { countryId: "country/id", visitedCities: [] };
+    },
+  };
+  const service = loadModule("services/api/city-exploration.ts");
+  const controller = new AbortController();
+
+  await service.getVisitedCities(api, "country/id", controller.signal);
+
+  assert.equal(request[0], "/me/visited-cities?countryId=country%2Fid");
+  assert.equal(request[1].signal, controller.signal);
+});
+
+test("Country Atlas merges only explicit owner visit facts into supported cities", () => {
+  const atlas = loadModule("services/countryAtlasCities.ts");
+  const cities = [
+    {
+      id: "city-visited",
+      countryId: "country-a",
+      name: "Visited",
+      slug: "visited",
+    },
+    {
+      id: "city-supported",
+      countryId: "country-a",
+      name: "Supported",
+      slug: "supported",
+    },
+  ];
+
+  const anonymous = atlas.mergeCountryAtlasCities(cities, null);
+  const owner = atlas.mergeCountryAtlasCities(cities, [
+    { cityId: "city-visited", visitCount: 2 },
+  ]);
+
+  assert.equal(anonymous[0].visitCount, undefined);
+  assert.equal(anonymous[1].visitCount, undefined);
+  assert.equal(owner[0].visitCount, 2);
+  assert.equal(owner[1].visitCount, undefined);
+});
+
+test("owner visit request keeps the latest country when an earlier response resolves late", async () => {
+  const requests = [];
+  const service = {
+    getVisitedCities: (_api, countryId, signal) =>
+      new Promise((resolve, reject) => {
+        requests.push({ countryId, signal, resolve, reject });
+      }),
+  };
+  const countryId = Vue.ref("country-a");
+  const authenticated = Vue.ref(true);
+  const scope = Vue.effectScope();
+  const state = scope.run(() => {
+    const module = { exports: {} };
+    vm.runInNewContext(
+      ts.transpileModule(readApp("composables/useCountryAtlasOwnerVisits.ts"), {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      }).outputText,
+      {
+        module,
+        exports: module.exports,
+        require: (name) =>
+          name === "~/services/api/city-exploration" ? service : {},
+        ref: Vue.ref,
+        watch: Vue.watch,
+        onBeforeUnmount: () => {},
+        AbortController,
+      },
+    );
+    return module.exports.useCountryAtlasOwnerVisits(
+      countryId,
+      authenticated,
+      {},
+    );
+  });
+  try {
+    assert.equal(requests[0].countryId, "country-a");
+    countryId.value = "country-b";
+    await Vue.nextTick();
+    assert.equal(requests[0].signal.aborted, true);
+    assert.equal(requests[1].countryId, "country-b");
+    requests[1].resolve({
+      countryId: "country-b",
+      visitedCities: [{ cityId: "city-b", visitCount: 1 }],
+    });
+    await Promise.resolve();
+    await Vue.nextTick();
+    requests[0].resolve({
+      countryId: "country-a",
+      visitedCities: [{ cityId: "city-a", visitCount: 1 }],
+    });
+    await Promise.resolve();
+    await Vue.nextTick();
+    assert.deepEqual(JSON.parse(JSON.stringify(state.visits.value)), [
+      { cityId: "city-b", visitCount: 1 },
+    ]);
+    assert.equal(state.loading.value, false);
+
+    authenticated.value = false;
+    await Vue.nextTick();
+    assert.equal(state.visits.value, null);
+    assert.equal(state.loading.value, false);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("owner visit request reports a recoverable error without classifying cities", async () => {
+  let rejectRequest;
+  const countryId = Vue.ref("country-a");
+  const authenticated = Vue.ref(true);
+  const scope = Vue.effectScope();
+  const state = scope.run(() => {
+    const module = { exports: {} };
+    vm.runInNewContext(
+      ts.transpileModule(readApp("composables/useCountryAtlasOwnerVisits.ts"), {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      }).outputText,
+      {
+        module,
+        exports: module.exports,
+        require: (name) =>
+          name === "~/services/api/city-exploration"
+            ? {
+                getVisitedCities: () =>
+                  new Promise((_resolve, reject) => {
+                    rejectRequest = reject;
+                  }),
+              }
+            : {},
+        ref: Vue.ref,
+        watch: Vue.watch,
+        onBeforeUnmount: () => {},
+        AbortController,
+      },
+    );
+    return module.exports.useCountryAtlasOwnerVisits(
+      countryId,
+      authenticated,
+      {},
+    );
+  });
+  try {
+    rejectRequest(new Error("offline"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await Vue.nextTick();
+    assert.equal(state.failed.value, true);
+    assert.equal(state.visits.value, null);
+  } finally {
+    scope.stop();
+  }
+});
+test("city coordinate projection returns finite points across hemispheres", async () => {
+  const d3 = await import("d3-geo");
+  const projection = loadModule("services/cityMapProjection.ts", {
+    "d3-geo": d3,
+  }).createWorldProjection({ width: 1000, height: 500 });
+  const { projectCityCoordinates } = loadModule(
+    "services/cityMapProjection.ts",
+    { "d3-geo": d3 },
+  );
+  const cities = [
+    projectCityCoordinates(projection, 2.3522, 48.8566),
+    projectCityCoordinates(projection, 139.6917, 35.6895),
+    projectCityCoordinates(projection, 151.2093, -33.8688),
+  ];
+
+  for (const point of cities) {
+    assert.ok(point);
+    assert.ok(Number.isFinite(point[0]) && Number.isFinite(point[1]));
+  }
+  assert.notDeepEqual(cities[0], cities[1]);
+  assert.notDeepEqual(cities[1], cities[2]);
+  assert.equal(projectCityCoordinates(projection, undefined, 48.8566), null);
+});
+
+test("Country Atlas selection is reconciled against the selected country city list", () => {
+  const atlas = loadModule("services/countryAtlasCities.ts");
+  const currentCities = [
+    { id: "city-a", countryId: "country-a", name: "A", slug: "a" },
+  ];
+
+  assert.equal(
+    atlas.reconcileCountryAtlasSelection("city-a", currentCities),
+    "city-a",
+  );
+  assert.equal(atlas.reconcileCountryAtlasSelection("city-a", []), null);
+  assert.equal(atlas.reconcileCountryAtlasSelection(null, currentCities), null);
+});
+
+test("Country Atlas components compile with accessible neutral marker semantics", () => {
+  for (const path of [
+    "components/CountryAtlas.vue",
+    "components/CountryAtlasCityMarkers.vue",
+    "components/SupportedCitiesBrowser.vue",
+    "components/WorldMap.vue",
+  ]) {
+    const source = readApp(path);
+    const { descriptor, errors } = parse(source);
+    assert.deepEqual(errors, []);
+    assert.doesNotThrow(() =>
+      compileScript(descriptor, { id: path, inlineTemplate: true }),
+    );
+  }
+
+  const atlas = readApp("components/CountryAtlas.vue");
+  const markers = readApp("components/CountryAtlasCityMarkers.vue");
+  assert.match(atlas, /@click="selectCity\(city\.id\)"/);
+  assert.match(atlas, /@select="selectCity"/);
+  assert.match(atlas, /Aucune ville prise en charge/);
+  assert.match(markers, /Ville prise en charge/);
+  assert.ok(markers.includes("Ville visit\\u00e9e"));
+  assert.doesNotMatch(`${atlas}\n${markers}`, /completion|remaining|X\/Y/i);
+});

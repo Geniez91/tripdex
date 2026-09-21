@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { geoGraticule10, geoNaturalEarth1, geoPath } from "d3-geo";
+import { geoGraticule10, geoPath } from "d3-geo";
 import type { FeatureCollection, Geometry } from "geojson";
 import type {
   MapProperties,
@@ -9,6 +9,10 @@ import type {
 import type { Country } from "~/types/tripdex";
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
 import { getWorldGeometry } from "~/services/api/geography";
+import {
+  createWorldProjection,
+  projectCityCoordinates,
+} from "~/services/cityMapProjection";
 import {
   type MapZoomTransform,
   fitMapBounds,
@@ -119,13 +123,7 @@ const countryByIso3 = computed<Map<string, Country>>(
 const activeCountry = computed<Country | undefined>(() =>
   shown.value?.iso3 ? countryByIso3.value.get(shown.value.iso3) : undefined,
 );
-const projection = computed(() => geoNaturalEarth1().fitExtent(
-  [
-    [0, 0],
-    [viewport.value.width, viewport.value.height],
-  ],
-  { type: "Sphere" },
-));
+const projection = computed(() => createWorldProjection(viewport.value));
 const path = computed(() => geoPath(projection.value).digits(2));
 const outline = computed(() => path.value({ type: "Sphere" }) ?? "");
 const graticule = computed(() => path.value(geoGraticule10()) ?? "");
@@ -153,6 +151,9 @@ const anchors = computed<Map<string, [number, number]>>(
       }),
     ),
 );
+function projectCoordinates(longitude: number | undefined, latitude: number | undefined): [number, number] | null {
+  return projectCityCoordinates(projection.value, longitude, latitude);
+}
 function drawRoute(originIso3: string, destinationIso3: string): string {
   const origin = anchors.value.get(originIso3);
   const destination = anchors.value.get(destinationIso3);
@@ -377,7 +378,7 @@ function countryState(iso3: string | null): string {
               </title>
             </circle>
           </template>
-          <slot name="annotations" :anchors="anchors" :zoom="zoom" :camera="renderedZoomTransform" :select-country="selectIso3" />
+          <slot name="annotations" :anchors="anchors" :zoom="zoom" :camera="renderedZoomTransform" :select-country="selectIso3" :project-coordinates="projectCoordinates" />
         </g>
       </svg>
     </div>
