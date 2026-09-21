@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { TripsController } from './trips.controller.js';
 import { VisitedCountriesController } from './visited-countries.controller.js';
+import { VisitedCitiesController } from './visited-cities.controller.js';
 import { TripsJournalController } from './trips.journal.controller.js';
 import { TripsService } from './trips.service.js';
 import { CoverStorageService } from './cover-storage.service.js';
@@ -18,6 +19,7 @@ import { ProgressionService } from './progression/progression.service.js';
   controllers: [
     TripsController,
     VisitedCountriesController,
+    VisitedCitiesController,
     TripsJournalController,
     TripCoversController,
     ProgressionController,

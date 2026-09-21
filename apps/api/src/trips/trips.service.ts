@@ -9,6 +9,7 @@ import type {
   ICountryResponseDto,
   ITripResponseDto,
 } from './dto/trip-response.dto.js';
+import type { IVisitedCitiesResponseDto } from './dto/visited-city-response.dto.js';
 import { TripMapper } from './mappers/trip.mapper.js';
 import { TripRepository } from './repositories/trip.repository.js';
 import type { ITripRecord } from './types/trip-records.js';
@@ -61,6 +62,14 @@ export class TripsService {
   async visitedCountries(userId: string): Promise<ICountryResponseDto[]> {
     const countries = await this.trips.findVisitedCountries(userId);
     return countries.map((country) => TripMapper.toCountryDto(country));
+  }
+
+  async visitedCities(
+    userId: string,
+    countryId: string,
+  ): Promise<IVisitedCitiesResponseDto> {
+    const visitedCities = await this.trips.findVisitedCities(userId, countryId);
+    return { countryId, visitedCities };
   }
 
   private async toResponse(

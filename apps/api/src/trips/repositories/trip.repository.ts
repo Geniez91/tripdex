@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
 import type { ICreateTripDto } from '../dto/create-trip.dto.js';
+import type { IVisitedCityRecord } from '../types/visited-city-record.js';
 import type {
   ICityRecord,
   ICountryRecord,
@@ -143,5 +144,30 @@ export class TripRepository {
       .select('id', 'iso2', 'iso3', 'name', 'slug', 'continentCode')
       .orderBy((country) => country.name.asc())
       .all();
+  }
+  async findVisitedCities(
+    userId: string,
+    countryId: string,
+  ): Promise<IVisitedCityRecord[]> {
+    const plan = this.database.client.raw.sql`
+      SELECT trip_city."cityId" AS "cityId", COUNT(DISTINCT trip.id) AS "visitCount"
+      FROM public."tripCity" trip_city
+      INNER JOIN public.trip trip ON trip.id = trip_city."tripId"
+      INNER JOIN public.city city ON city.id = trip_city."cityId"
+      WHERE trip."userId" = ${userId}
+        AND city."countryId" = ${countryId}
+      GROUP BY trip_city."cityId"
+      ORDER BY trip_city."cityId" ASC
+    `
+      .returnsRow({
+        cityId: 'pg/text@1',
+        visitCount: 'pg/int8number@1',
+      })
+      .build();
+    const cities: IVisitedCityRecord[] = [];
+    for await (const city of this.database.client.runtime().query(plan)) {
+      cities.push(city);
+    }
+    return cities;
   }
 }

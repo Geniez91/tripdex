@@ -26,6 +26,7 @@ describe('Milestone HTTP contract', () => {
   const userId = jest.fn<() => Promise<string>>();
   const create = jest.fn<TripsService['create']>();
   const visited = jest.fn<TripsService['visitedCountries']>();
+  const visitedCities = jest.fn<TripsService['visitedCities']>();
   const journal = jest.fn<TripsService['journal']>();
   const detail = jest.fn<TripsService['detail']>();
   const progressionForUser = jest.fn<ProgressionService['forUser']>();
@@ -58,7 +59,7 @@ describe('Milestone HTTP contract', () => {
       .overrideProvider(CountriesService)
       .useValue({ list: () => [country] })
       .overrideProvider(TripsService)
-      .useValue({ create, visitedCountries: visited, journal, detail })
+      .useValue({ create, visitedCountries: visited, visitedCities, journal, detail })
       .overrideProvider(ProgressionService)
       .useValue({ forUser: progressionForUser })
       .overrideProvider(AchievementsService)
@@ -71,6 +72,10 @@ describe('Milestone HTTP contract', () => {
     jest.clearAllMocks();
     userId.mockResolvedValue('current-user');
     visited.mockResolvedValue([country]);
+    visitedCities.mockResolvedValue({
+      countryId: country.id,
+      visitedCities: [{ cityId: 'city-tokyo', visitCount: 2 }],
+    });
     create.mockResolvedValue({
       id: 'new-trip',
       title: 'Japan 2026',
@@ -185,6 +190,23 @@ describe('Milestone HTTP contract', () => {
       .expect([country]);
     expect(visited).toHaveBeenCalledWith('current-user');
   });
+  it('scopes explicit city visits to the current user and requested country', async () => {
+    await request(app.getHttpServer())
+      .get('/me/visited-cities')
+      .set('Authorization', 'Bearer test-token')
+      .query({ countryId: country.id })
+      .expect(200)
+      .expect({ countryId: country.id, visitedCities: [{ cityId: 'city-tokyo', visitCount: 2 }] });
+    expect(visitedCities).toHaveBeenCalledWith('current-user', country.id);
+  });
+  it('rejects owner city visits without a country scope', async () => {
+    await request(app.getHttpServer())
+      .get('/me/visited-cities')
+      .set('Authorization', 'Bearer test-token')
+      .expect(400);
+    expect(visitedCities).not.toHaveBeenCalled();
+  });
+
   it('serves progression only for the authenticated user', async () => {
     await request(app.getHttpServer())
       .get('/me/progression')
@@ -234,6 +256,7 @@ describe('Milestone HTTP contract', () => {
     userId.mockRejectedValue(new UnauthorizedException());
     await request(app.getHttpServer()).post('/trips').send(payload).expect(401);
     await request(app.getHttpServer()).get('/me/visited-countries').expect(401);
+    await request(app.getHttpServer()).get('/me/visited-cities').query({ countryId: country.id }).expect(401);
     await request(app.getHttpServer()).get('/me/progression').expect(401);
     await request(app.getHttpServer()).get('/me/achievements').expect(401);
     expect(create).not.toHaveBeenCalled();
