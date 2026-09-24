@@ -88,3 +88,16 @@ npm run data:analyze:city-identities -- --publication /tmp/city-publication-revi
 
 The command never assigns UUIDs, modifies `cities.json`, or seeds a database.
 Unresolved collisions deliberately leave publication materialization blocked.
+
+## City slug collision review
+
+Generate the collision queue only after preparing a publication artifact from the
+checksum-pinned GeoNames input:
+
+```sh
+npm run data:prepare:city-slug-collision-review -- --publication /tmp/city-publication-review.json --output /tmp/city-slug-collision-review.json
+```
+
+The generated queue is deterministic review evidence. It includes source and
+canonical identity context, admin codes, and pairwise Haversine distances; it
+makes no duplicate, slug, or publication decision.
