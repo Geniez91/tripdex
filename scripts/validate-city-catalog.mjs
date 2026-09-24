@@ -44,7 +44,7 @@ export function validateCityCatalog({ countries, cities, candidates = null }) {
     ensure(Number.isInteger(city.geonamesId) && city.geonamesId > 0, `Invalid GeoNames id: ${city.id}.`);
     ensure(!geonamesIds.has(city.geonamesId), `Duplicate GeoNames id: ${city.geonamesId}.`);
     geonamesIds.add(city.geonamesId);
-    ensure(["national-capital", "legacy-non-capital"].includes(city.catalogReason), `Invalid catalog reason: ${city.id}.`);
+    ensure(["national-capital", "legacy-non-capital", "conservative-publication"].includes(city.catalogReason), `Invalid catalog reason: ${city.id}.`);
   }
   for (const [id, iso2, slug] of LEGACY_CITY_IDENTITIES) {
     ensure(

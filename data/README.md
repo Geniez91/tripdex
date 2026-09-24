@@ -69,3 +69,22 @@ are represented by points. Small polygons receive larger interactive markers
 in the Vue component. Boundaries follow the upstream dataset; the map is not a
 statement about sovereignty. ISO membership and a geographic polygon are
 separate concepts, so no country is assigned by approximate name matching.
+
+## City identity materialization
+
+`cities.json` is the authoritative registry for published TripDex City IDs and
+country-scoped slugs. New GeoNames-backed candidates receive an opaque UUID only
+when a reviewed publication result is written into that catalog. The UUID is not
+derived from GeoNames or another provider.
+
+`city-catalog-slug-overrides.json` holds the small, explicit editorial choices
+needed when a proposed source-name slug collides within a country. Entries are
+keyed by GeoNames ID and must name a unique semantic slug. Analyze a temporary
+conservative publication artifact before materialization with:
+
+```sh
+npm run data:analyze:city-identities -- --publication /tmp/city-publication-review.json --output /tmp/city-identity-analysis.json
+```
+
+The command never assigns UUIDs, modifies `cities.json`, or seeds a database.
+Unresolved collisions deliberately leave publication materialization blocked.
