@@ -101,3 +101,16 @@ npm run data:prepare:city-slug-collision-review -- --publication /tmp/city-publi
 The generated queue is deterministic review evidence. It includes source and
 canonical identity context, admin codes, and pairwise Haversine distances; it
 makes no duplicate, slug, or publication decision.
+
+## GeoNames administrative context
+
+`cityAdministrativeNames` pins the offline GeoNames `admin1CodesASCII.txt` and
+`admin2Codes.txt` reference inputs. Generate temporary semantic collision evidence
+from a pinned publication artifact with:
+
+```sh
+npm run data:analyze:semantic-city-slugs -- --publication /tmp/city-publication.json --admin1 /path/admin1CodesASCII.txt --admin2 /path/admin2Codes.txt --output /tmp/semantic-city-slugs.json
+```
+
+Administrative names only propose first-materialization slugs; persisted catalog
+slugs remain authoritative and are never updated from a later GeoNames download.
