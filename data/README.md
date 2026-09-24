@@ -119,5 +119,18 @@ from a pinned publication artifact with:
 npm run data:analyze:semantic-city-slugs -- --publication /tmp/city-publication.json --admin1 /path/admin1CodesASCII.txt --admin2 /path/admin2Codes.txt --output /tmp/semantic-city-slugs.json
 ```
 
+
+## Semantic identity preflight
+
+Run the deterministic, no-UUID first-materialization preflight against a pinned
+publication artifact and pinned administrative inputs:
+
+```sh
+npm run data:preflight:city-identities -- --publication /tmp/city-publication.json --admin1 /path/admin1CodesASCII.txt --admin2 /path/admin2Codes.txt --output /tmp/city-identity-preflight.json
+```
+
+It classifies each candidate as `EXISTING`, `BASE`, `ADMIN1`, `ADMIN1_ADMIN2`,
+`OVERRIDE`, or `BLOCKED`. Unresolved semantic groups and final country-scoped
+slug collisions remain outside automatic materialization; no UUIDs are generated.
 Administrative names only propose first-materialization slugs; persisted catalog
 slugs remain authoritative and are never updated from a later GeoNames download.

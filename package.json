@@ -22,6 +22,7 @@
     "data:prepare:cities": "node scripts/prepare-city-candidates.mjs",
     "data:prepare:city-publication": "node scripts/prepare-conservative-city-publication.mjs",
     "data:analyze:city-identities": "node scripts/materialize-city-identities.mjs",
+    "data:preflight:city-identities": "node scripts/preflight-city-identities.mjs",
     "data:prepare:city-slug-collision-review": "node scripts/prepare-city-slug-collision-review.mjs",
     "data:analyze:semantic-city-slugs": "node scripts/analyze-semantic-city-slugs.mjs",
     "data:validate:cities": "node scripts/validate-city-catalog.mjs"

@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { citySlug, analyzeCityIdentityMaterialization } from "./materialize-city-identities.mjs";
+import { analyzeCityIdentityMaterialization, semanticSlugGroupProposal } from "./materialize-city-identities.mjs";
 import {
   parseGeoNamesAdmin1,
   parseGeoNamesAdmin2,
@@ -10,27 +10,10 @@ import {
 } from "./geonames-administrative-context.mjs";
 
 function ensure(condition, message) { if (!condition) throw new Error(message); }
-function candidateAdminName(mapping) {
-  if (!mapping) return null;
-  return citySlug(mapping.name) || citySlug(mapping.asciiname) || null;
-}
-function proposedSlug(base, names) {
-  return names.every(Boolean) ? `${base}-${names.join("-")}` : null;
-}
-function unique(values) { return new Set(values).size === values.length; }
-function groupProposal(records, admin1Mappings, admin2Mappings) {
-  const contexts = records.map((record) => ({ record, ...resolveAdministrativeContext(record, admin1Mappings, admin2Mappings) }));
-  const admin1Proposals = contexts.map(({ record, admin1 }) => proposedSlug(record.slug, [candidateAdminName(admin1)]));
-  if (admin1Proposals.every(Boolean) && unique(admin1Proposals)) return { method: "admin1", contexts, proposals: admin1Proposals };
-  const admin2Proposals = contexts.map(({ record, admin1, admin2 }) => proposedSlug(record.slug, [candidateAdminName(admin1), candidateAdminName(admin2)]));
-  if (admin2Proposals.every(Boolean) && unique(admin2Proposals)) return { method: "admin1-admin2", contexts, proposals: admin2Proposals };
-  const available = admin1Proposals.filter(Boolean).length + admin2Proposals.filter(Boolean).length;
-  return { method: "unresolved", partialEvidence: available > 0, contexts, proposals: admin2Proposals, admin1Proposals };
-}
 export function analyzeSemanticCitySlugs({ cities, publicationCandidates, overrides, admin1Mappings, admin2Mappings }) {
   const identity = analyzeCityIdentityMaterialization({ cities, publicationCandidates, overrides });
   const groups = identity.slugCollisionGroups.map((records) => {
-    const result = groupProposal(records, admin1Mappings, admin2Mappings);
+    const result = semanticSlugGroupProposal(records, admin1Mappings, admin2Mappings);
     return {
       countryIso2: records[0].countryIso2,
       slug: records[0].slug,
