@@ -20,6 +20,7 @@
     "db:verify": "npm run db:verify --workspace=api",
     "data:prepare": "node scripts/prepare-geography.mjs",
     "data:prepare:cities": "node scripts/prepare-city-candidates.mjs",
+    "data:prepare:city-publication": "node scripts/prepare-conservative-city-publication.mjs",
     "data:validate:cities": "node scripts/validate-city-catalog.mjs"
   }
 }

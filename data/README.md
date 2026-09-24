@@ -30,6 +30,20 @@ metadata must retain the stated GeoNames attribution. Prepared candidates start 
 a published national-capital city, or `rejected` when it does not. Candidates may
 remain unreviewed or rejected and never need to appear in `cities.json`.
 
+## Conservative publication review
+
+`data/city-catalog-pplx-reviews.json` contains deliberate `KEEP` or `REJECT`
+decisions keyed by GeoNames ID. New PPLX candidates without a decision remain
+pending and are excluded from the publication set. Generate a temporary review
+artifact from the pinned input with:
+
+```sh
+npm run data:prepare:city-publication -- --input /path/to/cities15000.txt --output /tmp/city-publication-review.json
+```
+
+The output is deterministic review evidence; it does not modify `cities.json`,
+seed a database, or publish candidates.
+
 When a reviewed exception is absent from `cities15000`, pass a small local
 JSON supplemental file with a `records` array. Each record supplies the same
 review fields used by the output (`geonamesId`, name/asciiname, country ISO-2,
