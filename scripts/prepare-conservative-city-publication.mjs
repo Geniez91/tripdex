@@ -7,9 +7,10 @@ import {
   verifyGeoNamesInput,
 } from "./prepare-city-candidates.mjs";
 
-export const CITY_PUBLICATION_SELECTOR_VERSION = "1";
+export const CITY_PUBLICATION_SELECTOR_VERSION = "2";
 
 const DEFAULT_DECISIONS_PATH = "data/city-catalog-pplx-reviews.json";
+const DEFAULT_RECONCILIATIONS_PATH = "data/city-catalog-source-reconciliations.json";
 const DEFAULT_GEOGRAPHY_SOURCES_PATH = "data/geography-sources.json";
 const REVIEW_DECISIONS = new Set(["KEEP", "REJECT"]);
 
@@ -68,11 +69,90 @@ export function validatePplxReviewDecisions(decisions, reviewCandidates) {
   return decisionsByGeoNamesId;
 }
 
+export function validateSourceReconciliations({
+  reconciliations,
+  baselineRows,
+  publicationRows,
+  canonicalGeoNamesIds,
+}) {
+  ensure(Array.isArray(reconciliations), "City source reconciliations must be an array.");
+  const baselineByGeoNamesId = new Map(
+    baselineRows.map((row) => [row.geonamesId, row]),
+  );
+  const publicationGeoNamesIds = new Set(
+    publicationRows.map((row) => row.geonamesId),
+  );
+  const reconciledToByGeoNamesId = new Map();
+
+  for (const reconciliation of reconciliations) {
+    const sourceGeoNamesId = reconciliation.sourceGeoNamesId;
+    const preferredGeoNamesId = reconciliation.preferredGeoNamesId;
+    ensure(
+      Number.isInteger(sourceGeoNamesId) && sourceGeoNamesId > 0,
+      "Invalid reconciled GeoNames source id.",
+    );
+    ensure(
+      Number.isInteger(preferredGeoNamesId) && preferredGeoNamesId > 0,
+      "Invalid preferred GeoNames source id.",
+    );
+    ensure(
+      sourceGeoNamesId !== preferredGeoNamesId,
+      `City source reconciliation cannot target itself: ${sourceGeoNamesId}.`,
+    );
+    ensure(
+      !reconciledToByGeoNamesId.has(sourceGeoNamesId),
+      `Duplicate city source reconciliation: ${sourceGeoNamesId}.`,
+    );
+    const source = baselineByGeoNamesId.get(sourceGeoNamesId);
+    const preferred = baselineByGeoNamesId.get(preferredGeoNamesId);
+    ensure(source, `Unknown or stale reconciled GeoNames source id: ${sourceGeoNamesId}.`);
+    ensure(preferred, `Unknown or stale preferred GeoNames source id: ${preferredGeoNamesId}.`);
+    ensure(
+      !canonicalGeoNamesIds.has(sourceGeoNamesId),
+      `Existing canonical TripDex city cannot be reconciled: ${sourceGeoNamesId}.`,
+    );
+    ensure(
+      publicationGeoNamesIds.has(sourceGeoNamesId),
+      `Reconciled GeoNames source is not publication-eligible: ${sourceGeoNamesId}.`,
+    );
+    ensure(
+      publicationGeoNamesIds.has(preferredGeoNamesId),
+      `Preferred GeoNames source is not publication-eligible: ${preferredGeoNamesId}.`,
+    );
+    ensure(
+      source.countryIso2 === preferred.countryIso2,
+      `City source reconciliation crosses countries: ${sourceGeoNamesId}.`,
+    );
+    reconciledToByGeoNamesId.set(sourceGeoNamesId, preferredGeoNamesId);
+  }
+
+  for (const sourceGeoNamesId of reconciledToByGeoNamesId.keys()) {
+    const visited = new Set();
+    let currentGeoNamesId = sourceGeoNamesId;
+    while (reconciledToByGeoNamesId.has(currentGeoNamesId)) {
+      ensure(
+        !visited.has(currentGeoNamesId),
+        `City source reconciliation cycle: ${sourceGeoNamesId}.`,
+      );
+      visited.add(currentGeoNamesId);
+      currentGeoNamesId = reconciledToByGeoNamesId.get(currentGeoNamesId);
+    }
+  }
+  for (const preferredGeoNamesId of reconciledToByGeoNamesId.values()) {
+    ensure(
+      !reconciledToByGeoNamesId.has(preferredGeoNamesId),
+      `Preferred GeoNames source is itself reconciled: ${preferredGeoNamesId}.`,
+    );
+  }
+  return reconciledToByGeoNamesId;
+}
+
 export function prepareConservativeCityPublication({
   countries,
   legacyCities,
   rows,
   decisions,
+  reconciliations = [],
   input,
 }) {
   const countryCodes = new Set(countries.map((country) => country.iso2));
@@ -107,11 +187,20 @@ export function prepareConservativeCityPublication({
     decisions,
     reviewRows,
   );
-  const publicationRows = baselineRows.filter(
+  const publicationRowsBeforeSourceReconciliation = baselineRows.filter(
     (row) =>
       row.featureCode !== "PPLX" ||
       canonicalGeoNamesIds.has(row.geonamesId) ||
       decisionsByGeoNamesId.get(row.geonamesId) === "KEEP",
+  );
+  const reconciledToByGeoNamesId = validateSourceReconciliations({
+    reconciliations,
+    baselineRows,
+    publicationRows: publicationRowsBeforeSourceReconciliation,
+    canonicalGeoNamesIds,
+  });
+  const publicationRows = publicationRowsBeforeSourceReconciliation.filter(
+    (row) => !reconciledToByGeoNamesId.has(row.geonamesId),
   );
   const pendingReviewCandidates = reviewRows
     .filter((row) => !decisionsByGeoNamesId.has(row.geonamesId))
@@ -130,7 +219,16 @@ export function prepareConservativeCityPublication({
     selectorVersion: CITY_PUBLICATION_SELECTOR_VERSION,
     input,
     baselineCandidateCount: baselineRows.length,
+    publicationCandidateCountBeforeSourceReconciliation:
+      publicationRowsBeforeSourceReconciliation.length,
     publicationCandidateCount: publicationRows.length,
+    sourceReconciliationCount: reconciledToByGeoNamesId.size,
+    reconciledSourceCandidates: [...reconciledToByGeoNamesId.entries()]
+      .map(([sourceGeoNamesId, preferredGeoNamesId]) => ({
+        sourceGeoNamesId,
+        preferredGeoNamesId,
+      }))
+      .sort((left, right) => left.sourceGeoNamesId - right.sourceGeoNamesId),
     pplxReviewCandidateCount: reviewRows.length,
     preservedCanonicalCities,
     canonicalCitiesMissingFromPinnedInput: preservedCanonicalCities.filter(
@@ -170,24 +268,33 @@ export async function run(argumentsList) {
   const decisionsPath = resolve(
     argumentsByName.get("--decisions") ?? DEFAULT_DECISIONS_PATH,
   );
+  const reconciliationsPath = resolve(
+    argumentsByName.get("--reconciliations") ?? DEFAULT_RECONCILIATIONS_PATH,
+  );
   const geographySourcesPath = resolve(
     argumentsByName.get("--sources") ?? DEFAULT_GEOGRAPHY_SOURCES_PATH,
   );
   const inputBytes = await readFile(inputPath);
-  const [countries, legacyCities, reviewArtifact, geographySources] =
+  const [countries, legacyCities, reviewArtifact, reconciliationArtifact, geographySources] =
     await Promise.all([
       readFile(countriesPath, "utf8").then(JSON.parse),
       readFile(citiesPath, "utf8").then(JSON.parse),
       readFile(decisionsPath, "utf8").then(JSON.parse),
+      readFile(reconciliationsPath, "utf8").then(JSON.parse),
       readFile(geographySourcesPath, "utf8").then(JSON.parse),
     ]);
   ensure(reviewArtifact.version === 1, "Unsupported PPLX review artifact version.");
+  ensure(
+    reconciliationArtifact.version === 1,
+    "Unsupported city source reconciliation artifact version.",
+  );
   const inputSha256 = verifyGeoNamesInput(inputBytes, geographySources.cities);
   const output = prepareConservativeCityPublication({
     countries,
     legacyCities,
     rows: parseGeoNamesRows(inputBytes.toString("utf8")),
     decisions: reviewArtifact.decisions,
+    reconciliations: reconciliationArtifact.reconciliations,
     input: {
       dataset: "GeoNames cities15000",
       filename: basename(inputPath),
@@ -196,6 +303,12 @@ export async function run(argumentsList) {
         filename: basename(decisionsPath),
         sha256: createHash("sha256")
           .update(await readFile(decisionsPath))
+          .digest("hex"),
+      },
+      reconciliations: {
+        filename: basename(reconciliationsPath),
+        sha256: createHash("sha256")
+          .update(await readFile(reconciliationsPath))
           .digest("hex"),
       },
     },

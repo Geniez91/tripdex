@@ -44,6 +44,13 @@ npm run data:prepare:city-publication -- --input /path/to/cities15000.txt --outp
 The output is deterministic review evidence; it does not modify `cities.json`,
 seed a database, or publish candidates.
 
+`data/city-catalog-source-reconciliations.json` records reviewed cases where a
+GeoNames candidate is excluded because it reconciles to another preferred
+GeoNames candidate. Both source IDs must be pinned baseline candidates in the
+same country; the preferred source must remain publication-eligible. Existing
+canonical TripDex cities cannot be reconciled away, chains and cycles are
+rejected, and the artifact is hashed into the generated publication evidence.
+
 When a reviewed exception is absent from `cities15000`, pass a small local
 JSON supplemental file with a `records` array. Each record supplies the same
 review fields used by the output (`geonamesId`, name/asciiname, country ISO-2,

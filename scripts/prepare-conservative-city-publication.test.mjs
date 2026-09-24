@@ -75,3 +75,77 @@ test("rejects duplicate and unknown PPLX decisions", () => {
     /Unknown or stale PPLX review GeoNames id/,
   );
 });
+
+test("excludes only approved duplicate source candidates", () => {
+  const result = prepareConservativeCityPublication({
+    countries,
+    legacyCities,
+    rows,
+    decisions: [],
+    reconciliations: [{ sourceGeoNamesId: 1, preferredGeoNamesId: 3 }],
+    input: { dataset: "fixture" },
+  });
+  assert.equal(result.publicationCandidateCountBeforeSourceReconciliation, 3);
+  assert.equal(result.publicationCandidateCount, 2);
+  assert.deepEqual(
+    result.publicationCandidates.map((candidate) => candidate.geonamesId),
+    [3, 4],
+  );
+  assert.deepEqual(result.reconciledSourceCandidates, [
+    { sourceGeoNamesId: 1, preferredGeoNamesId: 3 },
+  ]);
+  assert.equal(result.preservedCanonicalCities[0].id, "legacy-city");
+});
+
+test("rejects unsafe city source reconciliations", () => {
+  const prepareWith = (reconciliations) =>
+    prepareConservativeCityPublication({
+      countries,
+      legacyCities,
+      rows,
+      decisions: [],
+      reconciliations,
+      input: { dataset: "fixture" },
+    });
+  assert.throws(
+    () => prepareWith([{ sourceGeoNamesId: 1, preferredGeoNamesId: 99 }]),
+    /Unknown or stale preferred/,
+  );
+  assert.throws(
+    () => prepareWith([{ sourceGeoNamesId: 4, preferredGeoNamesId: 1 }]),
+    /Existing canonical TripDex city cannot be reconciled/,
+  );
+  assert.throws(
+    () => prepareWith([
+      { sourceGeoNamesId: 1, preferredGeoNamesId: 3 },
+      { sourceGeoNamesId: 1, preferredGeoNamesId: 4 },
+    ]), /Duplicate city source reconciliation/);
+  assert.throws(
+    () => prepareWith([
+      { sourceGeoNamesId: 1, preferredGeoNamesId: 3 },
+      { sourceGeoNamesId: 3, preferredGeoNamesId: 1 },
+    ]), /City source reconciliation cycle/);
+  assert.throws(
+    () => prepareWith([
+      { sourceGeoNamesId: 1, preferredGeoNamesId: 3 },
+      { sourceGeoNamesId: 3, preferredGeoNamesId: 4 },
+    ]), /Preferred GeoNames source is itself reconciled/);
+  assert.throws(
+    () => prepareWith([{ sourceGeoNamesId: 2, preferredGeoNamesId: 1 }]),
+    /Reconciled GeoNames source is not publication-eligible/,
+  );
+});
+
+test("rejects cross-country city source reconciliations", () => {
+  assert.throws(
+    () => prepareConservativeCityPublication({
+      countries: [{ iso2: "AA" }, { iso2: "BB" }],
+      legacyCities,
+      rows: [...rows, { ...row({ geonamesId: 5, name: "Other" }), countryIso2: "BB" }],
+      decisions: [],
+      reconciliations: [{ sourceGeoNamesId: 1, preferredGeoNamesId: 5 }],
+      input: { dataset: "fixture" },
+    }),
+    /City source reconciliation crosses countries/,
+  );
+});
