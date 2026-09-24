@@ -16,8 +16,11 @@ npm run data:prepare:cities -- --input /path/to/cities15000.txt --output data/ci
 npm run data:validate:cities
 ```
 
-The command never downloads input, contacts a database, or updates
-`cities.json`. Candidate records are review evidence only; adding a city to
+The command verifies the input SHA-256 against `geography-sources.json`; a changed
+GeoNames download is rejected until that authoritative provenance is deliberately
+repinned. It never downloads input, contacts a database, or updates `cities.json`.
+
+Candidate records are review evidence only; adding a city to
 the TripDex catalog is a separate, deliberate edit. The pinned snapshot hash,
 retrieval date, selector version, and required attribution are in
 `geography-sources.json`. GeoNames data is licensed under

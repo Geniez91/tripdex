@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 export const CITY_CANDIDATE_SELECTOR_VERSION = "1";
 
+const DEFAULT_GEOGRAPHY_SOURCES_PATH = "data/geography-sources.json";
+
 const GEO_NAMES_COLUMNS = [
   "geonamesId",
   "name",
@@ -26,6 +28,17 @@ const GEO_NAMES_COLUMNS = [
   "timezone",
   "modifiedAt",
 ];
+
+export function verifyGeoNamesInput(inputBytes, citySource) {
+  if (!/^[a-f0-9]{64}$/i.test(citySource?.sha256 ?? ""))
+    throw new Error("Invalid pinned GeoNames SHA-256.");
+  const sha256 = createHash("sha256").update(inputBytes).digest("hex");
+  if (sha256 !== citySource.sha256.toLowerCase())
+    throw new Error(
+      `GeoNames input checksum differs from the pinned source. Expected ${citySource.sha256}, received ${sha256}.`,
+    );
+  return sha256;
+}
 
 function normalizeName(value) {
   return value
@@ -233,12 +246,17 @@ export async function run(argumentsList) {
     argumentsByName.get("--cities") ?? "apps/api/src/prisma/data/cities.json",
   );
   const supplementalPath = argumentsByName.get("--supplemental");
+  const geographySourcesPath = resolve(
+    argumentsByName.get("--sources") ?? DEFAULT_GEOGRAPHY_SOURCES_PATH,
+  );
   const inputBytes = await readFile(inputPath);
-  const [countries, legacyCities, supplemental] = await Promise.all([
+  const [countries, legacyCities, supplemental, geographySources] = await Promise.all([
     readFile(countriesPath, "utf8").then(JSON.parse),
     readFile(citiesPath, "utf8").then(JSON.parse),
     readSupplementalRows(supplementalPath && resolve(supplementalPath)),
+    readFile(geographySourcesPath, "utf8").then(JSON.parse),
   ]);
+  const inputSha256 = verifyGeoNamesInput(inputBytes, geographySources.cities);
   const rows = [
     ...parseGeoNamesRows(inputBytes.toString("utf8")),
     ...supplemental.rows,
@@ -250,7 +268,7 @@ export async function run(argumentsList) {
     input: {
       dataset: "GeoNames cities15000",
       filename: basename(inputPath),
-      sha256: createHash("sha256").update(inputBytes).digest("hex"),
+      sha256: inputSha256,
       supplemental: supplemental.input,
     },
   });
