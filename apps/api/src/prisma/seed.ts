@@ -60,6 +60,16 @@ async function seed(): Promise<void> {
   validateCountries();
   validateCities();
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
+  const cityCatalogJson = JSON.stringify(
+    cities.map(({ id, iso2, name, slug, latitude, longitude }) => ({
+      id,
+      iso2,
+      name,
+      slug,
+      latitude,
+      longitude,
+    })),
+  );
   await db.transaction(async (tx) => {
     for (const country of countries) {
       await tx.orm.public.Country.upsert({
@@ -73,34 +83,34 @@ async function seed(): Promise<void> {
         conflictOn: { iso2: country.iso2 },
       });
     }
-    const countryRows = await tx.orm.public.Country.select('id', 'iso2').all();
-    const countryIds = new Map(
-      countryRows.map((country) => [country.iso2, country.id]),
-    );
-    for (const city of cities) {
-      const countryId = countryIds.get(city.iso2);
-      if (!countryId) throw new Error(`Unknown city country: ${city.iso2}`);
-      const existing = await tx.orm.public.City.where({
-        countryId,
-        slug: city.slug,
-      }).first();
-      if (existing) {
-        await tx.orm.public.City.where({ id: existing.id }).update({
-          name: city.name,
-          latitude: city.latitude,
-          longitude: city.longitude,
-        });
-      } else {
-        await tx.orm.public.City.create({
-          id: city.id,
-          countryId,
-          name: city.name,
-          slug: city.slug,
-          latitude: city.latitude,
-          longitude: city.longitude,
-        });
-      }
-    }
+    const citySeedPlan = db.raw.sql`
+      INSERT INTO "city" ("id", "countryId", "name", "slug", "latitude", "longitude", "createdAt", "updatedAt")
+      SELECT
+        catalog."id",
+        country."id",
+        catalog."name",
+        catalog."slug",
+        catalog."latitude",
+        catalog."longitude",
+        now(),
+        now()
+      FROM jsonb_to_recordset(${cityCatalogJson}::jsonb) AS catalog(
+        "id" text,
+        "iso2" text,
+        "name" text,
+        "slug" text,
+        "latitude" double precision,
+        "longitude" double precision
+      )
+      INNER JOIN "country" AS country ON country."iso2" = catalog."iso2"
+      ON CONFLICT ("id") DO UPDATE
+      SET
+        "name" = EXCLUDED."name",
+        "latitude" = EXCLUDED."latitude",
+        "longitude" = EXCLUDED."longitude",
+        "updatedAt" = now()
+    `.affectedCount().build();
+    await tx.execute(citySeedPlan);
     if (developmentAuthEnabled()) {
       await tx.orm.public.User.upsert({ create: DEVELOPMENT_USER, update: {} });
     }
