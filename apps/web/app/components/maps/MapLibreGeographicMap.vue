@@ -29,6 +29,9 @@ let mapReady = false;
 let lastCameraSelection: string | null | undefined;
 let countryProjection = false;
 
+const MAP_STYLE = { version: 8, projection: { type: "globe" }, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#eaf5f8" } }] };
+const MAP_COLORS = { land: "#f7f3e8", outline: "#9bb0b6", selected: "#27677c", cityText: "#102f3c", cityHalo: "#fffefa" };
+
 function countryIdForIso3(iso3: unknown): string | null {
   return typeof iso3 === "string"
     ? props.countries.find((country) => country.iso3 === iso3)?.id ?? null
@@ -69,6 +72,19 @@ function worldFlowData(): FeatureCollection { return { type: "FeatureCollection"
 function worldMemoryData(): FeatureCollection { return { type: "FeatureCollection", features: (props.communityMemories ?? []).flatMap((memory, index) => { const country = props.world.features.find((feature) => feature.properties.iso3 === memory.countryCode); return country ? [{ type: "Feature", geometry: { type: "Point", coordinates: country.properties.label }, properties: { memoryIndex: index, imageId: "community-memory-" + index } }] : []; }) }; }
 async function loadMemoryImages(): Promise<void> { if (!map) return; await Promise.all((props.communityMemories ?? []).map(async (memory, index) => { const imageId = "community-memory-" + index; if (map?.hasImage?.(imageId)) return; try { const image = await map?.loadImage?.(memory.imageUrl); if (image && !map?.hasImage(imageId)) map?.addImage?.(imageId, image.data, { pixelRatio: 2 }); } catch {} })); }
 
+function countryBounds(feature: { geometry: Geometry }): [[number, number], [number, number]] | null {
+  const coordinates: [number, number][] = [];
+  const visit = (value: unknown): void => { if (!Array.isArray(value)) return; if (typeof value[0] === "number" && typeof value[1] === "number") coordinates.push([value[0], value[1]]); else value.forEach(visit); };
+  visit(feature.geometry.coordinates);
+  if (!coordinates.length) return null;
+  const longitudes = coordinates.map(([longitude]) => longitude); const latitudes = coordinates.map(([, latitude]) => latitude);
+  return [[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]];
+}
+
+function countryFitPadding(): { top: number; right: number; bottom: number; left: number } {
+  return element.value && element.value.clientWidth > 960 ? { top: 48, right: 430, bottom: 48, left: 48 } : { top: 32, right: 32, bottom: 32, left: 32 };
+}
+
 function focusCountry(countryId: string | null): void {
   const country = props.countries.find((item) => item.id === countryId);
   const feature = country && props.world.features.find((item) => item.properties.iso3 === country.iso3);
@@ -77,7 +93,9 @@ function focusCountry(countryId: string | null): void {
     map.flyTo({ center: [0, 18], zoom: 1.25, essential: true });
     return;
   }
-  map.flyTo({ center: feature.properties.label, zoom: 5, essential: true });
+  const bounds = countryBounds(feature);
+  if (bounds) { map.fitBounds(bounds, { padding: countryFitPadding(), maxZoom: 5.5, essential: true }); return; }
+  map.flyTo({ center: feature.properties.label, zoom: 4, essential: true });
 }
 
 function updateSelectedCountry(countryId: string | null): void {
@@ -113,19 +131,19 @@ onMounted(async () => {
     center: [0, 18],
     zoom: 1.25,
     attributionControl: false,
-    style: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#dcecf2" } }] },
+    style: MAP_STYLE,
   });
   map.addControl(new maplibre.NavigationControl(), "top-right");
   map.on("load", () => {
     map?.addSource("countries", { type: "geojson", data: mapCountryData(props.world) });
-    map?.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": ["coalesce", ["get", "mapFill"], "#d9e8e1"], "fill-opacity": .9 } });
-    map?.addLayer({ id: "country-outline", type: "line", source: "countries", paint: { "line-color": "#79929b", "line-width": .7 } });
-    map?.addLayer({ id: "selected-country", type: "line", source: "countries", filter: ["==", ["get", "iso3"], ""], paint: { "line-color": "#27677c", "line-width": 2.4 } });
+    map?.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": ["coalesce", ["get", "mapFill"], MAP_COLORS.land], "fill-opacity": 1 } });
+    map?.addLayer({ id: "country-outline", type: "line", source: "countries", paint: { "line-color": MAP_COLORS.outline, "line-width": .8 } });
+    map?.addLayer({ id: "selected-country", type: "line", source: "countries", filter: ["==", ["get", "iso3"], ""], paint: { "line-color": MAP_COLORS.selected, "line-width": 2.4 } });
     map?.addSource("cities", { type: "geojson", data: toCityMapGeoJson(props.cities) });
-    map?.addLayer({ id: "city-points", type: "circle", source: "cities", filter: ["==", ["get", "countryId"], ""], paint: { "circle-radius": 5, "circle-color": "#27677c", "circle-stroke-color": "#fffefa", "circle-stroke-width": 1.5 } });
-    map?.addLayer({ id: "city-labels", type: "symbol", source: "cities", filter: ["==", ["get", "countryId"], ""], layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1], "text-anchor": "top", "text-allow-overlap": false } });
+    map?.addLayer({ id: "city-points", type: "circle", source: "cities", filter: ["==", ["get", "countryId"], ""], paint: { "circle-radius": 5, "circle-color": MAP_COLORS.selected, "circle-stroke-color": MAP_COLORS.cityHalo, "circle-stroke-width": 1.5 } });
+    map?.addLayer({ id: "city-labels", type: "symbol", source: "cities", filter: ["==", ["get", "countryId"], ""], layout: { "text-field": ["get", "name"], "text-size": 13, "text-offset": [0, 1.1], "text-anchor": "top", "text-allow-overlap": false }, paint: { "text-color": MAP_COLORS.cityText, "text-halo-color": MAP_COLORS.cityHalo, "text-halo-width": 2 } });
     map?.addSource("community-flows", { type: "geojson", data: worldFlowData() });
-    map?.addLayer({ id: "community-flows", type: "line", source: "community-flows", paint: { "line-color": "#27677c", "line-opacity": .75, "line-width": 2 } });
+    map?.addLayer({ id: "community-flows", type: "line", source: "community-flows", paint: { "line-color": MAP_COLORS.selected, "line-opacity": .6, "line-width": 2 } });
     map?.addSource("community-memories", { type: "geojson", data: worldMemoryData() });
     map?.addLayer({ id: "community-memories", type: "symbol", source: "community-memories", layout: { "icon-image": ["get", "imageId"], "icon-size": .32, "icon-allow-overlap": true }, paint: { "icon-halo-color": "#e8ba59", "icon-halo-width": 2 } });
     void loadMemoryImages();

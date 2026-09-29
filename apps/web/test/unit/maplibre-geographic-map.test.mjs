@@ -11,8 +11,8 @@ const japan = { id: 'jpn-id', iso3: 'JPN' };
 const world = {
   type: 'FeatureCollection',
   features: [
-    { type: 'Feature', properties: { iso3: 'FRA', label: [2, 46] }, geometry: { type: 'Point', coordinates: [2, 46] } },
-    { type: 'Feature', properties: { iso3: 'JPN', label: [138, 36] }, geometry: { type: 'Point', coordinates: [138, 36] } },
+    { type: 'Feature', properties: { iso3: 'FRA', label: [2, 46] }, geometry: { type: 'Polygon', coordinates: [[[0, 44], [4, 44], [4, 48], [0, 48], [0, 44]]] } },
+    { type: 'Feature', properties: { iso3: 'JPN', label: [138, 36] }, geometry: { type: 'Polygon', coordinates: [[[130, 30], [146, 30], [146, 46], [130, 46], [130, 30]]] } },
   ],
 };
 
@@ -39,6 +39,7 @@ function createHarness(selectedCountryId = null) {
     setFilter() {},
     setProjection(projection) { this.projections.push(projection); },
     flyTo(command) { this.commands.push(command); },
+    fitBounds(bounds, options) { this.commands.push({ bounds, options }); },
     getCanvas() { return { style: {} }; },
     on(event, layerOrHandler, handler) { this.handlers.set(event, handler ?? layerOrHandler); },
     remove() {},
@@ -90,7 +91,7 @@ test('MapLibre camera follows only new semantic country selections', async () =>
 
     h.props.selectedCountryId = france.id;
     await h.tick();
-    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ center: [2, 46], zoom: 5, essential: true }]));
+    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ bounds: [[0, 44], [4, 48]], options: { padding: { top: 32, right: 32, bottom: 32, left: 32 }, maxZoom: 5.5, essential: true } }]));
     assert.equal(JSON.stringify(h.map.projections), JSON.stringify([{ type: 'mercator' }]));
 
     h.map.commands.length = 0;
@@ -104,7 +105,7 @@ test('MapLibre camera follows only new semantic country selections', async () =>
 
     h.props.selectedCountryId = japan.id;
     await h.tick();
-    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ center: [138, 36], zoom: 5, essential: true }]));
+    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ bounds: [[130, 30], [146, 46]], options: { padding: { top: 32, right: 32, bottom: 32, left: 32 }, maxZoom: 5.5, essential: true } }]));
     assert.equal(JSON.stringify(h.map.projections), JSON.stringify([{ type: 'mercator' }]), 'Country-to-Country selection keeps the flat projection');
 
     h.map.commands.length = 0;
