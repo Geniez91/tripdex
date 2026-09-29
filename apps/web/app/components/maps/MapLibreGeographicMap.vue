@@ -2,7 +2,7 @@
 import type { FeatureCollection, Geometry } from "geojson";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ICityMapFeatureProperties, ICityMapResponse } from "~/types/interfaces/city-map";
-import type { MapProperties } from "~/types/interfaces/map";
+import type { MapCountryAppearance, MapProperties } from "~/types/interfaces/map";
 import type { Country } from "~/types/tripdex";
 import { toCityMapGeoJson } from "~/services/cityMapGeoJson";
 
@@ -11,13 +11,51 @@ const props = defineProps<{
   countries: Array<Pick<Country, "id" | "iso3">>;
   world: FeatureCollection<Geometry, MapProperties>;
   selectedCountryId: string | null;
+  countryAppearances?: Record<string, MapCountryAppearance>;
 }>();
 const emit = defineEmits<{
   'select-country': [countryId: string | null];
   'select-city': [city: ICityMapFeatureProperties];
+  'hover-country': [countryId: string | null, point: { clientX: number; clientY: number } | null];
 }>();
 const element = ref<HTMLElement | null>(null);
 let map: MapLibreMap | null = null;
+
+function countryIdForIso3(iso3: unknown): string | null {
+  return typeof iso3 === "string"
+    ? props.countries.find((country) => country.iso3 === iso3)?.id ?? null
+    : null;
+}
+
+function resolveColor(color: string): string {
+  const sample = document.createElement("span");
+  sample.style.color = color;
+  document.body.appendChild(sample);
+  const resolved = getComputedStyle(sample).color;
+  sample.remove();
+  return resolved;
+}
+
+function mapCountryData(world: FeatureCollection<Geometry, MapProperties>): FeatureCollection<Geometry, MapProperties> {
+  return {
+    ...world,
+    features: world.features.map((feature) => ({
+      ...feature,
+      properties: {
+        ...feature.properties,
+        mapFill: feature.properties.iso3
+          ? props.countryAppearances?.[feature.properties.iso3]
+            ? resolveColor(props.countryAppearances[feature.properties.iso3].fill)
+            : undefined
+          : undefined,
+      },
+    })),
+  };
+}
+function setSourceData(id: string, data: FeatureCollection): void {
+  const source = map?.getSource(id);
+  if (source?.type === "geojson") source.setData(data);
+}
 
 function focusCountry(countryId: string | null): void {
   const country = props.countries.find((item) => item.id === countryId);
@@ -28,6 +66,11 @@ function focusCountry(countryId: string | null): void {
     return;
   }
   map.flyTo({ center: feature.properties.label, zoom: 5, essential: true });
+}
+
+function updateSelectedCountry(countryId: string | null): void {
+  const iso3 = props.countries.find((country) => country.id === countryId)?.iso3 ?? "";
+  map?.setFilter("selected-country", ["==", ["get", "iso3"], iso3]);
 }
 
 onMounted(async () => {
@@ -41,36 +84,41 @@ onMounted(async () => {
     attributionControl: false,
     style: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#dcecf2" } }] },
   });
+  map.addControl(new maplibre.NavigationControl(), "top-right");
   map.on("load", () => {
-    map?.addSource("countries", { type: "geojson", data: props.world });
-    map?.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": "#d9e8e1", "fill-opacity": .9 } });
+    map?.addSource("countries", { type: "geojson", data: mapCountryData(props.world) });
+    map?.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": ["coalesce", ["get", "mapFill"], "#d9e8e1"], "fill-opacity": .9 } });
     map?.addLayer({ id: "country-outline", type: "line", source: "countries", paint: { "line-color": "#79929b", "line-width": .7 } });
+    map?.addLayer({ id: "selected-country", type: "line", source: "countries", filter: ["==", ["get", "iso3"], ""], paint: { "line-color": "#27677c", "line-width": 2.4 } });
     map?.addSource("cities", { type: "geojson", data: toCityMapGeoJson(props.cities) });
     map?.addLayer({ id: "city-points", type: "circle", source: "cities", minzoom: 4, paint: { "circle-radius": 3, "circle-color": "#27677c" } });
     map?.addLayer({ id: "city-labels", type: "symbol", source: "cities", minzoom: 7, layout: { "text-field": ["get", "name"], "text-size": 11, "text-allow-overlap": false } });
-    map?.on("click", "countries", (event) => {
-      const iso3 = event.features?.[0]?.properties?.iso3;
-      emit("select-country", props.countries.find((item) => item.iso3 === iso3)?.id ?? null);
+    map?.on("click", "countries", (event) => emit("select-country", countryIdForIso3(event.features?.[0]?.properties?.iso3)));
+    map?.on("mouseenter", "countries", () => { if (map) map.getCanvas().style.cursor = "pointer"; });
+    map?.on("mousemove", "countries", (event) => {
+      const point = event.originalEvent;
+      emit("hover-country", countryIdForIso3(event.features?.[0]?.properties?.iso3), { clientX: point.clientX, clientY: point.clientY });
+    });
+    map?.on("mouseleave", "countries", () => {
+      if (map) map.getCanvas().style.cursor = "";
+      emit("hover-country", null, null);
     });
     for (const layer of ["city-points", "city-labels"]) map?.on("click", layer, (event) => {
       const city = event.features?.[0]?.properties;
-      if (
-        typeof city?.id !== "string" ||
-        typeof city.countryId !== "string" ||
-        typeof city.name !== "string" ||
-        typeof city.slug !== "string"
-      ) return;
-      emit("select-city", {
-        id: city.id,
-        countryId: city.countryId,
-        name: city.name,
-        slug: city.slug,
-      });
+      if (typeof city?.id !== "string" || typeof city.countryId !== "string" || typeof city.name !== "string" || typeof city.slug !== "string") return;
+      emit("select-city", { id: city.id, countryId: city.countryId, name: city.name, slug: city.slug });
     });
+    updateSelectedCountry(props.selectedCountryId);
     focusCountry(props.selectedCountryId);
   });
 });
-watch(() => props.selectedCountryId, focusCountry);
+watch(() => props.selectedCountryId, (countryId) => {
+  updateSelectedCountry(countryId);
+  focusCountry(countryId);
+});
+watch(() => props.world, (world) => setSourceData("countries", mapCountryData(world)));
+watch(() => props.countryAppearances, () => setSourceData("countries", mapCountryData(props.world)));
+watch(() => props.cities, (cities) => setSourceData("cities", toCityMapGeoJson(cities)));
 onBeforeUnmount(() => map?.remove());
 </script>
 
@@ -79,4 +127,7 @@ onBeforeUnmount(() => map?.remove());
 <style scoped>
 @import "maplibre-gl/dist/maplibre-gl.css";
 .maplibre-geographic-map { min-height: 480px; }
+@media (max-width: 600px) {
+  .maplibre-geographic-map { min-height: 380px; }
+}
 </style>

@@ -161,7 +161,7 @@ test('Community Explorer click state opens panel, requests detail once and prese
   const source = readFileSync(new URL('../../app/components/community/CommunityExplorer.vue', import.meta.url), 'utf8');
   const { descriptor } = parse(source);
   const script = descriptor.scriptSetup.content.replace(/import[\s\S]*?from\s+["'][^"']+["'];/g, '');
-  const exposed = ts.transpileModule(`(async () => { ${script}\n return { selectCountry, closeCountryPanel, setHoveredCountry, selectedIso3, panelIso3, hoveredIso3, panelDetail }; })()`, {
+  const exposed = ts.transpileModule(`(async () => { ${script}\n return { selectCountry, selectMapCountry, closeCountryPanel, setHoveredCountry, selectedCountryId, selectedIso3, panelIso3, hoveredIso3, panelDetail }; })()`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const componentProps = Vue.reactive({ countries: [country], revision: 0, selectedCountryIso3: null });
@@ -196,6 +196,9 @@ test('Community Explorer click state opens panel, requests detail once and prese
     await Vue.nextTick();
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(state.selectedIso3.value, 'JPN');
+    assert.equal(state.selectedCountryId.value, 'jpn-id');
+    state.selectMapCountry('jpn-id');
+    assert.equal(state.selectedIso3.value, 'JPN');
     assert.equal(state.panelIso3.value, 'JPN');
     assert.equal(state.panelDetail.value, detail);
     assert.equal(detailRequests, 1);
@@ -205,6 +208,16 @@ test('Community Explorer click state opens panel, requests detail once and prese
   } finally { scope.stop(); }
 });
 
+
+test('Community Explorer uses MapLibre with the existing ISO3 selection model and City map input', () => {
+  const source = readFileSync(new URL('../../app/components/community/CommunityExplorer.vue', import.meta.url), 'utf8');
+  assert.match(source, /<MapLibreGeographicMap/);
+  assert.match(source, /:selected-country-id="selectedCountryId"/);
+  assert.match(source, /@select-country="selectMapCountry"/);
+  assert.match(source, /getCityMap\(config\.public\.apiBase, signal\)/);
+  assert.match(source, /citiesError/);
+  assert.match(source, /L'exploration des pays reste accessible/);
+});
 test('WorldMap preview responds to mouse and keyboard focus, never touch hover', async () => {
   const { geoNaturalEarth1, geoPath, geoGraticule10 } = await import('d3-geo');
   const mapSource = readFileSync(new URL('../../app/components/WorldMap.vue', import.meta.url), 'utf8');

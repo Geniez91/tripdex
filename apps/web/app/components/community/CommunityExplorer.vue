@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import type { FeatureCollection, Geometry } from "geojson";
 import type { Country } from "~/types/tripdex";
+import type { ICityMapFeatureProperties, ICityMapResponse } from "~/types/interfaces/city-map";
 import type {
   CommunityCountryStatistics,
   CommunityStatistics,
@@ -8,7 +10,7 @@ import type {
   CommunityFlow,
   CommunityMapMode,
 } from "~/types/interfaces/community-map";
-import type { MapCountryAppearance } from "~/types/interfaces/map";
+import type { MapCountryAppearance, MapProperties } from "~/types/interfaces/map";
 import {
   getCommunityCountryExplorer,
   getCommunityStatistics,
@@ -22,10 +24,9 @@ import {
 import CommunityMapControls from "~/components/community/CommunityMapControls.vue";
 import CommunityCountryPreview from "~/components/community/CommunityCountryPreview.vue";
 import CommunityCountryPanel from "~/components/community/CommunityCountryPanel.vue";
-import CommunityFlowLayer from "~/components/community/CommunityFlowLayer.vue";
-import CommunityMemoryMarker from "~/components/community/CommunityMemoryMarker.vue";
-import { getCountryMemories } from "~/services/api/photo-contests";
-import type { CountryMemory } from "~/types/interfaces/photo-contests";
+import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
+import { getCityMap } from "~/services/api/city-map";
+import { getWorldGeometry } from "~/services/api/geography";
 const props = defineProps<{
   countries: Country[];
   revision: number;
@@ -33,9 +34,17 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'update:selected-country-iso3': [iso3: string | null] }>();
 const config = useRuntimeConfig();
-const { data: memories } = await useAsyncData<CountryMemory[]>("community-memories",
-  () => getCountryMemories(config.public.apiBase), { server: false, default: () => [] });
-const activeMemory = ref<string | null>(null);
+const { data: cities, error: citiesError, refresh: refreshCities } = await useAsyncData<ICityMapResponse[]>(
+  "community-map-cities",
+  (_nuxtApp, { signal }) => getCityMap(config.public.apiBase, signal),
+  { server: false, default: () => [] },
+);
+const { data: world, error: worldError, refresh: refreshWorld } = await useAsyncData<FeatureCollection<Geometry, MapProperties>>(
+  "community-map-world",
+  (_nuxtApp, { signal }) => getWorldGeometry(signal),
+  { server: false },
+);
+const selectedCity = ref<ICityMapFeatureProperties | null>(null);
 const hoveredIso3 = ref<string | null>(null);
 const previewPosition = ref({ left: 12, top: 12 });
 const year = ref<number>(new Date().getUTCFullYear());
@@ -45,6 +54,11 @@ const selectedIso3 = computed<string | null>({
   set: (iso3) => emit('update:selected-country-iso3', iso3),
 });
 const panelIso3 = ref<string | null>(null);
+const selectedCountryId = computed<string | null>(() =>
+  selectedIso3.value
+    ? props.countries.find((country) => country.iso3 === selectedIso3.value)?.id ?? null
+    : null,
+);
 const mapStageElement = ref<HTMLElement | null>(null);
 const countryDetails = shallowRef(new Map<string, CommunityCountryExplorer>());
 const countryDetailLoading = ref(false);
@@ -91,9 +105,6 @@ const flows = computed<CommunityFlow[]>(() =>
 const hasTrending = computed<boolean>(() =>
   statistics.value.some((item) => item.trending),
 );
-const loading = computed<boolean>(
-  () => status.value === "pending" || status.value === "idle",
-);
 watch(
   () => props.revision,
   () => refresh(),
@@ -110,6 +121,18 @@ function selectCountry(iso3: string | null): void {
     ? iso3
     : null;
   hoveredIso3.value = null;
+}
+function selectMapCountry(countryId: string | null): void {
+  selectCountry(props.countries.find((country) => country.id === countryId)?.iso3 ?? null);
+}
+function setMapHoveredCountry(
+  countryId: string | null,
+  point: { clientX: number; clientY: number } | null,
+): void {
+  setHoveredCountry(
+    props.countries.find((country) => country.id === countryId)?.iso3 ?? null,
+    point,
+  );
 }
 function setHoveredCountry(
   iso3: string | null,
@@ -230,50 +253,36 @@ onBeforeUnmount(() => countryDetailController?.abort());
     </p>
     <div class="country-explorer-layout" :class="{ 'has-country-panel': !!panelIso3 }">
       <div ref="mapStageElement" class="country-map-stage">
-        <WorldMap
-          :countries="countries"
-          :visited-iso3="[]"
-          :appearances="appearances"
-          :selected-iso3="selectedIso3"
-          :available="status === 'success'"
-          :loading="loading"
-          zoomable
-          @select="selectCountry"
-          @hover-country="setHoveredCountry"
-        >
-          <template #annotations="{ anchors, zoom, camera }">
-            <template v-for="memory in memories" :key="memory.winnerSubmissionId">
-              <CommunityMemoryMarker
-                v-if="anchors.has(memory.countryCode) && memory.winnerSubmissionId && memory.imageUrl"
-                :memory="memory"
-                :anchor="anchors.get(memory.countryCode)!"
-                :zoom="zoom"
-                :camera="camera"
-                :active="activeMemory === memory.countryCode"
-                @update:active="activeMemory = $event ? memory.countryCode : activeMemory === memory.countryCode ? null : activeMemory"
-              />
+        <ClientOnly>
+          <MapLibreGeographicMap
+            v-if="world"
+            :cities="cities"
+            :countries="countries"
+            :world="world"
+            :selected-country-id="selectedCountryId"
+            :country-appearances="appearances"
+            @select-city="selectedCity = $event"
+            @select-country="selectMapCountry"
+            @hover-country="setMapHoveredCountry"
+          />
+          <div v-else class="map-placeholder" :role="worldError ? 'alert' : 'status'">
+            <template v-if="worldError">
+              Impossible de charger la carte.
+              <button class="text-button" @click="refreshWorld()">Reessayer</button>
             </template>
-          </template>
-          <template #routes="{ anchors, drawRoute }">
-            <CommunityFlowLayer
-              v-if="mode === 'flows'"
-              :flows="flows"
-              :anchors="anchors"
-              :draw-route="drawRoute"
-            />
-          </template>
-          <template #legend>
-            <div v-if="mode === 'travelers'" class="community-legend">
-              <span class="intensity-key" aria-hidden="true" />Voyageurs : de peu à beaucoup
-            </div>
-            <div v-else-if="mode === 'trending'" class="community-legend">
-              <span class="sun-key" aria-hidden="true" />Destinations tendance
-            </div>
-            <div v-else class="community-legend">
-              <span aria-hidden="true">○ → ●</span> Résidence → destination
-            </div>
-          </template>
-        </WorldMap>
+            <template v-else>La carte prend forme...</template>
+          </div>
+        </ClientOnly>
+        <p v-if="citiesError" class="community-empty" role="status">
+          Les villes ne sont pas disponibles pour le moment. L'exploration des pays reste accessible.
+          <button class="text-button" @click="refreshCities()">Reessayer</button>
+        </p>
+        <p v-if="selectedCity" class="community-empty" role="status">
+          Ville canonique selectionnee : {{ selectedCity.name }} ({{ selectedCity.slug }})
+        </p>
+        <p v-if="mode === 'flows'" class="community-empty" role="status">
+          Les flux communautaires ne sont pas affiches sur cette carte pour le moment.
+        </p>
         <CommunityCountryPreview
           v-if="hoveredCountry"
           class="country-preview-position"
@@ -309,6 +318,13 @@ onBeforeUnmount(() => countryDetailController?.abort());
   </div>
 </template>
 <style scoped>
+.map-placeholder {
+  display: grid;
+  min-height: 380px;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
 .country-explorer-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
