@@ -1,13 +1,25 @@
 <script setup lang="ts">
 import type { FeatureCollection, Geometry } from "geojson";
+import type { ICityMapFeatureProperties } from "~/types/interfaces/city-map";
 import type { MapProperties } from "~/types/interfaces/map";
-import cities from "../../../../api/src/prisma/data/cities.json";
-import countries from "../../../../api/src/prisma/data/countries.json";
-import MapLibreGeographySpike from "~/components/spikes/MapLibreGeographySpike.vue";
+import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
+import { getCityMap } from "~/services/api/city-map";
+import { getCountries } from "~/services/api/countries";
 import { getWorldGeometry } from "~/services/api/geography";
 
-// Direct catalog imports are limited to this removable spike. Production needs a
-// backend geographic data contract, preferably country- or viewport-scoped.
+const config = useRuntimeConfig();
+const selectedCountryId = ref<string | null>(null);
+const selectedCity = ref<ICityMapFeatureProperties | null>(null);
+const { data: cities, status: citiesStatus } = await useAsyncData(
+  "maplibre-spike-cities",
+  (_nuxtApp, { signal }) => getCityMap(config.public.apiBase, signal),
+  { server: false, deep: false },
+);
+const { data: countries, status: countriesStatus } = await useAsyncData(
+  "maplibre-spike-countries",
+  (_nuxtApp, { signal }) => getCountries(config.public.apiBase, signal),
+  { server: false, deep: false },
+);
 const { data: world, status: worldStatus } = await useAsyncData<
   FeatureCollection<Geometry, MapProperties>
 >(
@@ -20,14 +32,20 @@ const { data: world, status: worldStatus } = await useAsyncData<
 <template>
   <main class="maplibre-spike-page">
     <ClientOnly>
-      <MapLibreGeographySpike
-        v-if="worldStatus === 'success' && world"
+      <MapLibreGeographicMap
+        v-if="citiesStatus === 'success' && countriesStatus === 'success' && worldStatus === 'success' && cities && countries && world"
         :cities="cities"
         :countries="countries"
         :world="world"
+        :selected-country-id="selectedCountryId"
+        @select-city="selectedCity = $event"
+        @select-country="selectedCountryId = $event"
       />
+      <p v-if="selectedCity" role="status">
+        Selected city: {{ selectedCity.name }} ({{ selectedCity.slug }})
+      </p>
       <template #fallback>
-        <p role="status">Chargement du démonstrateur MapLibre…</p>
+        <p role="status">Loading MapLibre demonstration...</p>
       </template>
     </ClientOnly>
   </main>

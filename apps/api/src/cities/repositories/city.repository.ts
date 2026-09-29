@@ -7,6 +7,19 @@ import type { ICityRepositoryPort } from '../types/city-repository.port.js';
 export class CityRepository implements ICityRepositoryPort {
   constructor(private readonly database: DatabaseService) {}
 
+  async findAllForMap(): Promise<ICityRecord[]> {
+    return await this.database.client.orm.public.City.select(
+      'id',
+      'countryId',
+      'name',
+      'slug',
+      'latitude',
+      'longitude',
+    )
+      .orderBy((city) => city.id.asc())
+      .all();
+  }
+
   async findAll(countryId?: string, query?: string): Promise<ICityRecord[]> {
     let cities = this.database.client.orm.public.City.select(
       'id',
