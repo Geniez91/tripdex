@@ -20,6 +20,8 @@ const emit = defineEmits<{
 }>();
 const element = ref<HTMLElement | null>(null);
 let map: MapLibreMap | null = null;
+let mapReady = false;
+let lastCameraSelection: string | null | undefined;
 
 function countryIdForIso3(iso3: unknown): string | null {
   return typeof iso3 === "string"
@@ -73,6 +75,18 @@ function updateSelectedCountry(countryId: string | null): void {
   map?.setFilter("selected-country", ["==", ["get", "iso3"], iso3]);
 }
 
+function synchronizeSelectedCountry(countryId: string | null): void {
+  if (!mapReady) return;
+  updateSelectedCountry(countryId);
+  if (lastCameraSelection === countryId) return;
+  if (lastCameraSelection === undefined && countryId === null) {
+    lastCameraSelection = null;
+    return;
+  }
+  focusCountry(countryId);
+  lastCameraSelection = countryId;
+}
+
 onMounted(async () => {
   if (!element.value) return;
   const maplibre = await import("maplibre-gl");
@@ -108,13 +122,12 @@ onMounted(async () => {
       if (typeof city?.id !== "string" || typeof city.countryId !== "string" || typeof city.name !== "string" || typeof city.slug !== "string") return;
       emit("select-city", { id: city.id, countryId: city.countryId, name: city.name, slug: city.slug });
     });
-    updateSelectedCountry(props.selectedCountryId);
-    focusCountry(props.selectedCountryId);
+    mapReady = true;
+    synchronizeSelectedCountry(props.selectedCountryId);
   });
 });
 watch(() => props.selectedCountryId, (countryId) => {
-  updateSelectedCountry(countryId);
-  focusCountry(countryId);
+  synchronizeSelectedCountry(countryId);
 });
 watch(() => props.world, (world) => setSourceData("countries", mapCountryData(world)));
 watch(() => props.countryAppearances, () => setSourceData("countries", mapCountryData(props.world)));

@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { parse } from '@vue/compiler-sfc';
+import * as Vue from 'vue';
+
+const france = { id: 'fra-id', iso3: 'FRA' };
+const japan = { id: 'jpn-id', iso3: 'JPN' };
+const world = {
+  type: 'FeatureCollection',
+  features: [
+    { type: 'Feature', properties: { iso3: 'FRA', label: [2, 46] }, geometry: { type: 'Point', coordinates: [2, 46] } },
+    { type: 'Feature', properties: { iso3: 'JPN', label: [138, 36] }, geometry: { type: 'Point', coordinates: [138, 36] } },
+  ],
+};
+
+function createHarness(selectedCountryId = null) {
+  const source = readFileSync(new URL('../../app/components/maps/MapLibreGeographicMap.vue', import.meta.url), 'utf8');
+  const { descriptor, errors } = parse(source);
+  assert.deepEqual(errors, []);
+  const script = descriptor.scriptSetup.content
+    .replace(/import[\s\S]*?from\s+["'][^"']+["'];/g, '')
+    .replace('const element = ref<HTMLElement | null>(null);', 'const element = ref({});')
+    .replace(/  maplibre\.setWorkerUrl\([\s\S]*?\);/, '');
+  const exposed = ts.transpileModule(`(async () => { ${script}\n return {}; })()`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const props = Vue.reactive({
+    cities: [], countries: [france, japan], world, selectedCountryId, countryAppearances: {},
+  });
+  const map = {
+    commands: [], sources: new Map(), handlers: new Map(),
+    addControl() {},
+    addSource(id, value) { this.sources.set(id, { ...value, setData: data => { this.sources.get(id).data = data; } }); },
+    addLayer() {},
+    getSource(id) { return this.sources.get(id); },
+    setFilter() {},
+    flyTo(command) { this.commands.push(command); },
+    getCanvas() { return { style: {} }; },
+    on(event, layerOrHandler, handler) { this.handlers.set(event, handler ?? layerOrHandler); },
+    remove() {},
+  };
+  let mounted;
+  const scope = Vue.effectScope();
+  const state = scope.run(() => vm.runInNewContext(exposed, {
+    ...Vue,
+    document: { createElement: () => ({ style: {}, remove() {} }), body: { appendChild() {} } },
+    getComputedStyle: () => ({ color: '#000000' }),
+    defineProps: () => props,
+    defineEmits: () => () => {},
+    onMounted: callback => { mounted = callback; },
+    onBeforeUnmount: () => {},
+    toCityMapGeoJson: cities => ({ type: 'FeatureCollection', features: cities }),
+    require: name => name === 'maplibre-gl' ? {
+      Map: class { constructor() { return map; } }, NavigationControl: class {},
+    } : {},
+  }));
+  return {
+    props,
+    map,
+    async load() { await state; await mounted(); map.handlers.get('load')(); await Vue.nextTick(); },
+    async tick() { await Vue.nextTick(); },
+    dispose() { scope.stop(); },
+  };
+}
+
+test('MapLibre camera follows only new semantic country selections', async () => {
+  const h = createHarness();
+  try {
+    await h.load();
+    assert.equal(JSON.stringify(h.map.commands), '[]', 'initial World view does not replay a camera command');
+
+    h.props.cities = [{ id: 'city-1' }];
+    h.props.countryAppearances = { FRA: { fill: '#123456' } };
+    await h.tick();
+    assert.equal(JSON.stringify(h.map.commands), '[]', 'async city and appearance updates do not move the camera');
+
+    h.props.selectedCountryId = france.id;
+    await h.tick();
+    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ center: [2, 46], zoom: 5, essential: true }]));
+
+    h.map.commands.length = 0;
+    h.props.cities = [{ id: 'city-2' }];
+    await h.tick();
+    assert.equal(JSON.stringify(h.map.commands), '[]', 'a user camera position is not overridden by source updates');
+
+    h.props.selectedCountryId = france.id;
+    await h.tick();
+    assert.equal(JSON.stringify(h.map.commands), '[]', 'the same country selection does not refocus');
+
+    h.props.selectedCountryId = japan.id;
+    await h.tick();
+    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ center: [138, 36], zoom: 5, essential: true }]));
+  } finally {
+    h.dispose();
+  }
+});
