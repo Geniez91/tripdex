@@ -22,6 +22,7 @@ const element = ref<HTMLElement | null>(null);
 let map: MapLibreMap | null = null;
 let mapReady = false;
 let lastCameraSelection: string | null | undefined;
+let countryProjection = false;
 
 function countryIdForIso3(iso3: unknown): string | null {
   return typeof iso3 === "string"
@@ -83,6 +84,11 @@ function synchronizeSelectedCountry(countryId: string | null): void {
     lastCameraSelection = null;
     return;
   }
+  const nextCountryProjection = countryId !== null;
+  if (countryProjection !== nextCountryProjection) {
+    map?.setProjection({ type: nextCountryProjection ? "mercator" : "globe" });
+    countryProjection = nextCountryProjection;
+  }
   focusCountry(countryId);
   lastCameraSelection = countryId;
 }
@@ -93,6 +99,7 @@ onMounted(async () => {
   maplibre.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
   map = new maplibre.Map({
     container: element.value,
+    projection: { type: "globe" },
     center: [0, 18],
     zoom: 1.25,
     attributionControl: false,
@@ -142,8 +149,8 @@ onBeforeUnmount(() => map?.remove());
 </style>
 
 <style scoped>
-.maplibre-geographic-map { min-height: 480px; }
+.maplibre-geographic-map { height: min(72vh, 820px); min-height: 560px; }
 @media (max-width: 600px) {
-  .maplibre-geographic-map { min-height: 380px; }
+  .maplibre-geographic-map { height: 62vh; min-height: 440px; }
 }
 </style>

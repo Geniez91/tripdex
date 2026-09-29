@@ -253,15 +253,13 @@ test("Country Atlas components compile with accessible neutral marker semantics"
   assert.doesNotMatch(`${atlas}\n${markers}`, /completion|remaining|X\/Y/i);
 });
 
-test("Explorer selection drives the unified Country Atlas without a second city catalog picker", () => {
+test("Explorer uses one MapLibre surface without the duplicate Country Atlas composition", () => {
   const explorer = readApp("pages/index.vue");
   const community = readApp("components/community/CommunityExplorer.vue");
-  const experience = readApp("components/CountryAtlasExperience.vue");
 
   assert.match(explorer, /v-model:selected-country-iso3="selectedCountryIso3"/);
-  assert.match(explorer, /<CountryAtlasExperience/);
+  assert.doesNotMatch(explorer, /CountryAtlasExperience/);
   assert.doesNotMatch(explorer, /SupportedCitiesBrowser/);
-  assert.match(community, /<slot name="atlas"/);
   assert.match(community, /request !== countryDetailRequest/);
-  assert.match(experience, /<CountryAtlas :country="country"/);
+  assert.match(community, /Back to World/);
 });

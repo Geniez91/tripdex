@@ -125,6 +125,10 @@ function selectCountry(iso3: string | null): void {
 function selectMapCountry(countryId: string | null): void {
   selectCountry(props.countries.find((country) => country.id === countryId)?.iso3 ?? null);
 }
+function returnToWorld(): void {
+  selectCountry(null);
+  selectedCity.value = null;
+}
 function setMapHoveredCountry(
   countryId: string | null,
   point: { clientX: number; clientY: number } | null,
@@ -227,6 +231,10 @@ onBeforeUnmount(() => countryDetailController?.abort());
         @update:model-value="selectCountry"
       />
     </div>
+    <section v-if="selectedIso3" class="country-context" aria-label="Country context">
+      <div><span class="eyebrow">COUNTRY</span><strong>{{ selectedCountry?.country.name ?? selectedIso3 }}</strong><p>Explore canonical cities and community travel information on this map.</p></div>
+      <button type="button" class="text-button" @click="returnToWorld">Back to World</button>
+    </section>
     <div v-if="error" class="feedback error" role="alert">
       Les statistiques de la communauté sont indisponibles.
       <button class="text-button" @click="refresh()">Réessayer</button>
@@ -349,6 +357,9 @@ onBeforeUnmount(() => countryDetailController?.abort());
   gap: 16px;
   padding: 0 20px 4px;
 }
+.country-context { display:flex; justify-content:space-between; align-items:start; gap:16px; margin:0 20px 12px; padding:14px 16px; border:1px solid rgb(var(--v-theme-outline)); border-radius:10px; background:rgb(var(--v-theme-surface)); }
+.country-context strong { display:block; font-size:20px; margin-top:4px; }
+.country-context p { margin:4px 0 0; color:rgb(var(--v-theme-muted)); font-size:13px; }
 .community-context p {
   flex: 1;
   font-size: 13px;

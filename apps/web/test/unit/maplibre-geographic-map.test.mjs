@@ -31,12 +31,13 @@ function createHarness(selectedCountryId = null) {
     cities: [], countries: [france, japan], world, selectedCountryId, countryAppearances: {},
   });
   const map = {
-    commands: [], sources: new Map(), handlers: new Map(),
+    commands: [], projections: [], sources: new Map(), handlers: new Map(),
     addControl() {},
     addSource(id, value) { this.sources.set(id, { ...value, setData: data => { this.sources.get(id).data = data; } }); },
     addLayer() {},
     getSource(id) { return this.sources.get(id); },
     setFilter() {},
+    setProjection(projection) { this.projections.push(projection); },
     flyTo(command) { this.commands.push(command); },
     getCanvas() { return { style: {} }; },
     on(event, layerOrHandler, handler) { this.handlers.set(event, handler ?? layerOrHandler); },
@@ -80,6 +81,7 @@ test('MapLibre camera follows only new semantic country selections', async () =>
   try {
     await h.load();
     assert.equal(JSON.stringify(h.map.commands), '[]', 'initial World view does not replay a camera command');
+    assert.equal(JSON.stringify(h.map.projections), '[]', 'the declarative World globe is not replayed after load');
 
     h.props.cities = [{ id: 'city-1' }];
     h.props.countryAppearances = { FRA: { fill: '#123456' } };
@@ -89,6 +91,7 @@ test('MapLibre camera follows only new semantic country selections', async () =>
     h.props.selectedCountryId = france.id;
     await h.tick();
     assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ center: [2, 46], zoom: 5, essential: true }]));
+    assert.equal(JSON.stringify(h.map.projections), JSON.stringify([{ type: 'mercator' }]));
 
     h.map.commands.length = 0;
     h.props.cities = [{ id: 'city-2' }];
@@ -102,6 +105,13 @@ test('MapLibre camera follows only new semantic country selections', async () =>
     h.props.selectedCountryId = japan.id;
     await h.tick();
     assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ center: [138, 36], zoom: 5, essential: true }]));
+    assert.equal(JSON.stringify(h.map.projections), JSON.stringify([{ type: 'mercator' }]), 'Country-to-Country selection keeps the flat projection');
+
+    h.map.commands.length = 0;
+    h.props.selectedCountryId = null;
+    await h.tick();
+    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ center: [0, 18], zoom: 1.25, essential: true }]));
+    assert.equal(JSON.stringify(h.map.projections), JSON.stringify([{ type: 'mercator' }, { type: 'globe' }]));
   } finally {
     h.dispose();
   }

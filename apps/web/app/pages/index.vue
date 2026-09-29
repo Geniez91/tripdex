@@ -38,9 +38,6 @@ const {
 const savedTrip = ref<CreatedTrip | null>(null);
 const communityRevision = ref(0);
 const selectedCountryIso3 = ref<string | null>(null);
-const selectedCountry = computed<Country | null>(() =>
-  countries.value.find((country) => country.iso3 === selectedCountryIso3.value) ?? null,
-);
 const visitedIso3 = computed<string[]>(() =>
   visited.value.map((country) => country.iso3),
 );
@@ -129,14 +126,7 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
           v-model:selected-country-iso3="selectedCountryIso3"
           :countries="countries"
           :revision="communityRevision"
-        >
-          <template #atlas>
-            <CountryAtlasExperience
-              v-if="selectedCountry"
-              :country="selectedCountry"
-            />
-          </template>
-        </CommunityExplorer>
+        />
         <div class="map-footer">
           <template>
             <span class="footer-symbol" aria-hidden="true"
