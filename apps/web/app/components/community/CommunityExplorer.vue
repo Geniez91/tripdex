@@ -19,7 +19,7 @@ import type { CommunityCountryExplorer } from "~/types/interfaces/community-coun
 import {
   communityAppearances,
   isCommunityYear,
-  selectedFlows,
+  worldFlows,
 } from "~/services/communityMap";
 import CommunityMapControls from "~/components/community/CommunityMapControls.vue";
 import CommunityCountryPreview from "~/components/community/CommunityCountryPreview.vue";
@@ -27,6 +27,8 @@ import CommunityCountryPanel from "~/components/community/CommunityCountryPanel.
 import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
 import { getCityMap } from "~/services/api/city-map";
 import { getWorldGeometry } from "~/services/api/geography";
+import { getCountryMemories } from "~/services/api/photo-contests";
+import type { CountryMemory } from "~/types/interfaces/photo-contests";
 const props = defineProps<{
   countries: Country[];
   revision: number;
@@ -34,6 +36,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'update:selected-country-iso3': [iso3: string | null] }>();
 const config = useRuntimeConfig();
+const { data: memories } = await useAsyncData<CountryMemory[]>("community-memories", () => getCountryMemories(config.public.apiBase), { server: false, default: () => [] });
 const { data: cities, error: citiesError, refresh: refreshCities } = await useAsyncData<ICityMapResponse[]>(
   "community-map-cities",
   (_nuxtApp, { signal }) => getCityMap(config.public.apiBase, signal),
@@ -45,6 +48,7 @@ const { data: world, error: worldError, refresh: refreshWorld } = await useAsync
   { server: false },
 );
 const selectedCity = ref<ICityMapFeatureProperties | null>(null);
+const selectedMemory = ref<CountryMemory | null>(null);
 const hoveredIso3 = ref<string | null>(null);
 const previewPosition = ref({ left: 12, top: 12 });
 const year = ref<number>(new Date().getUTCFullYear());
@@ -99,8 +103,9 @@ const hoveredStatistics = computed(() =>
 const appearances = computed<Record<string, MapCountryAppearance>>(() =>
   communityAppearances(statistics.value, mode.value, year.value),
 );
+const inWorldContext = computed<boolean>(() => selectedIso3.value === null);
 const flows = computed<CommunityFlow[]>(() =>
-  mode.value === "flows" ? selectedFlows(selectedCountry.value) : [],
+  mode.value === "flows" && inWorldContext.value ? worldFlows(statistics.value) : [],
 );
 const hasTrending = computed<boolean>(() =>
   statistics.value.some((item) => item.trending),
@@ -128,6 +133,7 @@ function selectMapCountry(countryId: string | null): void {
 function returnToWorld(): void {
   selectCountry(null);
   selectedCity.value = null;
+  selectedMemory.value = null;
 }
 function setMapHoveredCountry(
   countryId: string | null,
@@ -269,7 +275,10 @@ onBeforeUnmount(() => countryDetailController?.abort());
             :world="world"
             :selected-country-id="selectedCountryId"
             :country-appearances="appearances"
+            :community-memories="memories"
+            :world-flows="flows"
             @select-city="selectedCity = $event"
+            @select-memory="selectedMemory = $event"
             @select-country="selectMapCountry"
             @hover-country="setMapHoveredCountry"
           />

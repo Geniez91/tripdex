@@ -4,6 +4,8 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ICityMapFeatureProperties, ICityMapResponse } from "~/types/interfaces/city-map";
 import type { MapCountryAppearance, MapProperties } from "~/types/interfaces/map";
 import type { Country } from "~/types/tripdex";
+import type { CommunityFlow } from "~/types/interfaces/community-map";
+import type { CountryMemory } from "~/types/interfaces/photo-contests";
 import { toCityMapGeoJson } from "~/services/cityMapGeoJson";
 
 const props = defineProps<{
@@ -12,11 +14,14 @@ const props = defineProps<{
   world: FeatureCollection<Geometry, MapProperties>;
   selectedCountryId: string | null;
   countryAppearances?: Record<string, MapCountryAppearance>;
+  communityMemories?: CountryMemory[];
+  worldFlows?: CommunityFlow[];
 }>();
 const emit = defineEmits<{
   'select-country': [countryId: string | null];
   'select-city': [city: ICityMapFeatureProperties];
   'hover-country': [countryId: string | null, point: { clientX: number; clientY: number } | null];
+  'select-memory': [memory: CountryMemory | null];
 }>();
 const element = ref<HTMLElement | null>(null);
 let map: MapLibreMap | null = null;
@@ -60,6 +65,10 @@ function setSourceData(id: string, data: FeatureCollection): void {
   if (source?.type === "geojson") source.setData(data);
 }
 
+function worldFlowData(): FeatureCollection { return { type: "FeatureCollection", features: (props.worldFlows ?? []).flatMap((flow) => { const origin = props.world.features.find((feature) => feature.properties.iso3 === flow.originIso3); const destination = props.world.features.find((feature) => feature.properties.iso3 === flow.destinationIso3); return origin && destination && flow.originIso3 !== flow.destinationIso3 ? [{ type: "Feature", geometry: { type: "LineString", coordinates: [origin.properties.label, destination.properties.label] }, properties: { travelers: flow.travelers } }] : []; }) }; }
+function worldMemoryData(): FeatureCollection { return { type: "FeatureCollection", features: (props.communityMemories ?? []).flatMap((memory, index) => { const country = props.world.features.find((feature) => feature.properties.iso3 === memory.countryCode); return country ? [{ type: "Feature", geometry: { type: "Point", coordinates: country.properties.label }, properties: { memoryIndex: index, imageId: "community-memory-" + index } }] : []; }) }; }
+async function loadMemoryImages(): Promise<void> { if (!map) return; await Promise.all((props.communityMemories ?? []).map(async (memory, index) => { const imageId = "community-memory-" + index; if (map?.hasImage?.(imageId)) return; try { const image = await map?.loadImage?.(memory.imageUrl); if (image && !map?.hasImage(imageId)) map?.addImage?.(imageId, image.data, { pixelRatio: 2 }); } catch {} })); }
+
 function focusCountry(countryId: string | null): void {
   const country = props.countries.find((item) => item.id === countryId);
   const feature = country && props.world.features.find((item) => item.properties.iso3 === country.iso3);
@@ -74,6 +83,7 @@ function focusCountry(countryId: string | null): void {
 function updateSelectedCountry(countryId: string | null): void {
   const iso3 = props.countries.find((country) => country.id === countryId)?.iso3 ?? "";
   map?.setFilter("selected-country", ["==", ["get", "iso3"], iso3]);
+  const cityFilter = countryId ? ["==", ["get", "countryId"], countryId] : ["==", ["get", "countryId"], ""]; map?.setFilter("city-points", cityFilter); map?.setFilter("city-labels", cityFilter); const worldVisibility = countryId === null ? "visible" : "none"; map?.setLayoutProperty?.("community-flows", "visibility", worldVisibility); map?.setLayoutProperty?.("community-memories", "visibility", worldVisibility);
 }
 
 function synchronizeSelectedCountry(countryId: string | null): void {
@@ -112,8 +122,13 @@ onMounted(async () => {
     map?.addLayer({ id: "country-outline", type: "line", source: "countries", paint: { "line-color": "#79929b", "line-width": .7 } });
     map?.addLayer({ id: "selected-country", type: "line", source: "countries", filter: ["==", ["get", "iso3"], ""], paint: { "line-color": "#27677c", "line-width": 2.4 } });
     map?.addSource("cities", { type: "geojson", data: toCityMapGeoJson(props.cities) });
-    map?.addLayer({ id: "city-points", type: "circle", source: "cities", minzoom: 4, paint: { "circle-radius": 3, "circle-color": "#27677c" } });
-    map?.addLayer({ id: "city-labels", type: "symbol", source: "cities", minzoom: 7, layout: { "text-field": ["get", "name"], "text-size": 11, "text-allow-overlap": false } });
+    map?.addLayer({ id: "city-points", type: "circle", source: "cities", filter: ["==", ["get", "countryId"], ""], paint: { "circle-radius": 5, "circle-color": "#27677c", "circle-stroke-color": "#fffefa", "circle-stroke-width": 1.5 } });
+    map?.addLayer({ id: "city-labels", type: "symbol", source: "cities", filter: ["==", ["get", "countryId"], ""], layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1], "text-anchor": "top", "text-allow-overlap": false } });
+    map?.addSource("community-flows", { type: "geojson", data: worldFlowData() });
+    map?.addLayer({ id: "community-flows", type: "line", source: "community-flows", paint: { "line-color": "#27677c", "line-opacity": .75, "line-width": 2 } });
+    map?.addSource("community-memories", { type: "geojson", data: worldMemoryData() });
+    map?.addLayer({ id: "community-memories", type: "symbol", source: "community-memories", layout: { "icon-image": ["get", "imageId"], "icon-size": .32, "icon-allow-overlap": true }, paint: { "icon-halo-color": "#e8ba59", "icon-halo-width": 2 } });
+    void loadMemoryImages();
     map?.on("click", "countries", (event) => emit("select-country", countryIdForIso3(event.features?.[0]?.properties?.iso3)));
     map?.on("mouseenter", "countries", () => { if (map) map.getCanvas().style.cursor = "pointer"; });
     map?.on("mousemove", "countries", (event) => {
@@ -129,6 +144,7 @@ onMounted(async () => {
       if (typeof city?.id !== "string" || typeof city.countryId !== "string" || typeof city.name !== "string" || typeof city.slug !== "string") return;
       emit("select-city", { id: city.id, countryId: city.countryId, name: city.name, slug: city.slug });
     });
+    map?.on("click", "community-memories", (event) => { const index = Number(event.features?.[0]?.properties?.memoryIndex); emit("select-memory", props.communityMemories?.[index] ?? null); });
     mapReady = true;
     synchronizeSelectedCountry(props.selectedCountryId);
   });
@@ -139,6 +155,8 @@ watch(() => props.selectedCountryId, (countryId) => {
 watch(() => props.world, (world) => setSourceData("countries", mapCountryData(world)));
 watch(() => props.countryAppearances, () => setSourceData("countries", mapCountryData(props.world)));
 watch(() => props.cities, (cities) => setSourceData("cities", toCityMapGeoJson(cities)));
+watch(() => props.worldFlows, () => setSourceData("community-flows", worldFlowData()));
+watch(() => props.communityMemories, () => { setSourceData("community-memories", worldMemoryData()); void loadMemoryImages(); }, { deep: false });
 onBeforeUnmount(() => map?.remove());
 </script>
 

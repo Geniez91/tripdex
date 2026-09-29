@@ -59,3 +59,10 @@ export function selectedFlows(
     })) ?? []
   );
 }
+
+/** Every flow retains its public community meaning: residence to destination. */
+export function worldFlows(
+  countries: readonly CommunityCountryStatistics[],
+): CommunityFlow[] {
+  return countries.flatMap((country) => selectedFlows(country));
+}
