@@ -66,6 +66,15 @@ function createHarness(selectedCountryId = null) {
   };
 }
 
+test('MapLibre stylesheet is global so dynamically-created canvases cannot resize their container', () => {
+  const source = readFileSync(new URL('../../app/components/maps/MapLibreGeographicMap.vue', import.meta.url), 'utf8');
+  const { descriptor, errors } = parse(source);
+  assert.deepEqual(errors, []);
+  const mapLibreStyle = descriptor.styles.find(style => style.content.includes('maplibre-gl/dist/maplibre-gl.css'));
+  assert.ok(mapLibreStyle);
+  assert.notEqual(mapLibreStyle.scoped, true);
+});
+
 test('MapLibre camera follows only new semantic country selections', async () => {
   const h = createHarness();
   try {

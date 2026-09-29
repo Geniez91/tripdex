@@ -137,8 +137,11 @@ onBeforeUnmount(() => map?.remove());
 
 <template><div ref="element" class="maplibre-geographic-map" /></template>
 
-<style scoped>
+<style>
 @import "maplibre-gl/dist/maplibre-gl.css";
+</style>
+
+<style scoped>
 .maplibre-geographic-map { min-height: 480px; }
 @media (max-width: 600px) {
   .maplibre-geographic-map { min-height: 380px; }
