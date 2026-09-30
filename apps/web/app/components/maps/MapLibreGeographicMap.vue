@@ -17,6 +17,7 @@ const props = defineProps<{
   communityMemories?: CountryMemory[];
   worldFlows?: CommunityFlow[];
   worldContext?: boolean;
+  countryAtlas?: boolean;
 }>();
 const emit = defineEmits<{
   'select-country': [countryId: string | null];
@@ -83,6 +84,7 @@ function countryBounds(feature: { geometry: Geometry }): [[number, number], [num
 }
 
 function countryFitPadding(): { top: number; right: number; bottom: number; left: number } {
+  if (props.countryAtlas) return { top: 48, right: 48, bottom: 48, left: 48 };
   return element.value && element.value.clientWidth > 960 ? { top: 48, right: 430, bottom: 48, left: 48 } : { top: 32, right: 32, bottom: 32, left: 32 };
 }
 
@@ -179,7 +181,7 @@ watch(() => props.communityMemories, () => { setSourceData("community-memories",
 onBeforeUnmount(() => map?.remove());
 </script>
 
-<template><div ref="element" class="maplibre-geographic-map" /></template>
+<template><div ref="element" class="maplibre-geographic-map" :class="{ 'country-atlas-map': countryAtlas }" /></template>
 
 <style>
 @import "maplibre-gl/dist/maplibre-gl.css";
@@ -187,7 +189,9 @@ onBeforeUnmount(() => map?.remove());
 
 <style scoped>
 .maplibre-geographic-map { height: min(72vh, 820px); min-height: 560px; }
+.maplibre-geographic-map.country-atlas-map { height: clamp(560px, 74vh, 920px); }
 @media (max-width: 600px) {
   .maplibre-geographic-map { height: 62vh; min-height: 440px; }
+  .maplibre-geographic-map.country-atlas-map { height: clamp(440px, 66svh, 640px); }
 }
 </style>

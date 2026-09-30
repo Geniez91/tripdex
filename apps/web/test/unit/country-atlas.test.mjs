@@ -228,10 +228,12 @@ test("Country Atlas selection is reconciled against the selected country city li
   assert.equal(atlas.reconcileCountryAtlasSelection(null, currentCities), null);
 });
 
-test("Country Atlas components compile with accessible neutral marker semantics", () => {
+test("Country Atlas components compile with full-width MapLibre composition", () => {
   for (const path of [
     "components/CountryAtlas.vue",
     "components/CountryAtlasCityMarkers.vue",
+    "components/community/CommunityCountryPanelContent.vue",
+    "components/maps/MapLibreGeographicMap.vue",
     "components/CountryAtlasExperience.vue",
     "components/WorldMap.vue",
   ]) {
@@ -246,8 +248,20 @@ test("Country Atlas components compile with accessible neutral marker semantics"
   const atlas = readApp("components/CountryAtlas.vue");
   const markers = readApp("components/CountryAtlasCityMarkers.vue");
   assert.match(atlas, /@click="selectCity\(city\.id\)"/);
-  assert.match(atlas, /@select="selectCity"/);
+  assert.match(atlas, /MapLibreGeographicMap/);
+  assert.match(atlas, /country-atlas/);
+  assert.match(atlas, /@select-city="selectCity\(\$event\.id\)"/);
+  assert.doesNotMatch(atlas, /<WorldMap|CountryAtlasCityMarkers/);
   assert.match(atlas, /Aucune ville prise en charge/);
+  assert.match(atlas, /clamp\(560px, 74vh, 920px\)/);
+  const experience = readApp("components/CountryAtlasExperience.vue");
+  const panelContent = readApp("components/community/CommunityCountryPanelContent.vue");
+  const countryRoute = readApp("pages/countries/[countrySlug].vue");
+  assert.match(experience, /CommunityCountryPanelContent/);
+  assert.match(experience, /How are these data calculated\?/);
+  assert.doesNotMatch(experience, /COUNTRY ATLAS/);
+  assert.match(panelContent, /v-if="!page"/);
+  assert.match(countryRoute, /NuxtLink to="\/"/);
   assert.match(markers, /Ville prise en charge/);
   assert.ok(markers.includes("Ville visit\\u00e9e"));
   assert.doesNotMatch(`${atlas}\n${markers}`, /completion|remaining|X\/Y/i);

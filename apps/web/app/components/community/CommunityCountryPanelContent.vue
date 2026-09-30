@@ -9,6 +9,7 @@ const props = defineProps<{
   detail: CommunityCountryExplorer | null;
   loading: boolean;
   failed: boolean;
+  page?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
 const titleId = useId();
@@ -28,8 +29,8 @@ const averageRating = computed(() => {
 </script>
 
 <template>
-  <section class="country-panel-content" :aria-labelledby="titleId" :aria-busy="loading">
-    <header class="panel-heading">
+  <section class="country-panel-content" :aria-labelledby="page ? undefined : titleId" :aria-label="page ? 'Community country information' : undefined" :aria-busy="loading">
+    <header v-if="!page" class="panel-heading">
       <div>
         <span class="eyebrow">COUNTRY EXPLORER</span>
         <h2 :id="titleId">

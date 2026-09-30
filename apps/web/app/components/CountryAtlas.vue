@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import type { FeatureCollection, Geometry } from "geojson";
+import type { ICityMapResponse } from "~/types/interfaces/city-map";
+import type { MapProperties } from "~/types/interfaces/map";
 import type { Country } from "~/types/tripdex";
 import {
   mergeCountryAtlasCities,
   reconcileCountryAtlasSelection,
 } from "~/services/countryAtlasCities";
+import { getWorldGeometry } from "~/services/api/geography";
+import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
 
 const props = defineProps<{ country: Country | null }>();
 const config = useRuntimeConfig();
@@ -15,6 +20,11 @@ const { cities, loading, failed, reload } = useCountryCities(
   countryId,
   config.public.apiBase,
 );
+const { data: world, error: worldError, refresh: refreshWorld } = await useAsyncData<FeatureCollection<Geometry, MapProperties>>(
+  "country-atlas-world",
+  (_nuxtApp, { signal }) => getWorldGeometry(signal),
+  { server: false },
+);
 const {
   visits: ownerVisits,
   loading: ownerLoading,
@@ -25,6 +35,20 @@ const selectedCityId = ref<string | null>(null);
 
 const atlasCities = computed(() =>
   mergeCountryAtlasCities(cities.value, ownerVisits.value),
+);
+const mapCities = computed<ICityMapResponse[]>(() =>
+  atlasCities.value.flatMap((city) =>
+    typeof city.latitude === "number" && typeof city.longitude === "number"
+      ? [{
+          id: city.id,
+          countryId: city.countryId,
+          name: city.name,
+          slug: city.slug,
+          latitude: city.latitude,
+          longitude: city.longitude,
+        }]
+      : [],
+  ),
 );
 
 watch(countryId, () => {
@@ -48,86 +72,68 @@ function selectCity(cityId: string): void {
       Choisissez un pays pour voir les villes prises en charge.
     </p>
     <template v-else>
+      <ClientOnly>
+        <MapLibreGeographicMap
+          v-if="world"
+          country-atlas
+          :cities="mapCities"
+          :countries="[country]"
+          :world="world"
+          :selected-country-id="country.id"
+          @select-city="selectCity($event.id)"
+        />
+        <div v-else class="country-atlas-map-state" :role="worldError ? 'alert' : 'status'">
+          <template v-if="worldError">
+            Impossible de charger la carte.
+            <button class="text-button" type="button" @click="refreshWorld()">Réessayer</button>
+          </template>
+          <template v-else>La carte prend forme…</template>
+        </div>
+      </ClientOnly>
       <p v-if="loading" class="muted" role="status">
-        Chargement des villes prises en charge pour {{ country.name }}&hellip;
+        Chargement des villes prises en charge pour {{ country.name }}…
       </p>
       <div v-else-if="failed" class="feedback error" role="alert">
         Impossible de charger les villes prises en charge.
         <button class="text-button" type="button" @click="reload()">
-          R&eacute;essayer
+          Réessayer
         </button>
       </div>
       <p v-else-if="!atlasCities.length" class="muted" role="status">
-        Aucune ville prise en charge n&apos;est actuellement disponible pour
+        Aucune ville prise en charge n'est actuellement disponible pour
         {{ country.name }}.
       </p>
       <template v-else>
-        <WorldMap
-          :countries="[country]"
-          :visited-iso3="[]"
-          :loading="false"
-          :available="true"
-          :selected-iso3="country.iso3"
-          zoomable
-        >
-          <template #annotations="{ projectCoordinates }">
-            <CountryAtlasCityMarkers
-              :cities="atlasCities"
-              :selected-city-id="selectedCityId"
-              :project-coordinates="projectCoordinates"
-              @select="selectCity"
-            />
-          </template>
-          <template #legend>
-            <div class="map-legend">
-              <span
-                ><i class="atlas-supported" aria-hidden="true" />Ville prise en
-                charge</span
-              >
-              <span v-if="ownerVisits"
-                ><i class="atlas-visited" aria-hidden="true" />Ville
-                visit&eacute;e</span
-              >
-            </div>
-          </template>
-        </WorldMap>
         <section v-if="authenticated" class="country-atlas-personal" aria-labelledby="my-exploration-title">
           <h3 id="my-exploration-title">Mon exploration</h3>
           <p v-if="ownerLoading" class="muted" role="status">
-            Chargement de vos villes visit&eacute;es&hellip;
+            Chargement de vos villes visitées…
           </p>
           <p v-else-if="ownerFailed" class="muted" role="status">
-            Vos villes visit&eacute;es ne sont pas disponibles pour le moment.
-            <button class="text-button" type="button" @click="reloadOwnerVisits()">R&eacute;essayer</button>
+            Vos villes visitées ne sont pas disponibles pour le moment.
+            <button class="text-button" type="button" @click="reloadOwnerVisits()">Réessayer</button>
           </p>
           <p v-else-if="ownerVisits?.length" class="muted">
-            {{ ownerVisits.length === 1 ? "Une ville explicitement visit&eacute;e est enregistr&eacute;e ici." : ownerVisits.length + " villes explicitement visit&eacute;es sont enregistr&eacute;es ici." }}
+            {{ ownerVisits.length === 1 ? "Une ville explicitement visitée est enregistrée ici." : ownerVisits.length + " villes explicitement visitées sont enregistrées ici." }}
           </p>
-          <p v-else class="muted">Aucune ville explicitement visit&eacute;e n&apos;est encore enregistr&eacute;e pour ce pays.</p>
+          <p v-else class="muted">Aucune ville explicitement visitée n'est encore enregistrée pour ce pays.</p>
         </section>
         <section class="country-atlas-cities" aria-labelledby="country-atlas-cities-title">
-          <h3 id="country-atlas-cities-title">Villes</h3>
+          <h3 id="country-atlas-cities-title">Villes prises en charge</h3>
           <ul class="country-atlas-list" aria-label="Villes prises en charge">
-          <li v-for="city in atlasCities" :key="city.id">
-            <button
-              type="button"
-              :class="{
-                selected: selectedCityId === city.id,
-                visited: city.visitCount !== undefined,
-              }"
-              :aria-pressed="selectedCityId === city.id"
-              @click="selectCity(city.id)"
-            >
-              <span>{{ city.name }}</span>
-              <small v-if="city.visitCount !== undefined">
-                Visit&eacute;e{{
-                  city.visitCount > 1
-                    ? ` &middot; ${city.visitCount} voyages`
-                    : ""
-                }}
-              </small>
-            </button>
-          </li>
+            <li v-for="city in atlasCities" :key="city.id">
+              <button
+                type="button"
+                :class="{ selected: selectedCityId === city.id, visited: city.visitCount !== undefined }"
+                :aria-pressed="selectedCityId === city.id"
+                @click="selectCity(city.id)"
+              >
+                <span>{{ city.name }}</span>
+                <small v-if="city.visitCount !== undefined">
+                  Visitée{{ city.visitCount > 1 ? ` · ${city.visitCount} voyages` : "" }}
+                </small>
+              </button>
+            </li>
           </ul>
         </section>
       </template>
@@ -136,9 +142,16 @@ function selectCity(cityId: string): void {
 </template>
 
 <style scoped>
+.country-atlas-map-state {
+  display: grid;
+  min-height: clamp(560px, 74vh, 920px);
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
 .country-atlas-personal,
 .country-atlas-cities {
-  margin-top: 18px;
+  margin-top: 28px;
 }
 .country-atlas-personal h3,
 .country-atlas-cities h3 {
@@ -146,7 +159,8 @@ function selectCity(cityId: string): void {
 }
 .country-atlas-list {
   display: grid;
-  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
   padding: 0;
   margin: 16px 0 0;
   list-style: none;
@@ -170,18 +184,7 @@ function selectCity(cityId: string): void {
   color: rgb(var(--v-theme-primary));
   font-weight: 650;
 }
-.atlas-supported,
-.atlas-visited {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  transform: rotate(45deg);
-  border: 1px solid rgb(var(--v-theme-primary));
-}
-.atlas-supported {
-  background: rgb(var(--v-theme-surface));
-}
-.atlas-visited {
-  background: rgb(var(--v-theme-primary));
+@media (max-width: 600px) {
+  .country-atlas-map-state { min-height: clamp(440px, 66svh, 640px); }
 }
 </style>
