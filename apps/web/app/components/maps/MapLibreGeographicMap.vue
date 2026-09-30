@@ -18,6 +18,7 @@ const props = defineProps<{
   worldFlows?: CommunityFlow[];
   worldContext?: boolean;
   countryAtlas?: boolean;
+  countryFocus?: boolean;
 }>();
 const emit = defineEmits<{
   'select-country': [countryId: string | null];
@@ -33,6 +34,7 @@ let countryProjection = false;
 
 const MAP_STYLE = { version: 8, projection: { type: "globe" }, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#eaf5f8" } }] };
 const MAP_COLORS = { land: "#f7f3e8", outline: "#9bb0b6", selected: "#27677c", cityText: "#102f3c", cityHalo: "#fffefa" };
+const WORLD_BOUNDS: [[number, number], [number, number]] = [[-180, -85], [180, 85]];
 
 function countryIdForIso3(iso3: unknown): string | null {
   return typeof iso3 === "string"
@@ -110,6 +112,7 @@ function updateSelectedCountry(countryId: string | null): void {
 function synchronizeSelectedCountry(countryId: string | null): void {
   if (!mapReady) return;
   updateSelectedCountry(countryId);
+  if (props.countryFocus === false) return;
   if (lastCameraSelection === countryId) return;
   if (lastCameraSelection === undefined && countryId === null) {
     lastCameraSelection = null;
@@ -131,8 +134,8 @@ onMounted(async () => {
   map = new maplibre.Map({
     container: element.value,
     projection: { type: "globe" },
-    center: [0, 18],
-    zoom: 1.25,
+    bounds: WORLD_BOUNDS,
+    fitBoundsOptions: { padding: 48 },
     attributionControl: false,
     style: MAP_STYLE,
   });

@@ -233,6 +233,7 @@ test("Country Atlas components compile with full-width MapLibre composition", ()
     "components/CountryAtlas.vue",
     "components/CountryAtlasCityMarkers.vue",
     "components/community/CommunityCountryPanelContent.vue",
+    "components/community/CommunityExplorer.vue",
     "components/maps/MapLibreGeographicMap.vue",
     "components/CountryAtlasExperience.vue",
     "components/WorldMap.vue",
@@ -267,13 +268,20 @@ test("Country Atlas components compile with full-width MapLibre composition", ()
   assert.doesNotMatch(`${atlas}\n${markers}`, /completion|remaining|X\/Y/i);
 });
 
-test("Explorer uses one MapLibre surface without the duplicate Country Atlas composition", () => {
+test("World Explorer keeps a globe context with an explicit Country action", () => {
   const explorer = readApp("pages/index.vue");
   const community = readApp("components/community/CommunityExplorer.vue");
+  const map = readApp("components/maps/MapLibreGeographicMap.vue");
 
   assert.match(explorer, /v-model:selected-country-iso3="selectedCountryIso3"/);
   assert.doesNotMatch(explorer, /CountryAtlasExperience/);
   assert.doesNotMatch(explorer, /SupportedCitiesBrowser/);
-  assert.match(community, /request !== countryDetailRequest/);
-  assert.match(community, /Back to World/);
+  assert.match(community, /:country-focus="false"/);
+  assert.match(community, /NuxtLink :to="`\/countries\/\$\{selectedWorldCountry\.slug\}`"/);
+  assert.doesNotMatch(community, /CommunityCountryPanel|panelIso3|countryDetails/);
+  assert.match(map, /bounds: WORLD_BOUNDS/);
+  assert.match(map, /fitBoundsOptions: \{ padding: 48 \}/);
+  assert.match(map, /if \(props\.countryFocus === false\) return/);
+  assert.match(map, /watch\(\(\) => props\.world, \(world\) => setSourceData/);
+  assert.match(map, /map\.fitBounds\(bounds, \{ padding: countryFitPadding\(\), maxZoom: 5\.5/);
 });

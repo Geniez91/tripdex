@@ -11,11 +11,7 @@ import type {
   CommunityMapMode,
 } from "~/types/interfaces/community-map";
 import type { MapCountryAppearance, MapProperties } from "~/types/interfaces/map";
-import {
-  getCommunityCountryExplorer,
-  getCommunityStatistics,
-} from "~/services/api/community";
-import type { CommunityCountryExplorer } from "~/types/interfaces/community-country-explorer";
+import { getCommunityStatistics } from "~/services/api/community";
 import {
   communityAppearances,
   isCommunityYear,
@@ -23,7 +19,6 @@ import {
 } from "~/services/communityMap";
 import CommunityMapControls from "~/components/community/CommunityMapControls.vue";
 import CommunityCountryPreview from "~/components/community/CommunityCountryPreview.vue";
-import CommunityCountryPanel from "~/components/community/CommunityCountryPanel.vue";
 import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
 import { getCityMap } from "~/services/api/city-map";
 import { getWorldGeometry } from "~/services/api/geography";
@@ -57,18 +52,12 @@ const selectedIso3 = computed<string | null>({
   get: () => props.selectedCountryIso3,
   set: (iso3) => emit('update:selected-country-iso3', iso3),
 });
-const panelIso3 = ref<string | null>(null);
 const selectedCountryId = computed<string | null>(() =>
   selectedIso3.value
     ? props.countries.find((country) => country.iso3 === selectedIso3.value)?.id ?? null
     : null,
 );
 const mapStageElement = ref<HTMLElement | null>(null);
-const countryDetails = shallowRef(new Map<string, CommunityCountryExplorer>());
-const countryDetailLoading = ref(false);
-const countryDetailFailed = ref(false);
-let countryDetailController: AbortController | null = null;
-let countryDetailRequest = 0;
 const { data, status, error, refresh } =
   await useAsyncData<CommunityStatistics>(
     computed<string>(() => `community-countries-${year.value}`),
@@ -86,11 +75,8 @@ const selectedCountry = computed<CommunityCountryStatistics | null>(() =>
     ? (countriesByIso3.value.get(selectedIso3.value) ?? null)
     : null,
 );
-const panelCountry = computed<CommunityCountryStatistics | null>(() =>
-  panelIso3.value ? (countriesByIso3.value.get(panelIso3.value) ?? null) : null,
-);
-const panelDetail = computed<CommunityCountryExplorer | null>(() =>
-  panelIso3.value ? (countryDetails.value.get(panelIso3.value) ?? null) : null,
+const selectedWorldCountry = computed<Country | null>(() =>
+  selectedIso3.value ? props.countries.find((country) => country.iso3 === selectedIso3.value) ?? null : null,
 );
 const hoveredCountry = computed(() =>
   hoveredIso3.value
@@ -122,9 +108,6 @@ function changeMode(value: CommunityMapMode): void {
 }
 function selectCountry(iso3: string | null): void {
   selectedIso3.value = iso3;
-  panelIso3.value = iso3 && props.countries.some((country) => country.iso3 === iso3)
-    ? iso3
-    : null;
   hoveredIso3.value = null;
 }
 function selectMapCountry(countryId: string | null): void {
@@ -160,47 +143,6 @@ function setHoveredCountry(
     top: Math.max(8, Math.min(point.clientY - bounds.top + 14, bounds.height - 130)),
   };
 }
-function closeCountryPanel(): void {
-  panelIso3.value = null;
-}
-async function loadCountryDetail(iso3: string, force = false): Promise<void> {
-  if (!force) {
-    const cached = countryDetails.value.get(iso3);
-    if (cached) {
-      countryDetailFailed.value = false;
-      countryDetailLoading.value = false;
-      return;
-    }
-  }
-  const request = ++countryDetailRequest;
-  countryDetailController?.abort();
-  const controller = new AbortController();
-  countryDetailController = controller;
-  countryDetailLoading.value = true;
-  countryDetailFailed.value = false;
-  try {
-    const detail = await getCommunityCountryExplorer(config.public.apiBase, iso3, controller.signal);
-    if (controller.signal.aborted || request !== countryDetailRequest || panelIso3.value !== iso3) return;
-    countryDetails.value = new Map(countryDetails.value).set(iso3, detail);
-  } catch {
-    if (!controller.signal.aborted) countryDetailFailed.value = true;
-  } finally {
-    if (!controller.signal.aborted) countryDetailLoading.value = false;
-  }
-}
-watch(panelIso3, (iso3) => {
-  if (iso3) void loadCountryDetail(iso3);
-  else {
-    countryDetailController?.abort();
-    countryDetailLoading.value = false;
-    countryDetailFailed.value = false;
-  }
-});
-watch(() => props.revision, () => {
-  countryDetails.value = new Map();
-  if (panelIso3.value) void loadCountryDetail(panelIso3.value, true);
-});
-onBeforeUnmount(() => countryDetailController?.abort());
 </script>
 <template>
   <div class="community-explorer" :data-mode="mode">
@@ -237,8 +179,13 @@ onBeforeUnmount(() => countryDetailController?.abort());
         @update:model-value="selectCountry"
       />
     </div>
-    <section v-if="selectedIso3" class="country-context" aria-label="Country context">
-      <div><span class="eyebrow">COUNTRY</span><strong>{{ selectedCountry?.country.name ?? selectedIso3 }}</strong><p>Explore canonical cities and community travel information on this map.</p></div>
+    <section v-if="selectedWorldCountry" class="country-context" aria-label="Country context">
+      <div>
+        <span class="eyebrow">COUNTRY</span>
+        <strong>{{ selectedWorldCountry.name }}</strong>
+        <p>Explore canonical cities and community travel information.</p>
+        <NuxtLink :to="`/countries/${selectedWorldCountry.slug}`">Explore {{ selectedWorldCountry.name }} →</NuxtLink>
+      </div>
       <button type="button" class="text-button" @click="returnToWorld">Back to World</button>
     </section>
     <div v-if="error" class="feedback error" role="alert">
@@ -265,7 +212,7 @@ onBeforeUnmount(() => countryDetailController?.abort());
     >
       Aucune origine disponible pour cette destination. Aucun flux à tracer.
     </p>
-    <div class="country-explorer-layout" :class="{ 'has-country-panel': !!panelIso3 }">
+    <div class="country-explorer-layout">
       <div ref="mapStageElement" class="country-map-stage">
         <ClientOnly>
           <MapLibreGeographicMap
@@ -278,6 +225,7 @@ onBeforeUnmount(() => countryDetailController?.abort());
             :community-memories="memories"
             :world-flows="flows"
             world-context
+            :country-focus="false"
             @select-city="selectedCity = $event"
             @select-memory="selectedMemory = $event"
             @select-country="selectMapCountry"
@@ -310,15 +258,6 @@ onBeforeUnmount(() => countryDetailController?.abort());
           :year="year"
         />
       </div>
-      <CommunityCountryPanel
-        v-if="panelIso3"
-        :open="!!panelIso3"
-        :country="panelCountry?.country ?? null"
-        :detail="panelDetail"
-        :loading="countryDetailLoading"
-        :failed="countryDetailFailed"
-        @close="closeCountryPanel"
-      />
     </div>
     <slot name="atlas" />
     <p class="mobile-map-note">
@@ -349,16 +288,10 @@ onBeforeUnmount(() => countryDetailController?.abort());
   align-items: start;
   gap: 18px;
 }
-.country-explorer-layout.has-country-panel {
-  grid-template-columns: minmax(0, 1fr) minmax(320px, clamp(360px, 40vw, 540px));
-  padding-inline: 20px;
-}
 .country-map-stage {
   position: relative;
   min-width: 0;
 }
-.world-country-selection { position:absolute; z-index:5; right:18px; bottom:18px; display:grid; gap:7px; padding:14px; border:1px solid rgb(var(--v-theme-outline)); border-radius:12px; background:#fffefa; }
-.world-country-selection a { color:rgb(var(--v-theme-primary)); font-weight:650; }
 .country-preview-position {
   position: absolute;
   z-index: 4;
@@ -423,12 +356,6 @@ onBeforeUnmount(() => countryDetailController?.abort());
 }
 .mobile-map-note {
   display: none;
-}
-@media (max-width: 960px) {
-  .country-explorer-layout.has-country-panel {
-    grid-template-columns: minmax(0, 1fr);
-    padding-inline: 0;
-  }
 }
 @media (max-width: 600px) {
   .community-context {
