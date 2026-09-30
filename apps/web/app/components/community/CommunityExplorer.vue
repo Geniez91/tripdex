@@ -105,7 +105,7 @@ const appearances = computed<Record<string, MapCountryAppearance>>(() =>
 );
 const inWorldContext = computed<boolean>(() => selectedIso3.value === null);
 const flows = computed<CommunityFlow[]>(() =>
-  mode.value === "flows" && inWorldContext.value ? worldFlows(statistics.value) : [],
+  mode.value === "flows" ? worldFlows(statistics.value) : [],
 );
 const hasTrending = computed<boolean>(() =>
   statistics.value.some((item) => item.trending),
@@ -277,6 +277,7 @@ onBeforeUnmount(() => countryDetailController?.abort());
             :country-appearances="appearances"
             :community-memories="memories"
             :world-flows="flows"
+            world-context
             @select-city="selectedCity = $event"
             @select-memory="selectedMemory = $event"
             @select-country="selectMapCountry"
@@ -356,6 +357,8 @@ onBeforeUnmount(() => countryDetailController?.abort());
   position: relative;
   min-width: 0;
 }
+.world-country-selection { position:absolute; z-index:5; right:18px; bottom:18px; display:grid; gap:7px; padding:14px; border:1px solid rgb(var(--v-theme-outline)); border-radius:12px; background:#fffefa; }
+.world-country-selection a { color:rgb(var(--v-theme-primary)); font-weight:650; }
 .country-preview-position {
   position: absolute;
   z-index: 4;

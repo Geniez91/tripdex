@@ -16,6 +16,7 @@ const props = defineProps<{
   countryAppearances?: Record<string, MapCountryAppearance>;
   communityMemories?: CountryMemory[];
   worldFlows?: CommunityFlow[];
+  worldContext?: boolean;
 }>();
 const emit = defineEmits<{
   'select-country': [countryId: string | null];
@@ -101,7 +102,7 @@ function focusCountry(countryId: string | null): void {
 function updateSelectedCountry(countryId: string | null): void {
   const iso3 = props.countries.find((country) => country.id === countryId)?.iso3 ?? "";
   map?.setFilter("selected-country", ["==", ["get", "iso3"], iso3]);
-  const cityFilter = countryId ? ["==", ["get", "countryId"], countryId] : ["==", ["get", "countryId"], ""]; map?.setFilter("city-points", cityFilter); map?.setFilter("city-labels", cityFilter); const worldVisibility = countryId === null ? "visible" : "none"; map?.setLayoutProperty?.("community-flows", "visibility", worldVisibility); map?.setLayoutProperty?.("community-memories", "visibility", worldVisibility);
+  const cityFilter = countryId ? ["==", ["get", "countryId"], countryId] : ["==", ["get", "countryId"], ""]; map?.setFilter("city-points", cityFilter); map?.setFilter("city-labels", cityFilter); const worldVisibility = props.worldContext || countryId === null ? "visible" : "none"; map?.setLayoutProperty?.("community-flows", "visibility", worldVisibility); map?.setLayoutProperty?.("community-memories", "visibility", worldVisibility);
 }
 
 function synchronizeSelectedCountry(countryId: string | null): void {
