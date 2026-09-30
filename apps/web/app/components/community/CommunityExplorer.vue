@@ -225,7 +225,6 @@ function setHoveredCountry(
             :community-memories="memories"
             :world-flows="flows"
             world-context
-            :country-focus="false"
             @select-city="selectedCity = $event"
             @select-memory="selectedMemory = $event"
             @select-country="selectMapCountry"

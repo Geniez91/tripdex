@@ -268,7 +268,7 @@ test("Country Atlas components compile with full-width MapLibre composition", ()
   assert.doesNotMatch(`${atlas}\n${markers}`, /completion|remaining|X\/Y/i);
 });
 
-test("World Explorer keeps a globe context with an explicit Country action", () => {
+test("World Explorer keeps distinct globe and Country Atlas camera semantics", () => {
   const explorer = readApp("pages/index.vue");
   const community = readApp("components/community/CommunityExplorer.vue");
   const map = readApp("components/maps/MapLibreGeographicMap.vue");
@@ -276,12 +276,16 @@ test("World Explorer keeps a globe context with an explicit Country action", () 
   assert.match(explorer, /v-model:selected-country-iso3="selectedCountryIso3"/);
   assert.doesNotMatch(explorer, /CountryAtlasExperience/);
   assert.doesNotMatch(explorer, /SupportedCitiesBrowser/);
-  assert.match(community, /:country-focus="false"/);
+  assert.doesNotMatch(community, /country-focus/);
   assert.match(community, /NuxtLink :to="`\/countries\/\$\{selectedWorldCountry\.slug\}`"/);
   assert.doesNotMatch(community, /CommunityCountryPanel|panelIso3|countryDetails/);
-  assert.match(map, /bounds: WORLD_BOUNDS/);
-  assert.match(map, /fitBoundsOptions: \{ padding: 48 \}/);
-  assert.match(map, /if \(props\.countryFocus === false\) return/);
+  assert.match(map, /MAPLIBRE_WORLD_CIRCUMFERENCE = 512/);
+  assert.match(map, /WORLD_GLOBE_OCCUPANCY = \.82/);
+  assert.match(map, /zoom: worldInitialZoom\(\)/);
+  assert.match(map, /if \(props\.worldContext\)/);
+  assert.match(map, /focusWorldCountry\(countryId\)/);
+  assert.match(map, /zoom: map\.getZoom\(\)/);
   assert.match(map, /watch\(\(\) => props\.world, \(world\) => setSourceData/);
-  assert.match(map, /map\.fitBounds\(bounds, \{ padding: countryFitPadding\(\), maxZoom: 5\.5/);
+  assert.match(map, /maxZoom: countryFitMaxZoom\(\)/);
+  assert.match(map, /return props\.countryAtlas \? 8 : 5\.5/);
 });
