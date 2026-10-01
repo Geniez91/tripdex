@@ -20,6 +20,8 @@
     "db:verify": "npm run db:verify --workspace=api",
     "data:prepare": "node scripts/prepare-geography.mjs",
     "data:prepare:cities": "node scripts/prepare-city-candidates.mjs",
+    "data:classify:city-map-tiers": "node scripts/classify-city-map-tiers.mjs",
+    "data:validate:city-map-tiers": "node scripts/validate-city-map-tiers.mjs",
     "data:prepare:city-publication": "node scripts/prepare-conservative-city-publication.mjs",
     "data:analyze:city-identities": "node scripts/materialize-city-identities.mjs",
     "data:preflight:city-identities": "node scripts/preflight-city-identities.mjs",
