@@ -2,50 +2,53 @@ import { jest } from '@jest/globals';
 import { CitiesService } from './cities.service.js';
 import type { ICityRepositoryPort } from './types/city-repository.port.js';
 
-describe('CitiesService', () => {
-  const mapCity = {
-    id: 'city-jp-tokyo',
-    countryId: 'country-jp',
-    name: 'Tokyo',
-    slug: 'tokyo',
-    latitude: 35.6762,
-    longitude: 139.6503,
-  };
+const mapCities = [
+  { id: 'a5649e5d-6edb-4fc4-8d03-af1e38cc7524', countryId: 'country-ad', name: 'Andorra la Vella', slug: 'andorra-la-vella', latitude: 42.50779, longitude: 1.52109 },
+  { id: '16355450-8c32-4c75-8b67-95b52e16c6a3', countryId: 'country-ae', name: 'Ajman', slug: 'ajman', latitude: 25.40177, longitude: 55.47878 },
+  { id: '8c967894-86f6-4b4c-864c-7914c4e28026', countryId: 'country-ae', name: 'Al Sajaah', slug: 'al-sajaah', latitude: 25.31532, longitude: 55.63211 },
+];
 
-  it('returns the complete compact public map representation', async () => {
+describe('CitiesService', () => {
+  it('returns compact map records with their offline-owned cartographic tiers', async () => {
     const findAll = jest.fn<ICityRepositoryPort['findAll']>();
     const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
-    findAllForMap.mockResolvedValue([mapCity]);
+    findAllForMap.mockResolvedValue(mapCities);
     const service = new CitiesService({ findAll, findAllForMap });
 
-    const result = await service.listForMap();
-
-    expect(result).toEqual([mapCity]);
+    await expect(service.listForMap()).resolves.toEqual([
+      { ...mapCities[0], mapTier: 'major' },
+      { ...mapCities[1], mapTier: 'regional' },
+      { ...mapCities[2], mapTier: 'local' },
+    ]);
     expect(findAllForMap).toHaveBeenCalledTimes(1);
     expect(findAll).not.toHaveBeenCalled();
+  });
+
+  it('fails rather than fabricating a local tier when static coverage drifts', async () => {
+    const findAll = jest.fn<ICityRepositoryPort['findAll']>();
+    const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
+    findAllForMap.mockResolvedValue([{ ...mapCities[0], id: 'missing-tier' }]);
+    const service = new CitiesService({ findAll, findAllForMap });
+
+    await expect(service.listForMap()).rejects.toThrow('Missing static city map tier: missing-tier.');
   });
 
   it('trims the search query before querying and maps city records', async () => {
     const findAll = jest.fn<ICityRepositoryPort['findAll']>();
     const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
-    findAll.mockResolvedValue([mapCity]);
+    findAll.mockResolvedValue([mapCities[0]]);
     const service = new CitiesService({ findAll, findAllForMap });
 
-    const result = await service.list('country-jp', '  tok  ');
-
-    expect(result).toEqual([mapCity]);
-    expect(findAll).toHaveBeenCalledWith('country-jp', 'tok');
+    await expect(service.list('country-ad', '  and  ')).resolves.toEqual([mapCities[0]]);
+    expect(findAll).toHaveBeenCalledWith('country-ad', 'and');
   });
-
   it('passes an absent query as undefined', async () => {
     const findAll = jest.fn<ICityRepositoryPort['findAll']>();
     const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
     findAll.mockResolvedValue([]);
     const service = new CitiesService({ findAll, findAllForMap });
 
-    const result = await service.list();
-
-    expect(result).toEqual([]);
+    await expect(service.list()).resolves.toEqual([]);
     expect(findAll).toHaveBeenCalledWith(undefined, undefined);
   });
 });

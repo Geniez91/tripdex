@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ICityMapResponseDto } from './dto/city-map-response.dto.js';
 import type { ICityResponseDto } from './dto/city-response.dto.js';
 import { CityMapMapper } from './mappers/city-map.mapper.js';
+import { cityMapTierFor } from './types/city-map-tiers.js';
 import { CityMapper } from './mappers/city.mapper.js';
 import {
   CITY_REPOSITORY,
@@ -16,7 +17,7 @@ export class CitiesService {
 
   async listForMap(): Promise<ICityMapResponseDto[]> {
     const cities = await this.cities.findAllForMap();
-    return cities.map((city) => CityMapMapper.toResponse(city));
+    return cities.map((city) => CityMapMapper.toResponse(city, cityMapTierFor(city.id)));
   }
 
   async list(countryId?: string, query?: string): Promise<ICityResponseDto[]> {

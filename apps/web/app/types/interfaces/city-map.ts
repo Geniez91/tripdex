@@ -1,3 +1,5 @@
+export type TCityMapTier = "major" | "regional" | "local";
+
 export interface ICityMapResponse {
   id: string;
   countryId: string;
@@ -5,6 +7,7 @@ export interface ICityMapResponse {
   slug: string;
   latitude: number;
   longitude: number;
+  mapTier: TCityMapTier;
 }
 
 export interface ICityMapFeatureProperties {
@@ -12,4 +15,5 @@ export interface ICityMapFeatureProperties {
   countryId: string;
   name: string;
   slug: string;
+  mapTier: TCityMapTier;
 }

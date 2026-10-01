@@ -17,6 +17,7 @@ export function toCityMapGeoJson(
         countryId: city.countryId,
         name: city.name,
         slug: city.slug,
+        mapTier: city.mapTier,
       },
     })),
   };

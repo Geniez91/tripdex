@@ -186,8 +186,8 @@ onMounted(async () => {
     });
     for (const layer of ["city-points", "city-labels"]) map?.on("click", layer, (event) => {
       const city = event.features?.[0]?.properties;
-      if (typeof city?.id !== "string" || typeof city.countryId !== "string" || typeof city.name !== "string" || typeof city.slug !== "string") return;
-      emit("select-city", { id: city.id, countryId: city.countryId, name: city.name, slug: city.slug });
+      if (typeof city?.id !== "string" || typeof city.countryId !== "string" || typeof city.name !== "string" || typeof city.slug !== "string" || !["major", "regional", "local"].includes(city.mapTier)) return;
+      emit("select-city", { id: city.id, countryId: city.countryId, name: city.name, slug: city.slug, mapTier: city.mapTier });
     });
     map?.on("click", "community-memories", (event) => { const index = Number(event.features?.[0]?.properties?.memoryIndex); emit("select-memory", props.communityMemories?.[index] ?? null); });
     mapReady = true;

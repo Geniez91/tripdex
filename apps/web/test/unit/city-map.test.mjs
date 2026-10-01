@@ -21,22 +21,19 @@ test("city map API requests the dedicated global reference endpoint", async () =
     $fetch: async (...args) => { request = args; return []; },
   });
   const controller = new AbortController();
-
   await service.getCityMap("https://api.tripdex.test", controller.signal);
-
   assert.equal(new URL(request[0]).pathname, "/cities/map");
   assert.equal(request[1].signal, controller.signal);
 });
 
-test("city map records retain canonical identity in GeoJSON properties", () => {
+test("city map records retain canonical identity and map tier in GeoJSON properties", () => {
   const { toCityMapGeoJson } = load("services/cityMapGeoJson.ts");
   const result = toCityMapGeoJson([{
     id: "city-jp-tokyo", countryId: "country-jp", name: "Tokyo", slug: "tokyo",
-    latitude: 35.6762, longitude: 139.6503,
+    latitude: 35.6762, longitude: 139.6503, mapTier: "major",
   }]);
-
   assert.equal(JSON.stringify(result.features[0].geometry.coordinates), JSON.stringify([139.6503, 35.6762]));
   assert.equal(JSON.stringify(result.features[0].properties), JSON.stringify({
-    id: "city-jp-tokyo", countryId: "country-jp", name: "Tokyo", slug: "tokyo",
+    id: "city-jp-tokyo", countryId: "country-jp", name: "Tokyo", slug: "tokyo", mapTier: "major",
   }));
 });
