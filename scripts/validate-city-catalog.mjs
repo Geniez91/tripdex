@@ -24,7 +24,19 @@ function ensure(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-export function validateCityCatalog({ countries, cities, candidates = null }) {
+export function validateCityCatalog({
+  countries,
+  cities,
+  candidates = null,
+  candidateInput = null,
+  citySource = null,
+}) {
+  if (candidateInput || citySource) {
+    ensure(
+      candidateInput?.sha256 === citySource?.sha256,
+      "City candidate artifact source checksum differs from the authoritative GeoNames city source.",
+    );
+  }
   const countryCodes = new Set(countries.map((country) => country.iso2));
   const ids = new Set();
   const countrySlugs = new Set();
@@ -94,15 +106,18 @@ export async function run(argumentsList) {
     countriesPath = "apps/api/src/prisma/data/countries.json",
     candidatesPath = "data/city-catalog-candidates.json",
   ] = argumentsList;
-  const [cities, countries, candidateArtifact] = await Promise.all(
-    [citiesPath, countriesPath, candidatesPath].map((path) =>
+  const [cities, countries, candidateArtifact, geographySources] = await Promise.all([
+    ...[citiesPath, countriesPath, candidatesPath].map((path) =>
       readFile(resolve(path), "utf8").then(JSON.parse),
     ),
-  );
+    readFile(resolve("data/geography-sources.json"), "utf8").then(JSON.parse),
+  ]);
   validateCityCatalog({
     countries,
     cities,
     candidates: candidateArtifact.candidates,
+    candidateInput: candidateArtifact.input,
+    citySource: geographySources.cities,
   });
   console.log(`Validated ${cities.length} reviewed cities.`);
 }

@@ -12,10 +12,10 @@
   "cities": {
     "dataset": "GeoNames cities15000",
     "url": "https://download.geonames.org/export/dump/cities15000.zip",
-    "retrievedAt": "2026-09-24",
-    "sha256": "53ff740eb84fac7b7324e3008d8b23675678302455e0fa03e35f84ef158848ac",
+    "retrievedAt": "2026-09-30T23:44:14.8588550Z",
+    "sha256": "5db14f4826ba451b779cbf25ad363f04d6dce20d334d61dfafdd3a5ff64a40e7",
     "inputFilename": "cities15000.txt",
-    "archiveSha256": "3fccd5fce541f51291502e3392a6e759957b338fc44acff0da85bd17d26fa817",
+    "archiveSha256": "44347468d5656101a999ba0cbb64b0cbdc7c2b48de83c8f6e129b50e697dd05d",
     "license": "CC BY 4.0",
     "attribution": "Contains modified GeoNames data, licensed under CC BY 4.0.",
     "selectorVersion": "1"
