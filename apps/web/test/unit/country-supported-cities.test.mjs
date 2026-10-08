@@ -32,6 +32,13 @@ test("city API service sends the scoped countryId and optional text query", asyn
   assert.equal(request[1].signal, controller.signal);
 });
 
+test("catalog city state remains on the catalog API rather than the map API", () => {
+  const source = readApp("composables/useCountryCities.ts");
+  assert.match(source, /from "~\/services\/api\/cities"/);
+  assert.match(source, /getCities\(baseURL, requestedCountryId, nextController\.signal\)/);
+  assert.doesNotMatch(source, /getCityMap/);
+});
+
 test("country city state keeps the latest country when an earlier request resolves late", async () => {
   const requests = [];
   const service = {

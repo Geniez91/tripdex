@@ -1,4 +1,4 @@
-import type { City } from "~/types/tripdex";
+import type { ICityMapResponse } from "~/types/interfaces/city-map";
 
 export interface IVisitedCityFact {
   cityId: string;
@@ -10,6 +10,6 @@ export interface IVisitedCitiesResponse {
   visitedCities: IVisitedCityFact[];
 }
 
-export interface ICountryAtlasCity extends City {
+export interface ICountryAtlasCity extends ICityMapResponse {
   visitCount?: number;
 }

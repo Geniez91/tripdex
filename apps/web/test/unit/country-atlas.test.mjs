@@ -73,6 +73,16 @@ test("Country Atlas merges only explicit owner visit facts into supported cities
   assert.equal(owner[1].visitCount, undefined);
 });
 
+test("Country Atlas keeps map-tier-bearing records on its cartographic data path", () => {
+  const atlas = readApp("components/CountryAtlas.vue");
+  const composable = readApp("composables/useCountryAtlasMapCities.ts");
+  assert.match(atlas, /useCountryAtlasMapCities/);
+  assert.match(atlas, /const mapCities = computed\(\(\) => atlasCities\.value\)/);
+  assert.match(atlas, /:map-context="EGeographicMapContext\.CountryAtlas"/);
+  assert.match(composable, /getCityMap\(/);
+  assert.match(composable, /requestedCountryId/);
+});
+
 test("owner visit request keeps the latest country when an earlier response resolves late", async () => {
   const requests = [];
   const service = {
@@ -282,10 +292,10 @@ test("World Explorer keeps distinct globe and Country Atlas camera semantics", (
   assert.match(map, /MAPLIBRE_WORLD_CIRCUMFERENCE = 512/);
   assert.match(map, /WORLD_GLOBE_OCCUPANCY = \.82/);
   assert.match(map, /zoom: worldInitialZoom\(\)/);
-  assert.match(map, /if \(props\.worldContext\)/);
+  assert.match(map, /props\.mapContext === EGeographicMapContext\.WorldExplorer/);
   assert.match(map, /focusWorldCountry\(countryId\)/);
   assert.match(map, /zoom: map\.getZoom\(\)/);
   assert.match(map, /watch\(\(\) => props\.world, \(world\) => setSourceData/);
   assert.match(map, /maxZoom: countryFitMaxZoom\(\)/);
-  assert.match(map, /return props\.countryAtlas \? 8 : 5\.5/);
+  assert.match(map, /return isCountryAtlas\(\) \? 8 : 5\.5/);
 });

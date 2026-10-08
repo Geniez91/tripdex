@@ -15,8 +15,8 @@ export class CitiesService {
     @Inject(CITY_REPOSITORY) private readonly cities: ICityRepositoryPort,
   ) {}
 
-  async listForMap(): Promise<ICityMapResponseDto[]> {
-    const cities = await this.cities.findAllForMap();
+  async listForMap(countryId?: string): Promise<ICityMapResponseDto[]> {
+    const cities = await this.cities.findAllForMap(countryId);
     return cities.map((city) => CityMapMapper.toResponse(city, cityMapTierFor(city.id)));
   }
 

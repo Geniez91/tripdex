@@ -10,7 +10,11 @@ import type {
   CommunityFlow,
   CommunityMapMode,
 } from "~/types/interfaces/community-map";
-import type { MapCountryAppearance, MapProperties } from "~/types/interfaces/map";
+import {
+  EGeographicMapContext,
+  type MapCountryAppearance,
+  type MapProperties,
+} from "~/types/interfaces/map";
 import { getCommunityStatistics } from "~/services/api/community";
 import {
   communityAppearances,
@@ -224,7 +228,7 @@ function setHoveredCountry(
             :country-appearances="appearances"
             :community-memories="memories"
             :world-flows="flows"
-            world-context
+            :map-context="EGeographicMapContext.WorldExplorer"
             @select-city="selectedCity = $event"
             @select-memory="selectedMemory = $event"
             @select-country="selectMapCountry"

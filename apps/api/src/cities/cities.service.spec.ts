@@ -20,7 +20,20 @@ describe('CitiesService', () => {
       { ...mapCities[1], mapTier: 'regional' },
       { ...mapCities[2], mapTier: 'local' },
     ]);
-    expect(findAllForMap).toHaveBeenCalledTimes(1);
+    expect(findAllForMap).toHaveBeenCalledWith(undefined);
+    expect(findAll).not.toHaveBeenCalled();
+  });
+
+  it('scopes map records through the repository without changing their offline-owned tiers', async () => {
+    const findAll = jest.fn<ICityRepositoryPort['findAll']>();
+    const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
+    findAllForMap.mockResolvedValue([mapCities[1]]);
+    const service = new CitiesService({ findAll, findAllForMap });
+
+    await expect(service.listForMap('country-ae')).resolves.toEqual([
+      { ...mapCities[1], mapTier: 'regional' },
+    ]);
+    expect(findAllForMap).toHaveBeenCalledWith('country-ae');
     expect(findAll).not.toHaveBeenCalled();
   });
 

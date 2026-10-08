@@ -215,6 +215,7 @@ test('Community Explorer uses MapLibre with the existing ISO3 selection model an
   assert.match(source, /:selected-country-id="selectedCountryId"/);
   assert.match(source, /@select-country="selectMapCountry"/);
   assert.match(source, /getCityMap\(config\.public\.apiBase, signal\)/);
+  assert.match(source, /:map-context="EGeographicMapContext\.WorldExplorer"/);
   assert.match(source, /citiesError/);
   assert.match(source, /L'exploration des pays reste accessible/);
 });

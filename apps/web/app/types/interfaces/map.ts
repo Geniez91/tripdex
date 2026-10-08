@@ -15,3 +15,8 @@ export interface MapCountryAppearance {
   fill: string;
   description: string;
 }
+
+export enum EGeographicMapContext {
+  WorldExplorer = "world-explorer",
+  CountryAtlas = "country-atlas",
+}

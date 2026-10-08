@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, HttpStatus, Query } from '@nestjs/common';
 import type { ICityListQueryDto } from './dto/city-list-query.dto.js';
+import type { ICityMapQueryDto } from './dto/city-map-query.dto.js';
 import type { ICityMapResponseDto } from './dto/city-map-response.dto.js';
 import type { ICityResponseDto } from './dto/city-response.dto.js';
 import { CitiesService } from './cities.service.js';
@@ -10,8 +11,8 @@ export class CitiesController {
 
   @Get('map')
   @HttpCode(HttpStatus.OK)
-  listMap(): Promise<ICityMapResponseDto[]> {
-    return this.cities.listForMap();
+  listMap(@Query() query: ICityMapQueryDto): Promise<ICityMapResponseDto[]> {
+    return this.cities.listForMap(query.countryId);
   }
 
   @Get()

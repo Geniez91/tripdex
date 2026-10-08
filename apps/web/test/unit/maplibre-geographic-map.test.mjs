@@ -16,7 +16,7 @@ const world = {
   ],
 };
 
-function createHarness(selectedCountryId = null) {
+function createHarness(selectedCountryId = null, mapContext = 'country-atlas') {
   const source = readFileSync(new URL('../../app/components/maps/MapLibreGeographicMap.vue', import.meta.url), 'utf8');
   const { descriptor, errors } = parse(source);
   assert.deepEqual(errors, []);
@@ -28,18 +28,20 @@ function createHarness(selectedCountryId = null) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const props = Vue.reactive({
-    cities: [], countries: [france, japan], world, selectedCountryId, countryAppearances: {},
+    cities: [], countries: [france, japan], world, selectedCountryId, countryAppearances: {}, mapContext,
   });
   const map = {
-    commands: [], projections: [], sources: new Map(), handlers: new Map(),
+    commands: [], projections: [], sources: new Map(), handlers: new Map(), layers: [], filters: new Map(), layouts: new Map(),
     addControl() {},
     addSource(id, value) { this.sources.set(id, { ...value, setData: data => { this.sources.get(id).data = data; } }); },
-    addLayer() {},
+    addLayer(layer) { this.layers.push(layer); },
     getSource(id) { return this.sources.get(id); },
-    setFilter() {},
+    setFilter(id, filter) { this.filters.set(id, filter); },
+    setLayoutProperty(id, name, value) { this.layouts.set(`${id}:${name}`, value); },
     setProjection(projection) { this.projections.push(projection); },
     flyTo(command) { this.commands.push(command); },
     fitBounds(bounds, options) { this.commands.push({ bounds, options }); },
+    getZoom() { return 2; },
     getCanvas() { return { style: {} }; },
     on(event, layerOrHandler, handler) { this.handlers.set(event, handler ?? layerOrHandler); },
     remove() {},
@@ -52,6 +54,7 @@ function createHarness(selectedCountryId = null) {
     getComputedStyle: () => ({ color: '#000000' }),
     defineProps: () => props,
     defineEmits: () => () => {},
+    EGeographicMapContext: { WorldExplorer: 'world-explorer', CountryAtlas: 'country-atlas' },
     onMounted: callback => { mounted = callback; },
     onBeforeUnmount: () => {},
     toCityMapGeoJson: cities => ({ type: 'FeatureCollection', features: cities }),
@@ -91,7 +94,7 @@ test('MapLibre camera follows only new semantic country selections', async () =>
 
     h.props.selectedCountryId = france.id;
     await h.tick();
-    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ bounds: [[0, 44], [4, 48]], options: { padding: { top: 32, right: 32, bottom: 32, left: 32 }, maxZoom: 5.5, essential: true } }]));
+    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ bounds: [[0, 44], [4, 48]], options: { padding: { top: 32, right: 32, bottom: 32, left: 32 }, maxZoom: 8, essential: true } }]));
     assert.equal(JSON.stringify(h.map.projections), JSON.stringify([{ type: 'mercator' }]));
 
     h.map.commands.length = 0;
@@ -105,7 +108,7 @@ test('MapLibre camera follows only new semantic country selections', async () =>
 
     h.props.selectedCountryId = japan.id;
     await h.tick();
-    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ bounds: [[130, 30], [146, 46]], options: { padding: { top: 32, right: 32, bottom: 32, left: 32 }, maxZoom: 5.5, essential: true } }]));
+    assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ bounds: [[130, 30], [146, 46]], options: { padding: { top: 32, right: 32, bottom: 32, left: 32 }, maxZoom: 8, essential: true } }]));
     assert.equal(JSON.stringify(h.map.projections), JSON.stringify([{ type: 'mercator' }]), 'Country-to-Country selection keeps the flat projection');
 
     h.map.commands.length = 0;
@@ -113,6 +116,50 @@ test('MapLibre camera follows only new semantic country selections', async () =>
     await h.tick();
     assert.equal(JSON.stringify(h.map.commands), JSON.stringify([{ center: [0, 18], zoom: 1.25, essential: true }]));
     assert.equal(JSON.stringify(h.map.projections), JSON.stringify([{ type: 'mercator' }, { type: 'globe' }]));
+  } finally {
+    h.dispose();
+  }
+});
+
+test('Country Atlas stages City points and labels by tier with scoped native filters', async () => {
+  const h = createHarness(france.id);
+  try {
+    await h.load();
+    const byId = new Map(h.map.layers.map(layer => [layer.id, layer]));
+    const expected = [
+      ['major', 0, 6, 0, 14],
+      ['regional', 5, 5, 6.5, 13],
+      ['local', 7.5, 4, 9.5, 12],
+    ];
+    for (const [tier, pointMinzoom, radius, labelMinzoom, size] of expected) {
+      const point = byId.get(`city-points-${tier}`);
+      const label = byId.get(`city-labels-${tier}`);
+      assert.equal(point.minzoom, pointMinzoom);
+      assert.equal(point.paint['circle-radius'], radius);
+      assert.equal(JSON.stringify(h.map.filters.get(`city-points-${tier}`)), JSON.stringify(['all', ['==', ['get', 'countryId'], france.id], ['==', ['get', 'mapTier'], tier]]));
+      assert.equal(label.minzoom, labelMinzoom);
+      assert.equal(label.layout['text-size'], size);
+      assert.equal(label.layout['text-allow-overlap'], false);
+      assert.equal(JSON.stringify(h.map.filters.get(`city-labels-${tier}`)), JSON.stringify(['all', ['==', ['get', 'countryId'], france.id], ['==', ['get', 'mapTier'], tier]]));
+    }
+    assert.deepEqual(
+      h.map.layers.filter(layer => layer.type === 'symbol' && layer.id.startsWith('city-labels-')).map(layer => layer.id),
+      ['city-labels-local', 'city-labels-regional', 'city-labels-major'],
+    );
+  } finally {
+    h.dispose();
+  }
+});
+
+test('World Explorer keeps every City layer hidden after country selection', async () => {
+  const h = createHarness(france.id, 'world-explorer');
+  try {
+    await h.load();
+    const cityLayers = h.map.layers.filter(layer => layer.id.startsWith('city-'));
+    assert.equal(cityLayers.length, 6);
+    for (const layer of cityLayers) assert.equal(layer.layout.visibility, 'none');
+    assert.equal(h.map.layouts.get('community-flows:visibility'), 'visible');
+    assert.equal(h.map.layouts.get('community-memories:visibility'), 'visible');
   } finally {
     h.dispose();
   }

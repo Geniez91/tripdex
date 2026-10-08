@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import type { FeatureCollection, Geometry } from "geojson";
-import type { Map as MapLibreMap } from "maplibre-gl";
+import type { FilterSpecification, Map as MapLibreMap } from "maplibre-gl";
 import type { ICityMapFeatureProperties, ICityMapResponse } from "~/types/interfaces/city-map";
-import type { MapCountryAppearance, MapProperties } from "~/types/interfaces/map";
+import {
+  EGeographicMapContext,
+  type MapCountryAppearance,
+  type MapProperties,
+} from "~/types/interfaces/map";
 import type { Country } from "~/types/tripdex";
 import type { CommunityFlow } from "~/types/interfaces/community-map";
 import type { CountryMemory } from "~/types/interfaces/photo-contests";
@@ -16,8 +20,7 @@ const props = defineProps<{
   countryAppearances?: Record<string, MapCountryAppearance>;
   communityMemories?: CountryMemory[];
   worldFlows?: CommunityFlow[];
-  worldContext?: boolean;
-  countryAtlas?: boolean;
+  mapContext: EGeographicMapContext;
 }>();
 const emit = defineEmits<{
   'select-country': [countryId: string | null];
@@ -35,6 +38,26 @@ const MAP_STYLE = { version: 8, projection: { type: "globe" }, sources: {}, laye
 const MAP_COLORS = { land: "#f7f3e8", outline: "#9bb0b6", selected: "#27677c", cityText: "#102f3c", cityHalo: "#fffefa" };
 const MAPLIBRE_WORLD_CIRCUMFERENCE = 512;
 const WORLD_GLOBE_OCCUPANCY = .82;
+const CITY_PRESENTATION = [
+  { tier: "major", pointMinzoom: 0, pointRadius: 6, labelMinzoom: 0, labelSize: 14 },
+  { tier: "regional", pointMinzoom: 5, pointRadius: 5, labelMinzoom: 6.5, labelSize: 13 },
+  { tier: "local", pointMinzoom: 7.5, pointRadius: 4, labelMinzoom: 9.5, labelSize: 12 },
+] as const;
+
+function cityLayerFilter(
+  countryId: string | null,
+  tier: (typeof CITY_PRESENTATION)[number]["tier"],
+): FilterSpecification {
+  return [
+    "all",
+    ["==", ["get", "countryId"], countryId ?? ""],
+    ["==", ["get", "mapTier"], tier],
+  ];
+}
+
+function isCountryAtlas(): boolean {
+  return props.mapContext === EGeographicMapContext.CountryAtlas;
+}
 
 function countryIdForIso3(iso3: unknown): string | null {
   return typeof iso3 === "string"
@@ -91,7 +114,7 @@ function countryFitPadding(): { top: number; right: number; bottom: number; left
 }
 
 function countryFitMaxZoom(): number {
-  return props.countryAtlas ? 8 : 5.5;
+  return isCountryAtlas() ? 8 : 5.5;
 }
 
 function worldInitialZoom(): number {
@@ -123,13 +146,21 @@ function focusCountry(countryId: string | null): void {
 function updateSelectedCountry(countryId: string | null): void {
   const iso3 = props.countries.find((country) => country.id === countryId)?.iso3 ?? "";
   map?.setFilter("selected-country", ["==", ["get", "iso3"], iso3]);
-  const cityFilter = countryId ? ["==", ["get", "countryId"], countryId] : ["==", ["get", "countryId"], ""]; map?.setFilter("city-points", cityFilter); map?.setFilter("city-labels", cityFilter); const worldVisibility = props.worldContext || countryId === null ? "visible" : "none"; map?.setLayoutProperty?.("community-flows", "visibility", worldVisibility); map?.setLayoutProperty?.("community-memories", "visibility", worldVisibility);
+  for (const presentation of CITY_PRESENTATION) {
+    map?.setFilter(`city-points-${presentation.tier}`, cityLayerFilter(countryId, presentation.tier));
+    map?.setFilter(`city-labels-${presentation.tier}`, cityLayerFilter(countryId, presentation.tier));
+  }
+  const worldVisibility = props.mapContext === EGeographicMapContext.WorldExplorer
+    ? "visible"
+    : "none";
+  map?.setLayoutProperty?.("community-flows", "visibility", worldVisibility);
+  map?.setLayoutProperty?.("community-memories", "visibility", worldVisibility);
 }
 
 function synchronizeSelectedCountry(countryId: string | null): void {
   if (!mapReady) return;
   updateSelectedCountry(countryId);
-  if (props.worldContext) {
+  if (props.mapContext === EGeographicMapContext.WorldExplorer) {
     if (countryId && lastCameraSelection !== countryId) focusWorldCountry(countryId);
     lastCameraSelection = countryId;
     return;
@@ -167,8 +198,30 @@ onMounted(async () => {
     map?.addLayer({ id: "country-outline", type: "line", source: "countries", paint: { "line-color": MAP_COLORS.outline, "line-width": .8 } });
     map?.addLayer({ id: "selected-country", type: "line", source: "countries", filter: ["==", ["get", "iso3"], ""], paint: { "line-color": MAP_COLORS.selected, "line-width": 2.4 } });
     map?.addSource("cities", { type: "geojson", data: toCityMapGeoJson(props.cities) });
-    map?.addLayer({ id: "city-points", type: "circle", source: "cities", filter: ["==", ["get", "countryId"], ""], paint: { "circle-radius": 5, "circle-color": MAP_COLORS.selected, "circle-stroke-color": MAP_COLORS.cityHalo, "circle-stroke-width": 1.5 } });
-    map?.addLayer({ id: "city-labels", type: "symbol", source: "cities", filter: ["==", ["get", "countryId"], ""], layout: { "text-field": ["get", "name"], "text-size": 13, "text-offset": [0, 1.1], "text-anchor": "top", "text-allow-overlap": false }, paint: { "text-color": MAP_COLORS.cityText, "text-halo-color": MAP_COLORS.cityHalo, "text-halo-width": 2 } });
+    for (const presentation of CITY_PRESENTATION) {
+      map?.addLayer({
+        id: `city-points-${presentation.tier}`,
+        type: "circle",
+        source: "cities",
+        minzoom: presentation.pointMinzoom,
+        filter: cityLayerFilter(null, presentation.tier),
+        layout: { visibility: isCountryAtlas() ? "visible" : "none" },
+        paint: { "circle-radius": presentation.pointRadius, "circle-color": MAP_COLORS.selected, "circle-stroke-color": MAP_COLORS.cityHalo, "circle-stroke-width": 1.5 },
+      });
+    }
+    // MapLibre places symbol layers in reverse style order, so declare weaker
+    // anchors first and reserve collision space for major labels first.
+    for (const presentation of [...CITY_PRESENTATION].reverse()) {
+      map?.addLayer({
+        id: `city-labels-${presentation.tier}`,
+        type: "symbol",
+        source: "cities",
+        minzoom: presentation.labelMinzoom,
+        filter: cityLayerFilter(null, presentation.tier),
+        layout: { visibility: isCountryAtlas() ? "visible" : "none", "text-field": ["get", "name"], "text-size": presentation.labelSize, "text-offset": [0, 1.1], "text-anchor": "top", "text-allow-overlap": false },
+        paint: { "text-color": MAP_COLORS.cityText, "text-halo-color": MAP_COLORS.cityHalo, "text-halo-width": 2 },
+      });
+    }
     map?.addSource("community-flows", { type: "geojson", data: worldFlowData() });
     map?.addLayer({ id: "community-flows", type: "line", source: "community-flows", paint: { "line-color": MAP_COLORS.selected, "line-opacity": .6, "line-width": 2 } });
     map?.addSource("community-memories", { type: "geojson", data: worldMemoryData() });
@@ -184,7 +237,7 @@ onMounted(async () => {
       if (map) map.getCanvas().style.cursor = "";
       emit("hover-country", null, null);
     });
-    for (const layer of ["city-points", "city-labels"]) map?.on("click", layer, (event) => {
+    for (const presentation of CITY_PRESENTATION) for (const kind of ["points", "labels"] as const) map?.on("click", `city-${kind}-${presentation.tier}`, (event) => {
       const city = event.features?.[0]?.properties;
       if (typeof city?.id !== "string" || typeof city.countryId !== "string" || typeof city.name !== "string" || typeof city.slug !== "string" || !["major", "regional", "local"].includes(city.mapTier)) return;
       emit("select-city", { id: city.id, countryId: city.countryId, name: city.name, slug: city.slug, mapTier: city.mapTier });
@@ -205,7 +258,7 @@ watch(() => props.communityMemories, () => { setSourceData("community-memories",
 onBeforeUnmount(() => map?.remove());
 </script>
 
-<template><div ref="element" class="maplibre-geographic-map" :class="{ 'country-atlas-map': countryAtlas }" /></template>
+<template><div ref="element" class="maplibre-geographic-map" :class="{ 'country-atlas-map': isCountryAtlas() }" /></template>
 
 <style>
 @import "maplibre-gl/dist/maplibre-gl.css";

@@ -26,6 +26,19 @@ test("city map API requests the dedicated global reference endpoint", async () =
   assert.equal(request[1].signal, controller.signal);
 });
 
+test("city map API scopes Country Atlas requests without changing the map contract", async () => {
+  let request;
+  const apiUrl = load("services/api/api-url.ts").apiUrl;
+  const service = load("services/api/city-map.ts", {
+    "./api-url": { apiUrl },
+    $fetch: async (...args) => { request = args; return []; },
+  });
+  await service.getCityMap("https://api.tripdex.test", undefined, "country/id");
+  const url = new URL(request[0]);
+  assert.equal(url.pathname, "/cities/map");
+  assert.equal(url.searchParams.get("countryId"), "country/id");
+});
+
 test("city map records retain canonical identity and map tier in GeoJSON properties", () => {
   const { toCityMapGeoJson } = load("services/cityMapGeoJson.ts");
   const result = toCityMapGeoJson([{

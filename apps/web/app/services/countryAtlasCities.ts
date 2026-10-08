@@ -1,11 +1,11 @@
-import type { City } from "~/types/tripdex";
+import type { ICityMapResponse } from "~/types/interfaces/city-map";
 import type {
   ICountryAtlasCity,
   IVisitedCityFact,
 } from "~/types/interfaces/city-exploration";
 
 export function mergeCountryAtlasCities(
-  cities: City[],
+  cities: ICityMapResponse[],
   visitedCities: IVisitedCityFact[] | null,
 ): ICountryAtlasCity[] {
   const visitsByCityId = new Map(
@@ -16,6 +16,7 @@ export function mergeCountryAtlasCities(
     return visitCount === undefined ? city : { ...city, visitCount };
   });
 }
+
 export function reconcileCountryAtlasSelection(
   selectedCityId: string | null,
   cities: ICountryAtlasCity[],

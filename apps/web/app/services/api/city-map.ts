@@ -4,6 +4,9 @@ import { apiUrl } from "./api-url";
 export function getCityMap(
   baseURL: string,
   signal?: AbortSignal,
+  countryId?: string,
 ): Promise<ICityMapResponse[]> {
-  return $fetch<ICityMapResponse[]>(apiUrl(baseURL, "/cities/map"), { signal });
+  const url = new URL(apiUrl(baseURL, "/cities/map"));
+  if (countryId) url.searchParams.set("countryId", countryId);
+  return $fetch<ICityMapResponse[]>(url.toString(), { signal });
 }

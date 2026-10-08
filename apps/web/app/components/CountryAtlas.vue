@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { FeatureCollection, Geometry } from "geojson";
-import type { ICityMapResponse } from "~/types/interfaces/city-map";
-import type { MapProperties } from "~/types/interfaces/map";
+import {
+  EGeographicMapContext,
+  type MapProperties,
+} from "~/types/interfaces/map";
 import type { Country } from "~/types/tripdex";
 import {
   mergeCountryAtlasCities,
@@ -16,7 +18,7 @@ const api = useTripdexApi();
 const auth = useAuth();
 const countryId = computed<string | null>(() => props.country?.id ?? null);
 const authenticated = computed(() => auth.status.value === "authenticated");
-const { cities, loading, failed, reload } = useCountryCities(
+const { cities, loading, failed, reload } = useCountryAtlasMapCities(
   countryId,
   config.public.apiBase,
 );
@@ -36,20 +38,7 @@ const selectedCityId = ref<string | null>(null);
 const atlasCities = computed(() =>
   mergeCountryAtlasCities(cities.value, ownerVisits.value),
 );
-const mapCities = computed<ICityMapResponse[]>(() =>
-  atlasCities.value.flatMap((city) =>
-    typeof city.latitude === "number" && typeof city.longitude === "number"
-      ? [{
-          id: city.id,
-          countryId: city.countryId,
-          name: city.name,
-          slug: city.slug,
-          latitude: city.latitude,
-          longitude: city.longitude,
-        }]
-      : [],
-  ),
-);
+const mapCities = computed(() => atlasCities.value);
 
 watch(countryId, () => {
   selectedCityId.value = null;
@@ -75,7 +64,7 @@ function selectCity(cityId: string): void {
       <ClientOnly>
         <MapLibreGeographicMap
           v-if="world"
-          country-atlas
+          :map-context="EGeographicMapContext.CountryAtlas"
           :cities="mapCities"
           :countries="[country]"
           :world="world"
