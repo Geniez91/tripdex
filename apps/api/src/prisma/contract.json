@@ -24,6 +24,14 @@
       "model": "PhotoContestVote",
       "namespace": "public"
     },
+    "place": {
+      "model": "Place",
+      "namespace": "public"
+    },
+    "placeProviderMapping": {
+      "model": "PlaceProviderMapping",
+      "namespace": "public"
+    },
     "trip": {
       "model": "Trip",
       "namespace": "public"
@@ -34,6 +42,10 @@
     },
     "tripCountry": {
       "model": "TripCountry",
+      "namespace": "public"
+    },
+    "tripPlace": {
+      "model": "TripPlace",
       "namespace": "public"
     },
     "user": {
@@ -145,6 +157,23 @@
                 },
                 "to": {
                   "model": "Country",
+                  "namespace": "public"
+                }
+              },
+              "places": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "countryId"
+                  ],
+                  "targetFields": [
+                    "cityId",
+                    "countryId"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
                   "namespace": "public"
                 }
               },
@@ -267,6 +296,21 @@
                 },
                 "to": {
                   "model": "City",
+                  "namespace": "public"
+                }
+              },
+              "places": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "countryId"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
                   "namespace": "public"
                 }
               },
@@ -671,6 +715,227 @@
               "table": "photoContestVote"
             }
           },
+          "Place": {
+            "fields": {
+              "cityId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "countryId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "latitude": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "longitude": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "city": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "cityId",
+                    "countryId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "countryId"
+                  ]
+                },
+                "to": {
+                  "model": "City",
+                  "namespace": "public"
+                }
+              },
+              "country": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "countryId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Country",
+                  "namespace": "public"
+                }
+              },
+              "providerMappings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "placeId"
+                  ]
+                },
+                "to": {
+                  "model": "PlaceProviderMapping",
+                  "namespace": "public"
+                }
+              },
+              "tripPlaces": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "placeId"
+                  ]
+                },
+                "to": {
+                  "model": "TripPlace",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "cityId": {
+                  "column": "cityId"
+                },
+                "countryId": {
+                  "column": "countryId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "latitude": {
+                  "column": "latitude"
+                },
+                "longitude": {
+                  "column": "longitude"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "place"
+            }
+          },
+          "PlaceProviderMapping": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "externalId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "placeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "provider": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "place": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "placeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "externalId": {
+                  "column": "externalId"
+                },
+                "placeId": {
+                  "column": "placeId"
+                },
+                "provider": {
+                  "column": "provider"
+                }
+              },
+              "namespaceId": "public",
+              "table": "placeProviderMapping"
+            }
+          },
           "Trip": {
             "fields": {
               "coverStoragePath": {
@@ -785,6 +1050,21 @@
                 },
                 "to": {
                   "model": "TripCountry",
+                  "namespace": "public"
+                }
+              },
+              "places": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "tripId"
+                  ]
+                },
+                "to": {
+                  "model": "TripPlace",
                   "namespace": "public"
                 }
               },
@@ -1018,6 +1298,68 @@
               "table": "tripCountry"
             }
           },
+          "TripPlace": {
+            "fields": {
+              "placeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "tripId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "place": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "placeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              },
+              "trip": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "tripId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Trip",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "placeId": {
+                  "column": "placeId"
+                },
+                "tripId": {
+                  "column": "tripId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "tripPlace"
+            }
+          },
           "User": {
             "fields": {
               "avatarUrl": {
@@ -1244,6 +1586,12 @@
                   "columns": [
                     "countryId",
                     "slug"
+                  ]
+                },
+                {
+                  "columns": [
+                    "id",
+                    "countryId"
                   ]
                 }
               ]
@@ -1748,6 +2096,186 @@
                 }
               ]
             },
+            "place": {
+              "columns": {
+                "cityId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "countryId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "latitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": false
+                },
+                "longitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "countryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "country"
+                  }
+                },
+                {
+                  "source": {
+                    "columns": [
+                      "cityId",
+                      "countryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "countryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "city"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "cityId",
+                    "countryId"
+                  ],
+                  "name": "place_cityId_countryId_idx_a1aec5d7",
+                  "prefix": "place_cityId_countryId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "cityId"
+                  ],
+                  "name": "place_cityId_idx_1ab1b247",
+                  "prefix": "place_cityId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "countryId"
+                  ],
+                  "name": "place_countryId_idx_27b43b27",
+                  "prefix": "place_countryId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "placeProviderMapping": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "externalId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "placeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "provider": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "placeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "placeProviderMapping"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "placeId"
+                  ],
+                  "name": "placeProviderMapping_placeId_idx_918e92e1",
+                  "prefix": "placeProviderMapping_placeId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "provider",
+                  "externalId"
+                ]
+              },
+              "uniques": []
+            },
             "trip": {
               "checks": [
                 {
@@ -2050,6 +2578,79 @@
                 }
               ]
             },
+            "tripPlace": {
+              "columns": {
+                "placeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "tripId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "tripId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tripPlace"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "trip"
+                  }
+                },
+                {
+                  "source": {
+                    "columns": [
+                      "placeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tripPlace"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "placeId"
+                  ],
+                  "name": "tripPlace_placeId_idx_918e92e1",
+                  "prefix": "tripPlace_placeId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "tripId"
+                  ],
+                  "name": "tripPlace_tripId_idx_75da6d97",
+                  "prefix": "tripPlace_tripId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "tripId",
+                  "placeId"
+                ]
+              },
+              "uniques": []
+            },
             "user": {
               "columns": {
                 "avatarUrl": {
@@ -2176,10 +2777,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1273dac3f4a52ea218b71d2d1995c8b4e8d9ed6df2297b8252ec6e2413da52a9"
+    "storageHash": "18790acf8b492746e4692c438a1d5230ea36153f2c4183a4416b633252aea77f"
   },
   "execution": {
-    "executionHash": "d9ff98cce359aad076e301f881f9ba3a7bcc7901118d022d7447ffb82c1f7f94",
+    "executionHash": "0a8c8542e7586f87c44beef8e9428849b9d757aea41bf77b875df85725612170",
     "mutations": {
       "defaults": [
         {
@@ -2265,6 +2866,32 @@
             "column": "id",
             "namespace": "public",
             "table": "photoContestVote"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "place"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "updatedAt",
+            "namespace": "public",
+            "table": "place"
           }
         },
         {

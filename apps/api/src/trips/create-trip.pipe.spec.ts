@@ -23,6 +23,7 @@ describe('CreateTripPipe', () => {
       endDate: null,
       countryIds: ['japan'],
       cityIds: [],
+      placeIds: [],
       rating: null,
       review: null,
       visibility: 'private',
@@ -87,6 +88,7 @@ describe('CreateTripPipe', () => {
     { ...valid, countryIds: [42] },
     { ...valid, countryIds: [''] },
     { ...valid, userId: 'another-user' },
+    { ...valid, placeIds: ['place-1', 'place-1'] },
   ])('rejects invalid or untrusted input %#', (input) => {
     // Arrange
     const transform = () => pipe.transform(input);

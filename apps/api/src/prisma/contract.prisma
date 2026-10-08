@@ -26,6 +26,7 @@ model Country {
   continentCode String
 
   cities        City[]
+  places        Place[] @relation("PlaceCountry")
   tripCountries TripCountry[]
 
   createdAt TimestamptzString @default(now())
@@ -43,12 +44,48 @@ model City {
 
   country   Country    @relation(fields: [countryId], references: [id])
   tripCities TripCity[]
+  places     Place[] @relation("PlaceCity")
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
 
   @@unique([countryId, slug])
+  @@unique([id, countryId])
   @@index([countryId])
+}
+
+model Place {
+  id        String @id @default(uuid())
+  countryId String
+  cityId    String?
+
+  name      String
+  latitude  Float
+  longitude Float
+
+  country          Country                @relation("PlaceCountry", fields: [countryId], references: [id])
+  city             City?                  @relation("PlaceCity", fields: [cityId, countryId], references: [id, countryId])
+  providerMappings PlaceProviderMapping[]
+  tripPlaces       TripPlace[]
+
+  createdAt TimestamptzString @default(now())
+  updatedAt temporal.updatedAtString()
+
+  @@index([countryId])
+  @@index([cityId])
+}
+
+model PlaceProviderMapping {
+  provider   String
+  externalId String
+  placeId    String
+
+  place Place @relation(fields: [placeId], references: [id])
+
+  createdAt TimestamptzString @default(now())
+
+  @@id([provider, externalId])
+  @@index([placeId])
 }
 
 enum trip_visibility {
@@ -74,6 +111,7 @@ model Trip {
   user      User          @relation(fields: [userId], references: [id])
   countries TripCountry[]
   cities    TripCity[]
+  places    TripPlace[]
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
@@ -110,6 +148,17 @@ model TripCity {
 
   @@id([tripId, cityId])
   @@index([cityId])
+}
+
+model TripPlace {
+  tripId  String
+  placeId String
+
+  trip  Trip  @relation(fields: [tripId], references: [id])
+  place Place @relation(fields: [placeId], references: [id])
+
+  @@id([tripId, placeId])
+  @@index([placeId])
 }
 
 enum photo_contest_status {

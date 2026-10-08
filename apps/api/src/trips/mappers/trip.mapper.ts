@@ -1,9 +1,14 @@
 import type {
   ICityResponseDto,
   ICountryResponseDto,
+  IPlaceResponseDto,
   ITripResponseDto,
 } from '../dto/trip-response.dto.js';
-import type { ICityRecord, ICountryRecord } from '../types/trip-records.js';
+import type {
+  ICityRecord,
+  ICountryRecord,
+  IPlaceRecord,
+} from '../types/trip-records.js';
 import type { ITripResponseParts } from '../types/trip-response-parts.js';
 
 export class TripMapper {
@@ -29,6 +34,17 @@ export class TripMapper {
     };
   }
 
+  static toPlaceDto(place: IPlaceRecord): IPlaceResponseDto {
+    return {
+      id: place.id,
+      countryId: place.countryId,
+      cityId: place.cityId,
+      name: place.name,
+      latitude: place.latitude,
+      longitude: place.longitude,
+    };
+  }
+
   static toResponse(parts: ITripResponseParts): ITripResponseDto {
     const response: ITripResponseDto = {
       id: parts.trip.id,
@@ -49,6 +65,9 @@ export class TripMapper {
     };
     if (parts.cities) {
       response.cities = parts.cities.map((city) => this.toCityDto(city));
+    }
+    if (parts.places) {
+      response.places = parts.places.map((place) => this.toPlaceDto(place));
     }
     return response;
   }

@@ -27,6 +27,15 @@ export interface ICityRecord {
   longitude: number;
 }
 
+export interface IPlaceRecord {
+  id: string;
+  countryId: string;
+  cityId: string | null;
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface ITripCountryLink {
   countryId: string;
   tripId: string;

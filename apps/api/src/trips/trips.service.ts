@@ -26,19 +26,46 @@ export class TripsService {
   ) {}
 
   async create(userId: string, input: ICreateTripDto): Promise<ITripResponseDto> {
+    const placeIds = input.placeIds ?? [];
     const countries = await this.trips.findCountries(input.countryIds);
     if (countries.length !== input.countryIds.length) {
       throw new BadRequestException('One or more countries do not exist.');
     }
-    const cities = await this.trips.findCities(input.cityIds);
-    if (cities.length !== input.cityIds.length) {
+    const places = await this.trips.findPlaces(placeIds);
+    if (places.length !== placeIds.length) {
+      throw new BadRequestException('One or more places do not exist.');
+    }
+    const placeCityIds = places.flatMap((place) =>
+      place.cityId ? [place.cityId] : [],
+    );
+    const cityIds = [...new Set([...input.cityIds, ...placeCityIds])];
+    const cities = await this.trips.findCities(cityIds);
+    const citiesById = new Map(cities.map((city) => [city.id, city]));
+    if (input.cityIds.some((cityId) => !citiesById.has(cityId))) {
       throw new BadRequestException('One or more cities do not exist.');
     }
     const selectedCountryIds = new Set(input.countryIds);
-    if (cities.some((city) => !selectedCountryIds.has(city.countryId))) {
+    if (
+      input.cityIds.some(
+        (cityId) => !selectedCountryIds.has(citiesById.get(cityId)!.countryId),
+      )
+    ) {
       throw new BadRequestException(
         'Each city must belong to a selected country.',
       );
+    }
+    if (places.some((place) => !selectedCountryIds.has(place.countryId))) {
+      throw new BadRequestException(
+        'Each place must belong to a selected country.',
+      );
+    }
+    if (
+      places.some((place) => {
+        if (!place.cityId) return false;
+        return citiesById.get(place.cityId)?.countryId !== place.countryId;
+      })
+    ) {
+      throw new BadRequestException('Each place city must belong to its country.');
     }
 
     const trip = await this.trips.create(userId, input);
@@ -105,11 +132,18 @@ export class TripsService {
     const cities = includeCities
       ? await this.trips.findCities(cityIds)
       : undefined;
+    const placeIds = includeCities
+      ? await this.trips.findPlaceIds(trip.id)
+      : [];
+    const places = includeCities
+      ? await this.trips.findPlaces(placeIds)
+      : undefined;
 
     return TripMapper.toResponse({
       trip,
       countries: tripCountries,
       cities,
+      places,
       coverUrl: await this.covers.readUrl(
         userId,
         trip.id,

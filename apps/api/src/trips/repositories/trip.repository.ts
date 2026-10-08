@@ -5,6 +5,7 @@ import type { IVisitedCityRecord } from '../types/visited-city-record.js';
 import type {
   ICityRecord,
   ICountryRecord,
+  IPlaceRecord,
   ITripCountryLink,
   ITripRecord,
 } from '../types/trip-records.js';
@@ -25,6 +26,15 @@ export class TripRepository {
     if (!ids.length) return [];
     return this.database.client.orm.public.City.where((city) => city.id.in(ids))
       .select('id', 'countryId', 'name', 'slug', 'latitude', 'longitude')
+      .all();
+  }
+
+  async findPlaces(ids: string[]): Promise<IPlaceRecord[]> {
+    if (!ids.length) return [];
+    return this.database.client.orm.public.Place.where((place) =>
+      place.id.in(ids),
+    )
+      .select('id', 'countryId', 'cityId', 'name', 'latitude', 'longitude')
       .all();
   }
 
@@ -49,6 +59,21 @@ export class TripRepository {
       }
       for (const cityId of input.cityIds) {
         await tx.orm.public.TripCity.create({ tripId: trip.id, cityId });
+      }
+      const placeIds = input.placeIds ?? [];
+      if (placeIds.length) {
+        const placeLinksJson = JSON.stringify(
+          placeIds.map((placeId) => ({ tripId: trip.id, placeId })),
+        );
+        const placeLinksPlan = this.database.client.raw.sql`
+          INSERT INTO "tripPlace" ("tripId", "placeId")
+          SELECT link."tripId", link."placeId"
+          FROM jsonb_to_recordset(${placeLinksJson}::jsonb) AS link(
+            "tripId" text,
+            "placeId" text
+          )
+        `.affectedCount().build();
+        await tx.execute(placeLinksPlan);
       }
       return {
         id: trip.id,
@@ -133,6 +158,15 @@ export class TripRepository {
       .select('cityId')
       .all();
     return links.map((link) => link.cityId);
+  }
+
+  async findPlaceIds(tripId: string): Promise<string[]> {
+    const links = await this.database.client.orm.public.TripPlace.where({
+      tripId,
+    })
+      .select('placeId')
+      .all();
+    return links.map((link) => link.placeId);
   }
 
   async findVisitedCountries(userId: string): Promise<ICountryRecord[]> {

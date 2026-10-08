@@ -16,6 +16,15 @@ export interface ICityResponseDto {
   longitude: number;
 }
 
+export interface IPlaceResponseDto {
+  id: string;
+  countryId: string;
+  cityId: string | null;
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface ITripCountryResponseDto {
   country: ICountryResponseDto;
   position: number;
@@ -34,5 +43,6 @@ export interface ITripResponseDto {
   visibility: 'public' | 'private';
   countries: ITripCountryResponseDto[];
   cities?: ICityResponseDto[];
+  places?: IPlaceResponseDto[];
   containsRevisit: boolean;
 }
