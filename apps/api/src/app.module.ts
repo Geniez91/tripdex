@@ -8,6 +8,7 @@ import { TripsModule } from './trips/trips.module.js';
 import { CitiesModule } from './cities/cities.module.js';
 import { CommunityModule } from './community/community.module.js';
 import { AchievementsModule } from './achievements/achievements.module.js';
+import { PlacesModule } from './places/places.module.js';
 import { GlobalExceptionFilter } from './global-exception.filter.js';
 import { HttpRequestTimingInterceptor } from './http-request-timing.interceptor.js';
 
@@ -19,6 +20,7 @@ import { HttpRequestTimingInterceptor } from './http-request-timing.interceptor.
     CitiesModule,
     CommunityModule,
     AchievementsModule,
+    PlacesModule,
   ],
   controllers: [AppController],
   providers: [
