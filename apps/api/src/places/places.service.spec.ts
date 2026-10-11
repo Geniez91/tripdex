@@ -1,6 +1,8 @@
-import { BadRequestException, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import { jest } from '@jest/globals';
 import { GeoapifyProviderError } from './geoapify-provider-error.js';
+import { GeoapifyPlaceDetailsError } from './geoapify-place-details.error.js';
+import { PlaceMaterializationConflictError } from './place-materialization-conflict.error.js';
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
 import {
   GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP,
@@ -8,10 +10,12 @@ import {
 } from './place-discovery.categories.js';
 import { EPlaceDiscoveryGroup, type IGeoapifyPlacesResponse } from './types/place-discovery.js';
 import type { IPlaceDiscoveryRepositoryPort } from './types/place-discovery-repository.port.js';
+import type { IPlaceMaterializationRepositoryPort } from './types/place-materialization-repository.port.js';
 import { PlacesService } from './places.service.js';
 
 class FakeGeoapifyPlacesService extends GeoapifyPlacesService {
   override search = jest.fn<GeoapifyPlacesService['search']>();
+  override details = jest.fn<GeoapifyPlacesService['details']>();
 }
 
 describe('PlacesService', () => {
@@ -26,7 +30,13 @@ describe('PlacesService', () => {
     findCityScope: jest.fn(),
   };
   const geoapify = new FakeGeoapifyPlacesService();
-  const service = new PlacesService(geography, geoapify);
+  const materialization: jest.Mocked<IPlaceMaterializationRepositoryPort> = {
+    findCountry: jest.fn(),
+    findCountryByIso2: jest.fn(),
+    findProviderMapping: jest.fn(),
+    createWithMapping: jest.fn(),
+  };
+  const service = new PlacesService(geography, geoapify, materialization);
   const namedFeature = {
     properties: { place_id: 'geoapify-sagrada', name: 'Sagrada Família', country_code: 'es', formatted: 'Otsu, Japan' },
     geometry: { coordinates: [2.1744, 41.4036] },
@@ -37,6 +47,11 @@ describe('PlacesService', () => {
     geography.findCountryScope.mockResolvedValue(countryScope);
     geography.findCityScope.mockResolvedValue(cityScope);
     geoapify.search.mockResolvedValue({ features: [namedFeature] });
+    materialization.findCountry.mockResolvedValue({ id: countryScope.countryId, iso2: 'ES' });
+    materialization.findCountryByIso2.mockResolvedValue({ id: countryScope.countryId, iso2: 'ES' });
+    materialization.findProviderMapping.mockResolvedValue(null);
+    materialization.createWithMapping.mockResolvedValue({ placeId: 'place-new', countryId: countryScope.countryId });
+    geoapify.details.mockResolvedValue({ name: 'Trusted place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES' });
   });
 
   it('returns all successful groups with requested City context and narrower Heritage categories', async () => {
@@ -193,5 +208,90 @@ describe('PlacesService', () => {
     geography.findCityScope.mockResolvedValueOnce({ ...cityScope, countryId: 'country-fr', countryIso2: 'FR' });
     await expect(service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId })).rejects.toThrow(BadRequestException);
     expect(geoapify.search).not.toHaveBeenCalled();
+  });
+
+  it('reuses an existing provider mapping without resolving or changing its canonical City', async () => {
+    materialization.findProviderMapping.mockResolvedValue({ placeId: 'place-existing', countryId: countryScope.countryId });
+
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'geo-id', expectedCountryId: countryScope.countryId }))
+      .resolves.toEqual({ placeId: 'place-existing' });
+
+    expect(geoapify.details).not.toHaveBeenCalled();
+    expect(materialization.createWithMapping).not.toHaveBeenCalled();
+  });
+
+  it('creates a Country-verified Place from trusted details using the submitted provider identity', async () => {
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'submitted-id', expectedCountryId: countryScope.countryId }))
+      .resolves.toEqual({ placeId: 'place-new' });
+
+    expect(geoapify.details).toHaveBeenCalledWith('submitted-id');
+    expect(materialization.createWithMapping).toHaveBeenCalledWith({
+      provider: 'geoapify', externalId: 'submitted-id', countryId: countryScope.countryId,
+      name: 'Trusted place', latitude: 41.4, longitude: 2.1,
+    });
+  });
+
+  it('rejects existing and provider Country mismatches without writes', async () => {
+    materialization.findProviderMapping.mockResolvedValueOnce({ placeId: 'place-fr', countryId: 'country-fr' });
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'geo-id', expectedCountryId: countryScope.countryId }))
+      .rejects.toThrow(UnprocessableEntityException);
+    expect(geoapify.details).not.toHaveBeenCalled();
+
+    materialization.findProviderMapping.mockResolvedValueOnce(null);
+    materialization.findCountryByIso2.mockResolvedValueOnce({ id: 'country-fr', iso2: 'FR' });
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'geo-id', expectedCountryId: countryScope.countryId }))
+      .rejects.toThrow(UnprocessableEntityException);
+    expect(materialization.createWithMapping).not.toHaveBeenCalled();
+  });
+
+  it('recovers the known mapping conflict by returning the winner without swallowing other errors', async () => {
+    materialization.createWithMapping.mockRejectedValueOnce(new PlaceMaterializationConflictError());
+    materialization.findProviderMapping.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      placeId: 'place-winner', countryId: countryScope.countryId,
+    });
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'geo-id', expectedCountryId: countryScope.countryId }))
+      .resolves.toEqual({ placeId: 'place-winner' });
+  });
+
+  it('preserves provider Country verification as a semantic 422', async () => {
+    geoapify.details.mockRejectedValue(new GeoapifyPlaceDetailsError('invalid-country'));
+
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'geo-id', expectedCountryId: countryScope.countryId }))
+      .rejects.toThrow(UnprocessableEntityException);
+    expect(materialization.createWithMapping).not.toHaveBeenCalled();
+  });
+
+  it('does not convert unrelated persistence failures into concurrency success', async () => {
+    const persistenceFailure = new Error('persistence unavailable');
+    materialization.createWithMapping.mockRejectedValue(persistenceFailure);
+
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'geo-id', expectedCountryId: countryScope.countryId }))
+      .rejects.toThrow(persistenceFailure);
+  });
+
+  it('maps structurally invalid provider details to a safe 503', async () => {
+    const loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    geoapify.details.mockRejectedValue(new GeoapifyProviderError('invalid-payload', null));
+
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'geo-id', expectedCountryId: countryScope.countryId }))
+      .rejects.toThrow(ServiceUnavailableException);
+    expect(loggerError).toHaveBeenCalledWith(
+      'Place provider request failed: operation=materialize failureClass=invalid-payload',
+    );
+    loggerError.mockRestore();
+  });
+
+  it('maps a materialization provider failure to a safe 503 with one safe diagnostic', async () => {
+    const loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    geoapify.details.mockRejectedValue(new GeoapifyProviderError('provider-http', 429));
+
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'geo-id', expectedCountryId: countryScope.countryId }))
+      .rejects.toThrow(ServiceUnavailableException);
+
+    expect(loggerError).toHaveBeenCalledTimes(1);
+    expect(loggerError).toHaveBeenCalledWith(
+      'Place provider request failed: operation=materialize failureClass=provider-http providerStatus=429',
+    );
+    loggerError.mockRestore();
   });
 });

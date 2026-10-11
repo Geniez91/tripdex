@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import { GeoapifyProviderError } from './geoapify-provider-error.js';
+import { GeoapifyPlaceDetailsError } from './geoapify-place-details.error.js';
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
 
 describe('GeoapifyPlacesService', () => {
@@ -50,5 +51,42 @@ describe('GeoapifyPlacesService', () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 429 }));
     await expect(new GeoapifyPlacesService().search({ categories: ['tourism.sights'], scope }))
       .rejects.toMatchObject({ failureClass: 'provider-http', providerStatus: 429 });
+  });
+
+  it('resolves exact Place Details using provider fields rather than client candidate data', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      features: [{ properties: {
+        feature_type: 'details', place_id: 'returned-id', name: 'Trusted Place',
+        lat: 41.4, lon: 2.1, country_code: 'es',
+      } }],
+    }), { status: 200 }));
+
+    await expect(new GeoapifyPlacesService().details('submitted-id')).resolves.toEqual({
+      name: 'Trusted Place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES',
+    });
+    const [url] = fetchMock.mock.calls[0];
+    expect(new URL(String(url)).searchParams.get('id')).toBe('submitted-id');
+  });
+
+  it('rejects incomplete Place Details without exposing raw provider data', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      features: [{ properties: { feature_type: 'details', name: 'Incomplete', lat: 41.4, lon: 2.1 } }],
+    }), { status: 200 }));
+
+    await expect(new GeoapifyPlacesService().details('submitted-id'))
+      .rejects.toMatchObject({ code: 'invalid-country' } satisfies Partial<GeoapifyPlaceDetailsError>);
+  });
+
+  it.each([
+    { name: '', lat: 41.4, lon: 2.1 },
+    { name: 'Invalid coordinates', lat: 91, lon: 2.1 },
+    { name: 'Invalid coordinates', lat: 41.4, lon: Number.NaN },
+  ])('classifies invalid required Place fields as provider invalid payload', async (properties) => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      features: [{ properties: { feature_type: 'details', country_code: 'es', ...properties } }],
+    }), { status: 200 }));
+
+    await expect(new GeoapifyPlacesService().details('submitted-id'))
+      .rejects.toMatchObject({ failureClass: 'invalid-payload', providerStatus: null });
   });
 });

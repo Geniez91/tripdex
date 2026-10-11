@@ -1,4 +1,5 @@
-import { Controller, Get, HttpCode, HttpStatus, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
 import type {
   IPlaceCandidateResponseDto,
   IPlaceDiscoveryResponseDto,
@@ -7,6 +8,11 @@ import type {
   IPlaceDiscoveryQueryDto,
   IPlaceSearchQueryDto,
 } from './dto/place-discovery-query.dto.js';
+import type {
+  IPlaceMaterializationDto,
+  IPlaceMaterializationResponseDto,
+} from './dto/place-materialization.dto.js';
+import { PlaceMaterializationPipe } from './place-materialization.pipe.js';
 import {
   PlaceDiscoveryQueryPipe,
   PlaceSearchQueryPipe,
@@ -31,5 +37,14 @@ export class PlacesController {
     @Query(new PlaceSearchQueryPipe()) query: IPlaceSearchQueryDto,
   ): Promise<IPlaceCandidateResponseDto[]> {
     return this.places.search(query);
+  }
+
+  @Post('materialize')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  materialize(
+    @Body(PlaceMaterializationPipe) input: IPlaceMaterializationDto,
+  ): Promise<IPlaceMaterializationResponseDto> {
+    return this.places.materialize(input);
   }
 }

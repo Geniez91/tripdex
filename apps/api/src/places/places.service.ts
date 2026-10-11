@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { LOGGER_CONTEXT } from '../logger.constants.js';
 import type {
@@ -13,7 +14,9 @@ import type {
   TPlaceDiscoveryGroupsResponseDto,
 } from './dto/place-candidate-response.dto.js';
 import { GeoapifyProviderError } from './geoapify-provider-error.js';
+import { GeoapifyPlaceDetailsError } from './geoapify-place-details.error.js';
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
+import { PlaceMaterializationConflictError } from './place-materialization-conflict.error.js';
 import {
   GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP,
   GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP,
@@ -24,10 +27,18 @@ import type {
   IPlaceDiscoveryQueryDto,
   IPlaceSearchQueryDto,
 } from './dto/place-discovery-query.dto.js';
+import type {
+  IPlaceMaterializationDto,
+  IPlaceMaterializationResponseDto,
+} from './dto/place-materialization.dto.js';
 import {
   PLACE_DISCOVERY_REPOSITORY,
   type IPlaceDiscoveryRepositoryPort,
 } from './types/place-discovery-repository.port.js';
+import {
+  PLACE_MATERIALIZATION_REPOSITORY,
+  type IPlaceMaterializationRepositoryPort,
+} from './types/place-materialization-repository.port.js';
 import type {
   EPlaceDiscoveryGroup,
   IPlaceCandidate,
@@ -44,7 +55,38 @@ export class PlacesService {
     @Inject(PLACE_DISCOVERY_REPOSITORY)
     private readonly geography: IPlaceDiscoveryRepositoryPort,
     private readonly geoapify: GeoapifyPlacesService,
+    @Inject(PLACE_MATERIALIZATION_REPOSITORY)
+    private readonly materialization: IPlaceMaterializationRepositoryPort,
   ) {}
+
+  async materialize(input: IPlaceMaterializationDto): Promise<IPlaceMaterializationResponseDto> {
+    const expectedCountry = await this.materialization.findCountry(input.expectedCountryId);
+    if (!expectedCountry) throw new NotFoundException('Country not found.');
+    const existing = await this.materialization.findProviderMapping(input.provider, input.externalId);
+    if (existing) return this.materializedResponse(existing, expectedCountry.id);
+    const details = await this.resolveGeoapifyDetails(input.externalId);
+    const providerCountry = await this.materialization.findCountryByIso2(details.countryIso2);
+    if (!providerCountry) throw new UnprocessableEntityException('Place country is not supported.');
+    if (providerCountry.id !== expectedCountry.id) {
+      throw new UnprocessableEntityException('Place country does not match the selected country.');
+    }
+    try {
+      const created = await this.materialization.createWithMapping({
+        provider: input.provider,
+        externalId: input.externalId,
+        countryId: providerCountry.id,
+        name: details.name,
+        latitude: details.latitude,
+        longitude: details.longitude,
+      });
+      return this.materializedResponse(created, expectedCountry.id);
+    } catch (error) {
+      if (!(error instanceof PlaceMaterializationConflictError)) throw error;
+      const winner = await this.materialization.findProviderMapping(input.provider, input.externalId);
+      if (!winner) throw error;
+      return this.materializedResponse(winner, expectedCountry.id);
+    }
+  }
 
   async discover(input: IPlaceDiscoveryQueryDto): Promise<IPlaceDiscoveryResponseDto> {
     const scope = await this.resolveDiscoveryScope(input);
@@ -192,7 +234,7 @@ export class PlacesService {
   }
 
   private logProviderFailure(
-    operation: 'discover' | 'search',
+    operation: 'discover' | 'search' | 'materialize',
     group: EPlaceDiscoveryGroup | null,
     error: GeoapifyProviderError,
   ): void {
@@ -205,6 +247,41 @@ export class PlacesService {
 
   private serviceUnavailable(reason: 'not configured' | 'temporarily unavailable'): ServiceUnavailableException {
     return new ServiceUnavailableException(`Place discovery is ${reason}.`);
+  }
+
+  private materializationUnavailable(
+    reason: 'not configured' | 'temporarily unavailable',
+  ): ServiceUnavailableException {
+    return new ServiceUnavailableException(`Place materialization is ${reason}.`);
+  }
+
+  private async resolveGeoapifyDetails(externalId: string) {
+    try {
+      return await this.geoapify.details(externalId);
+    } catch (error) {
+      if (error instanceof GeoapifyPlaceDetailsError) {
+        if (error.code === 'missing-details') throw new NotFoundException('Place not found.');
+        throw new UnprocessableEntityException('Place provider data is invalid.');
+      }
+      if (!(error instanceof GeoapifyProviderError)) throw error;
+      this.logProviderFailure('materialize', null, error);
+      if (error.failureClass === 'provider-http' && (error.providerStatus === 400 || error.providerStatus === 404)) {
+        throw new NotFoundException('Place not found.');
+      }
+      throw this.materializationUnavailable(
+        error.failureClass === 'configuration' ? 'not configured' : 'temporarily unavailable',
+      );
+    }
+  }
+
+  private materializedResponse(
+    mapping: { placeId: string; countryId: string },
+    expectedCountryId: string,
+  ): IPlaceMaterializationResponseDto {
+    if (mapping.countryId !== expectedCountryId) {
+      throw new UnprocessableEntityException('Place country does not match the selected country.');
+    }
+    return { placeId: mapping.placeId };
   }
 
   private asRecord(value: unknown): Record<string, unknown> | null {
