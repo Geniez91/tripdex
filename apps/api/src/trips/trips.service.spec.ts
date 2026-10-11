@@ -1,4 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
 import { TripCoversService } from './trip-covers.service.js';
@@ -39,6 +43,9 @@ describe('TripsService places', () => {
     findRevisitedCountryIds: jest.fn(),
     findCityIds: jest.fn(),
     findPlaceIds: jest.fn(),
+    findOwned: jest.fn(),
+    addPlace: jest.fn(),
+    removePlace: jest.fn(),
   };
   const covers = { readUrl: jest.fn() };
   let service: TripsService;
@@ -79,6 +86,16 @@ describe('TripsService places', () => {
     trips.findRevisitedCountryIds.mockResolvedValue([]);
     trips.findCityIds.mockResolvedValue([]);
     trips.findPlaceIds.mockResolvedValue([place.id]);
+    trips.findOwned.mockResolvedValue({
+      id: 'trip-spain',
+      title: 'Spain 2026',
+      startDate: '2026-04-01T00:00:00.000Z',
+      endDate: null,
+      rating: null,
+      review: null,
+      coverStoragePath: null,
+      visibility: 'private',
+    });
     covers.readUrl.mockResolvedValue(null);
   });
 
@@ -130,5 +147,119 @@ describe('TripsService places', () => {
       new BadRequestException('Each place city must belong to its country.'),
     );
     expect(trips.create).not.toHaveBeenCalled();
+  });
+
+  it('adds a Place in a Trip Country idempotently without inferring a TripCity', async () => {
+    const result = await service.addPlace('owner', 'trip-spain', {
+      placeId: place.id,
+    });
+
+    expect(result).toEqual({ placeId: place.id });
+    expect(trips.addPlace).toHaveBeenCalledWith('trip-spain', place.id);
+    expect(trips.findCityIds).not.toHaveBeenCalled();
+  });
+
+  it('delegates repeated add retries to the composite TripPlace persistence operation', async () => {
+    await Promise.all([
+      service.addPlace('owner', 'trip-spain', { placeId: place.id }),
+      service.addPlace('owner', 'trip-spain', { placeId: place.id }),
+    ]);
+
+    expect(trips.addPlace).toHaveBeenCalledTimes(2);
+    expect(trips.addPlace).toHaveBeenNthCalledWith(
+      1,
+      'trip-spain',
+      place.id,
+    );
+    expect(trips.addPlace).toHaveBeenNthCalledWith(
+      2,
+      'trip-spain',
+      place.id,
+    );
+  });
+
+  it('accepts a Place with no canonical City', async () => {
+    trips.findPlaces.mockResolvedValueOnce([{ ...place, cityId: null }]);
+
+    await expect(
+      service.addPlace('owner', 'trip-spain', { placeId: place.id }),
+    ).resolves.toEqual({ placeId: place.id });
+    expect(trips.findCities).not.toHaveBeenCalled();
+    expect(trips.addPlace).toHaveBeenCalledWith('trip-spain', place.id);
+  });
+
+  it('rejects an unknown Place without creating an association', async () => {
+    trips.findPlaces.mockResolvedValueOnce([]);
+
+    await expect(
+      service.addPlace('owner', 'trip-spain', { placeId: place.id }),
+    ).rejects.toThrow(new NotFoundException('Place not found.'));
+    expect(trips.addPlace).not.toHaveBeenCalled();
+  });
+
+  it('rejects a Place outside the Trip Countries without creating an association', async () => {
+    trips.findPlaces.mockResolvedValueOnce([{ ...place, countryId: 'country-fr' }]);
+
+    await expect(
+      service.addPlace('owner', 'trip-spain', { placeId: place.id }),
+    ).rejects.toThrow(
+      new UnprocessableEntityException(
+        'The Place must belong to a Trip country.',
+      ),
+    );
+    expect(trips.addPlace).not.toHaveBeenCalled();
+  });
+
+  it('keeps missing owner Trips scoped for add and remove', async () => {
+    trips.findOwned.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+
+    await expect(
+      service.addPlace('owner', 'other-trip', { placeId: place.id }),
+    ).rejects.toThrow(new NotFoundException('Trip not found.'));
+    await expect(
+      service.removePlace('owner', 'other-trip', place.id),
+    ).rejects.toThrow(new NotFoundException('Trip not found.'));
+    expect(trips.addPlace).not.toHaveBeenCalled();
+    expect(trips.removePlace).not.toHaveBeenCalled();
+  });
+
+  it('removes only the requested TripPlace association idempotently', async () => {
+    await expect(
+      service.removePlace('owner', 'trip-spain', place.id),
+    ).resolves.toEqual({ placeId: place.id });
+    await expect(
+      service.removePlace('owner', 'trip-spain', 'place-absent'),
+    ).resolves.toEqual({ placeId: 'place-absent' });
+    expect(trips.removePlace).toHaveBeenNthCalledWith(
+      1,
+      'trip-spain',
+      place.id,
+    );
+    expect(trips.removePlace).toHaveBeenNthCalledWith(
+      2,
+      'trip-spain',
+      'place-absent',
+    );
+  });
+
+  it('uses the existing owner detail projection after add and remove', async () => {
+    const linkedPlaceIds: string[] = [];
+    trips.findPlaceIds.mockImplementation(async () => linkedPlaceIds);
+    trips.addPlace.mockImplementation(async (_tripId: string, placeId: string) => {
+      if (!linkedPlaceIds.includes(placeId)) linkedPlaceIds.push(placeId);
+    });
+    trips.removePlace.mockImplementation(async (_tripId: string, placeId: string) => {
+      const index = linkedPlaceIds.indexOf(placeId);
+      if (index >= 0) linkedPlaceIds.splice(index, 1);
+    });
+
+    await service.addPlace('owner', 'trip-spain', { placeId: place.id });
+    await expect(service.detail('owner', 'trip-spain')).resolves.toMatchObject({
+      places: [place],
+    });
+    await service.removePlace('owner', 'trip-spain', place.id);
+    await expect(service.detail('owner', 'trip-spain')).resolves.toMatchObject({
+      places: [],
+    });
   });
 });

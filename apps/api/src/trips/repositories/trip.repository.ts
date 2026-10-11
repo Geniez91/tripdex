@@ -169,6 +169,27 @@ export class TripRepository {
     return links.map((link) => link.placeId);
   }
 
+  async addPlace(tripId: string, placeId: string): Promise<void> {
+    const plan = this.database.client.raw.sql`
+      INSERT INTO "tripPlace" ("tripId", "placeId")
+      VALUES (${tripId}, ${placeId})
+      ON CONFLICT ("tripId", "placeId") DO NOTHING
+    `.affectedCount().build();
+    await this.database.client.transaction(async (tx) => {
+      await tx.execute(plan);
+    });
+  }
+
+  async removePlace(tripId: string, placeId: string): Promise<void> {
+    const plan = this.database.client.raw.sql`
+      DELETE FROM "tripPlace"
+      WHERE "tripId" = ${tripId} AND "placeId" = ${placeId}
+    `.affectedCount().build();
+    await this.database.client.transaction(async (tx) => {
+      await tx.execute(plan);
+    });
+  }
+
   async findVisitedCountries(userId: string): Promise<ICountryRecord[]> {
     return this.database.client.orm.public.Country.where((country) =>
       country.tripCountries.some((link) =>

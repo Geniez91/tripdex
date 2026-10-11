@@ -1,16 +1,30 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
   HttpStatus,
   Param,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type { ITripDexUser } from '../users/types/tripdex-user.js';
+import type {
+  ITripIdParamsDto,
+  ITripPlaceInputDto,
+  ITripPlaceParamsDto,
+  ITripPlaceResponseDto,
+} from './dto/trip-place.dto.js';
 import type { ITripResponseDto } from './dto/trip-response.dto.js';
+import {
+  TripIdParamsPipe,
+  TripPlaceInputPipe,
+  TripPlaceParamsPipe,
+} from './trip-place.pipe.js';
 import { TripsService } from './trips.service.js';
 
 @Controller('me/trips')
@@ -33,5 +47,26 @@ export class TripsJournalController {
     @CurrentUser() user: ITripDexUser,
   ): Promise<ITripResponseDto> {
     return this.trips.detail(user.id, id);
+  }
+
+  @Post(':tripId/places')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'private, no-store')
+  async addPlace(
+    @Param(TripIdParamsPipe) params: ITripIdParamsDto,
+    @Body(TripPlaceInputPipe) input: ITripPlaceInputDto,
+    @CurrentUser() user: ITripDexUser,
+  ): Promise<ITripPlaceResponseDto> {
+    return this.trips.addPlace(user.id, params.tripId, input);
+  }
+
+  @Delete(':tripId/places/:placeId')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'private, no-store')
+  async removePlace(
+    @Param(TripPlaceParamsPipe) params: ITripPlaceParamsDto,
+    @CurrentUser() user: ITripDexUser,
+  ): Promise<ITripPlaceResponseDto> {
+    return this.trips.removePlace(user.id, params.tripId, params.placeId);
   }
 }

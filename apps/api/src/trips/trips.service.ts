@@ -3,8 +3,13 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import type { ICreateTripDto } from './dto/create-trip.dto.js';
+import type {
+  ITripPlaceInputDto,
+  ITripPlaceResponseDto,
+} from './dto/trip-place.dto.js';
 import type {
   ICountryResponseDto,
   ITripResponseDto,
@@ -81,9 +86,47 @@ export class TripsService {
   }
 
   async detail(userId: string, tripId: string): Promise<ITripResponseDto> {
-    const trip = await this.trips.findOwned(userId, tripId);
-    if (!trip) throw new NotFoundException('Trip not found.');
+    const trip = await this.ownedTrip(userId, tripId);
     return this.toResponse(userId, trip, true);
+  }
+
+  async addPlace(
+    userId: string,
+    tripId: string,
+    input: ITripPlaceInputDto,
+  ): Promise<ITripPlaceResponseDto> {
+    const trip = await this.ownedTrip(userId, tripId);
+    const [place] = await this.trips.findPlaces([input.placeId]);
+    if (!place) throw new NotFoundException('Place not found.');
+
+    const countryLinks = await this.trips.findCountryLinks(trip.id);
+    if (!countryLinks.some((link) => link.countryId === place.countryId)) {
+      throw new UnprocessableEntityException(
+        'The Place must belong to a Trip country.',
+      );
+    }
+
+    if (place.cityId) {
+      const [city] = await this.trips.findCities([place.cityId]);
+      if (!city || city.countryId !== place.countryId) {
+        throw new UnprocessableEntityException(
+          'Each Place City must belong to its Country.',
+        );
+      }
+    }
+
+    await this.trips.addPlace(trip.id, place.id);
+    return { placeId: place.id };
+  }
+
+  async removePlace(
+    userId: string,
+    tripId: string,
+    placeId: string,
+  ): Promise<ITripPlaceResponseDto> {
+    const trip = await this.ownedTrip(userId, tripId);
+    await this.trips.removePlace(trip.id, placeId);
+    return { placeId };
   }
 
   async visitedCountries(userId: string): Promise<ICountryResponseDto[]> {
@@ -97,6 +140,12 @@ export class TripsService {
   ): Promise<IVisitedCitiesResponseDto> {
     const visitedCities = await this.trips.findVisitedCities(userId, countryId);
     return { countryId, visitedCities };
+  }
+
+  private async ownedTrip(userId: string, tripId: string): Promise<ITripRecord> {
+    const trip = await this.trips.findOwned(userId, tripId);
+    if (!trip) throw new NotFoundException('Trip not found.');
+    return trip;
   }
 
   private async toResponse(

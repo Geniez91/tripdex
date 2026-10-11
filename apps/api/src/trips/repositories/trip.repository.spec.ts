@@ -38,4 +38,40 @@ describe('TripRepository visited cities', () => {
     expect(values).toEqual(['owner', 'country-jp']);
     expect(query).toHaveBeenCalledTimes(1);
   });
+
+  it('uses composite-key conflict suppression for add and targets only one TripPlace for remove', async () => {
+    const statements: Array<{ text: string; values: unknown[] }> = [];
+    const execute = jest.fn().mockResolvedValue(undefined);
+    const sql = (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const statement = { text: strings.join(' ? '), values };
+      statements.push(statement);
+      return { affectedCount: () => ({ build: () => statement }) };
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        TripRepository,
+        {
+          provide: DatabaseService,
+          useValue: {
+            client: {
+              raw: { sql },
+              transaction: (operation: (tx: { execute: typeof execute }) => Promise<void>) =>
+                operation({ execute }),
+            },
+          },
+        },
+      ],
+    }).compile();
+    const repository = module.get(TripRepository);
+
+    await repository.addPlace('trip-a', 'place-a');
+    await repository.removePlace('trip-a', 'place-a');
+
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(statements[0]).toMatchObject({ values: ['trip-a', 'place-a'] });
+    expect(statements[0]?.text).toContain('ON CONFLICT ("tripId", "placeId") DO NOTHING');
+    expect(statements[1]).toMatchObject({ values: ['trip-a', 'place-a'] });
+    expect(statements[1]?.text).toContain('DELETE FROM "tripPlace"');
+    await module.close();
+  });
 });
