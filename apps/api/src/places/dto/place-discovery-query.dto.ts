@@ -1,8 +1,10 @@
 export interface IPlaceDiscoveryQueryDto {
   countryId: string;
-  cityId: string | null;
+  cityId: string;
 }
 
-export interface IPlaceSearchQueryDto extends IPlaceDiscoveryQueryDto {
+export interface IPlaceSearchQueryDto {
+  countryId: string;
+  cityId: string | null;
   q: string;
 }

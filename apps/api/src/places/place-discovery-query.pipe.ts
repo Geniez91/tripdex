@@ -20,6 +20,13 @@ function optionalCityId(value: unknown): string | null {
   return value;
 }
 
+function requiredCityId(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 128) {
+    throw new BadRequestException('cityId must be a valid identifier.');
+  }
+  return value;
+}
+
 @Injectable()
 export class PlaceDiscoveryQueryPipe
   implements PipeTransform<unknown, IPlaceDiscoveryQueryDto>
@@ -36,7 +43,7 @@ export class PlaceDiscoveryQueryPipe
     ) {
       throw new BadRequestException('countryId must be a valid identifier.');
     }
-    return { countryId: input.countryId, cityId: optionalCityId(input.cityId) };
+    return { countryId: input.countryId, cityId: requiredCityId(input.cityId) };
   }
 }
 
@@ -49,13 +56,20 @@ export class PlaceSearchQueryPipe
     if (Object.keys(input).some((key) => !['countryId', 'cityId', 'q'].includes(key))) {
       throw new BadRequestException('Unknown Place search query parameter.');
     }
-    const scope = new PlaceDiscoveryQueryPipe().transform({
-      countryId: input.countryId,
-      cityId: input.cityId,
-    });
+    if (
+      typeof input.countryId !== 'string' ||
+      !input.countryId.trim() ||
+      input.countryId.length > 128
+    ) {
+      throw new BadRequestException('countryId must be a valid identifier.');
+    }
     if (typeof input.q !== 'string' || !input.q.trim() || input.q.trim().length > 160) {
       throw new BadRequestException('q must contain between 1 and 160 characters.');
     }
-    return { ...scope, q: input.q.trim() };
+    return {
+      countryId: input.countryId,
+      cityId: optionalCityId(input.cityId),
+      q: input.q.trim(),
+    };
   }
 }

@@ -7,10 +7,16 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { LOGGER_CONTEXT } from '../logger.constants.js';
-import type { IPlaceCandidateResponseDto } from './dto/place-candidate-response.dto.js';
+import type {
+  IPlaceCandidateResponseDto,
+  IPlaceDiscoveryResponseDto,
+  TPlaceDiscoveryGroupsResponseDto,
+} from './dto/place-candidate-response.dto.js';
+import { GeoapifyProviderError } from './geoapify-provider-error.js';
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
 import {
   GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP,
+  GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP,
   PLACE_DISCOVERY_GROUPS,
 } from './place-discovery.categories.js';
 import { PlaceCandidateMapper } from './place-candidate.mapper.js';
@@ -25,6 +31,8 @@ import {
 import type {
   EPlaceDiscoveryGroup,
   IPlaceCandidate,
+  IPlaceCityDiscoveryScope,
+  IPlaceDiscoveryCandidate,
   IPlaceDiscoveryScope,
 } from './types/place-discovery.js';
 
@@ -38,37 +46,68 @@ export class PlacesService {
     private readonly geoapify: GeoapifyPlacesService,
   ) {}
 
-  async discover(input: IPlaceDiscoveryQueryDto): Promise<IPlaceCandidateResponseDto[]> {
-    const scope = await this.resolveScope(input);
-    const responses = await this.withProviderFailureHandling(() => Promise.all(
-      PLACE_DISCOVERY_GROUPS.map(async (group) => ({
-        group,
-        response: await this.geoapify.search({
-          categories: GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP[group],
-          scope,
-        }),
+  async discover(input: IPlaceDiscoveryQueryDto): Promise<IPlaceDiscoveryResponseDto> {
+    const scope = await this.resolveDiscoveryScope(input);
+    const results = await Promise.allSettled(
+      PLACE_DISCOVERY_GROUPS.map((group) => this.geoapify.search({
+        categories: GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP[group],
+        scope,
       })),
-    ));
-    const candidates = responses.flatMap(({ group, response }) =>
-      this.normalize(response.features, scope, [group]),
     );
-    return this.deduplicate(candidates).map(PlaceCandidateMapper.toResponse);
+    const groups: TPlaceDiscoveryGroupsResponseDto = {};
+    const unavailableGroups: EPlaceDiscoveryGroup[] = [];
+
+    for (const [index, result] of results.entries()) {
+      const group = PLACE_DISCOVERY_GROUPS[index];
+      if (result.status === 'fulfilled') {
+        groups[group] = this.deduplicateDiscovery(
+          this.normalizeDiscovery(result.value.features, scope, group),
+        ).map(PlaceCandidateMapper.toDiscoveryResponse);
+        continue;
+      }
+      if (!(result.reason instanceof GeoapifyProviderError)) throw result.reason;
+      this.logProviderFailure('discover', group, result.reason);
+      unavailableGroups.push(group);
+    }
+
+    if (unavailableGroups.length === PLACE_DISCOVERY_GROUPS.length) {
+      throw this.serviceUnavailable('temporarily unavailable');
+    }
+    return { groups, unavailableGroups };
   }
 
   async search(input: IPlaceSearchQueryDto): Promise<IPlaceCandidateResponseDto[]> {
-    const scope = await this.resolveScope(input);
-    const response = await this.withProviderFailureHandling(() => this.geoapify.search({
-      categories: PLACE_DISCOVERY_GROUPS.flatMap(
-        (group) => GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP[group],
-      ),
-      scope,
-      query: input.q,
-    }));
+    const scope = await this.resolveSearchScope(input);
+    let response;
+    try {
+      response = await this.geoapify.search({
+        categories: PLACE_DISCOVERY_GROUPS.flatMap(
+          (group) => GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP[group],
+        ),
+        scope,
+        query: input.q,
+      });
+    } catch (error) {
+      if (!(error instanceof GeoapifyProviderError)) throw error;
+      this.logProviderFailure('search', null, error);
+      throw this.serviceUnavailable(error.failureClass === 'configuration' ? 'not configured' : 'temporarily unavailable');
+    }
     return this.deduplicate(this.normalize(response.features, scope, PLACE_DISCOVERY_GROUPS))
       .map(PlaceCandidateMapper.toResponse);
   }
 
-  private async resolveScope(input: IPlaceDiscoveryQueryDto): Promise<IPlaceDiscoveryScope> {
+  private async resolveDiscoveryScope(input: IPlaceDiscoveryQueryDto): Promise<IPlaceCityDiscoveryScope> {
+    const country = await this.geography.findCountryScope(input.countryId);
+    if (!country) throw new NotFoundException('Country not found.');
+    const city = await this.geography.findCityScope(input.cityId);
+    if (!city) throw new NotFoundException('City not found.');
+    if (city.countryId !== country.countryId) {
+      throw new BadRequestException('City must belong to the selected country.');
+    }
+    return city;
+  }
+
+  private async resolveSearchScope(input: IPlaceSearchQueryDto): Promise<IPlaceDiscoveryScope> {
     const country = await this.geography.findCountryScope(input.countryId);
     if (!country) throw new NotFoundException('Country not found.');
     if (!input.cityId) return country;
@@ -132,15 +171,40 @@ export class PlacesService {
     return [...candidatesByIdentity.values()];
   }
 
-  private async withProviderFailureHandling<T>(operation: () => Promise<T>): Promise<T> {
-    try {
-      return await operation();
-    } catch (error) {
-      if (error instanceof ServiceUnavailableException) {
-        this.logger.error('Place discovery provider request failed.');
-      }
-      throw error;
+  private normalizeDiscovery(
+    features: unknown[],
+    scope: IPlaceCityDiscoveryScope,
+    group: EPlaceDiscoveryGroup,
+  ): IPlaceDiscoveryCandidate[] {
+    return this.normalize(features, scope, [group]).map(({ cityId: _cityId, ...candidate }) => ({
+      ...candidate,
+      requestedCityId: scope.cityId,
+    }));
+  }
+
+  private deduplicateDiscovery(candidates: IPlaceDiscoveryCandidate[]): IPlaceDiscoveryCandidate[] {
+    const candidatesByIdentity = new Map<string, IPlaceDiscoveryCandidate>();
+    for (const candidate of candidates) {
+      const identity = `${candidate.provider}:${candidate.externalId}`;
+      if (!candidatesByIdentity.has(identity)) candidatesByIdentity.set(identity, candidate);
     }
+    return [...candidatesByIdentity.values()];
+  }
+
+  private logProviderFailure(
+    operation: 'discover' | 'search',
+    group: EPlaceDiscoveryGroup | null,
+    error: GeoapifyProviderError,
+  ): void {
+    const groupContext = group ? ` group=${group}` : '';
+    const statusContext = error.providerStatus === null ? '' : ` providerStatus=${error.providerStatus}`;
+    this.logger.error(
+      `Place provider request failed: operation=${operation}${groupContext} failureClass=${error.failureClass}${statusContext}`,
+    );
+  }
+
+  private serviceUnavailable(reason: 'not configured' | 'temporarily unavailable'): ServiceUnavailableException {
+    return new ServiceUnavailableException(`Place discovery is ${reason}.`);
   }
 
   private asRecord(value: unknown): Record<string, unknown> | null {

@@ -5,6 +5,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { PlacesController } from '../src/places/places.controller.js';
 import { PlacesService } from '../src/places/places.service.js';
+import { EPlaceDiscoveryGroup } from '../src/places/types/place-discovery.js';
 
 describe('Place discovery HTTP contract', () => {
   let app: INestApplication<App>;
@@ -23,12 +24,44 @@ describe('Place discovery HTTP contract', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('accepts canonical destination discovery scope', async () => {
-    discover.mockResolvedValue([]);
+    discover.mockResolvedValue({
+      groups: { [EPlaceDiscoveryGroup.SIGHTS_LANDMARKS]: [] },
+      unavailableGroups: [EPlaceDiscoveryGroup.HERITAGE],
+    });
     await request(app.getHttpServer())
       .get('/places/discover?countryId=country-es&cityId=city-barcelona')
       .expect(200)
-      .expect([]);
+      .expect({
+        groups: { [EPlaceDiscoveryGroup.SIGHTS_LANDMARKS]: [] },
+        unavailableGroups: [EPlaceDiscoveryGroup.HERITAGE],
+      });
     expect(discover).toHaveBeenCalledWith({ countryId: 'country-es', cityId: 'city-barcelona' });
+  });
+
+  it('requires a City for Discovery before service execution', async () => {
+    await request(app.getHttpServer()).get('/places/discover?countryId=country-es').expect(400);
+    await request(app.getHttpServer()).get('/places/discover?countryId=country-es&cityId=').expect(400);
+    await request(app.getHttpServer())
+      .get(`/places/discover?countryId=country-es&cityId=${'a'.repeat(129)}`)
+      .expect(400);
+    expect(discover).not.toHaveBeenCalled();
+  });
+
+  it('keeps country-only Search and its candidate contract unchanged', async () => {
+    search.mockResolvedValue([{
+      provider: 'geoapify', externalId: 'geoapify-country-search', name: 'Country result',
+      latitude: 41.4, longitude: 2.1, countryId: 'country-es', cityId: null,
+      groups: [EPlaceDiscoveryGroup.SIGHTS_LANDMARKS], address: null,
+    }]);
+    await request(app.getHttpServer())
+      .get('/places/search?countryId=country-es&q=result')
+      .expect(200)
+      .expect([{
+        provider: 'geoapify', externalId: 'geoapify-country-search', name: 'Country result',
+        latitude: 41.4, longitude: 2.1, countryId: 'country-es', cityId: null,
+        groups: [EPlaceDiscoveryGroup.SIGHTS_LANDMARKS], address: null,
+      }]);
+    expect(search).toHaveBeenCalledWith({ countryId: 'country-es', cityId: null, q: 'result' });
   });
 
   it('requires a meaningful search query', async () => {

@@ -1,5 +1,8 @@
 import { Controller, Get, HttpCode, HttpStatus, Query } from '@nestjs/common';
-import type { IPlaceCandidateResponseDto } from './dto/place-candidate-response.dto.js';
+import type {
+  IPlaceCandidateResponseDto,
+  IPlaceDiscoveryResponseDto,
+} from './dto/place-candidate-response.dto.js';
 import type {
   IPlaceDiscoveryQueryDto,
   IPlaceSearchQueryDto,
@@ -18,7 +21,7 @@ export class PlacesController {
   @HttpCode(HttpStatus.OK)
   discover(
     @Query(new PlaceDiscoveryQueryPipe()) query: IPlaceDiscoveryQueryDto,
-  ): Promise<IPlaceCandidateResponseDto[]> {
+  ): Promise<IPlaceDiscoveryResponseDto> {
     return this.places.discover(query);
   }
 

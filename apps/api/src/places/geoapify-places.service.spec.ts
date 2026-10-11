@@ -1,5 +1,5 @@
-import { ServiceUnavailableException } from '@nestjs/common';
 import { jest } from '@jest/globals';
+import { GeoapifyProviderError } from './geoapify-provider-error.js';
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
 
 describe('GeoapifyPlacesService', () => {
@@ -32,16 +32,23 @@ describe('GeoapifyPlacesService', () => {
     expect(requestUrl.searchParams.get('categories')).toBe('tourism.sights');
   });
 
-  it('fails safely when provider configuration, transport, or top-level payload is unavailable', async () => {
+  it('classifies provider failures without exposing request configuration', async () => {
     delete process.env.GEOAPIFY_API_KEY;
-    await expect(new GeoapifyPlacesService().search({ categories: ['tourism.sights'], scope })).rejects.toThrow(ServiceUnavailableException);
+    await expect(new GeoapifyPlacesService().search({ categories: ['tourism.sights'], scope }))
+      .rejects.toMatchObject({ failureClass: 'configuration', providerStatus: null });
     expect(fetchMock).not.toHaveBeenCalled();
 
     process.env.GEOAPIFY_API_KEY = 'test-only-key';
     fetchMock.mockRejectedValueOnce(new Error('network unavailable'));
-    await expect(new GeoapifyPlacesService().search({ categories: ['tourism.sights'], scope })).rejects.toThrow('Place discovery is temporarily unavailable.');
+    await expect(new GeoapifyPlacesService().search({ categories: ['tourism.sights'], scope }))
+      .rejects.toMatchObject({ failureClass: 'network', providerStatus: null });
 
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ features: 'invalid' }), { status: 200 }));
-    await expect(new GeoapifyPlacesService().search({ categories: ['tourism.sights'], scope })).rejects.toThrow('Place discovery is temporarily unavailable.');
+    await expect(new GeoapifyPlacesService().search({ categories: ['tourism.sights'], scope }))
+      .rejects.toMatchObject({ failureClass: 'invalid-payload', providerStatus: null });
+
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 429 }));
+    await expect(new GeoapifyPlacesService().search({ categories: ['tourism.sights'], scope }))
+      .rejects.toMatchObject({ failureClass: 'provider-http', providerStatus: 429 });
   });
 });

@@ -1,7 +1,11 @@
 import { BadRequestException, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { jest } from '@jest/globals';
+import { GeoapifyProviderError } from './geoapify-provider-error.js';
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
-import { PLACE_DISCOVERY_GROUPS } from './place-discovery.categories.js';
+import {
+  GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP,
+  PLACE_DISCOVERY_GROUPS,
+} from './place-discovery.categories.js';
 import { EPlaceDiscoveryGroup, type IGeoapifyPlacesResponse } from './types/place-discovery.js';
 import type { IPlaceDiscoveryRepositoryPort } from './types/place-discovery-repository.port.js';
 import { PlacesService } from './places.service.js';
@@ -24,7 +28,7 @@ describe('PlacesService', () => {
   const geoapify = new FakeGeoapifyPlacesService();
   const service = new PlacesService(geography, geoapify);
   const namedFeature = {
-    properties: { place_id: 'geoapify-sagrada', name: 'Sagrada Família', country_code: 'es', formatted: 'Barcelona, Spain' },
+    properties: { place_id: 'geoapify-sagrada', name: 'Sagrada Família', country_code: 'es', formatted: 'Otsu, Japan' },
     geometry: { coordinates: [2.1744, 41.4036] },
   };
 
@@ -35,39 +39,56 @@ describe('PlacesService', () => {
     geoapify.search.mockResolvedValue({ features: [namedFeature] });
   });
 
-  it('uses bounded provider categories for each TripDex discovery group without a rank or score', async () => {
-    const candidates = await service.discover({ countryId: countryScope.countryId, cityId: null });
+  it('returns all successful groups with requested City context and narrower Heritage categories', async () => {
+    const response = await service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId });
 
     expect(geoapify.search).toHaveBeenCalledTimes(4);
     expect(geoapify.search).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      categories: ['tourism.sights', 'tourism.attraction'], scope: countryScope,
+      categories: ['tourism.sights', 'tourism.attraction'], scope: cityScope,
     }));
     expect(geoapify.search).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      categories: ['entertainment.museum'], scope: countryScope,
+      categories: ['entertainment.museum'], scope: cityScope,
     }));
     expect(geoapify.search).toHaveBeenNthCalledWith(3, expect.objectContaining({
-      categories: ['leisure.park'], scope: countryScope,
+      categories: ['leisure.park'], scope: cityScope,
     }));
     expect(geoapify.search).toHaveBeenNthCalledWith(4, expect.objectContaining({
-      categories: ['heritage.unesco', 'religion.place_of_worship'], scope: countryScope,
+      categories: ['heritage.unesco'], scope: cityScope,
     }));
-    expect(candidates).toEqual([{
-      provider: 'geoapify', externalId: 'geoapify-sagrada', name: 'Sagrada Família',
-      latitude: 41.4036, longitude: 2.1744, countryId: countryScope.countryId,
-      cityId: null,
-      groups: [
-        EPlaceDiscoveryGroup.SIGHTS_LANDMARKS,
-        EPlaceDiscoveryGroup.CULTURE_MUSEUMS,
-        EPlaceDiscoveryGroup.NATURE_PARKS,
-        EPlaceDiscoveryGroup.HERITAGE,
-      ],
-      address: 'Barcelona, Spain',
-    }]);
-    expect(candidates[0]).not.toHaveProperty('rank');
-    expect(candidates[0]).not.toHaveProperty('score');
+    expect(geoapify.search).not.toHaveBeenCalledWith(expect.objectContaining({
+      categories: expect.arrayContaining(['religion.place_of_worship']),
+    }));
+    expect(Object.keys(response.groups)).toEqual(PLACE_DISCOVERY_GROUPS);
+    expect(response.unavailableGroups).toEqual([]);
+    for (const group of PLACE_DISCOVERY_GROUPS) {
+      expect(response.groups[group]).toEqual([expect.objectContaining({
+        groups: [group], requestedCityId: cityScope.cityId, address: 'Otsu, Japan',
+      })]);
+      expect(response.groups[group]?.[0]).not.toHaveProperty('cityId');
+      expect(response.groups[group]?.[0]).not.toHaveProperty('rank');
+    }
   });
 
-  it('uses canonical City context and filters malformed, wrong-country, and duplicate provider results', async () => {
+  it('preserves provider order within each successful Discovery group', async () => {
+    geoapify.search.mockResolvedValue({
+      features: [
+        namedFeature,
+        {
+          properties: { place_id: 'geoapify-park', name: 'Park Güell', country_code: 'es' },
+          geometry: { coordinates: [2.1527, 41.4145] },
+        },
+      ],
+    });
+
+    const response = await service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId });
+
+    expect(response.groups[EPlaceDiscoveryGroup.SIGHTS_LANDMARKS]).toEqual([
+      expect.objectContaining({ externalId: 'geoapify-sagrada', requestedCityId: cityScope.cityId }),
+      expect.objectContaining({ externalId: 'geoapify-park', requestedCityId: cityScope.cityId }),
+    ]);
+  });
+
+  it('preserves Search categories and candidate contract while filtering malformed provider results', async () => {
     geoapify.search.mockResolvedValue({
       features: [
         namedFeature,
@@ -85,6 +106,7 @@ describe('PlacesService', () => {
     const candidates = await service.search({ countryId: countryScope.countryId, cityId: cityScope.cityId, q: 'Sagrada Família' });
 
     expect(geoapify.search).toHaveBeenCalledWith(expect.objectContaining({
+      categories: PLACE_DISCOVERY_GROUPS.flatMap((group) => GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP[group]),
       scope: cityScope,
       query: 'Sagrada Família',
     }));
@@ -92,39 +114,81 @@ describe('PlacesService', () => {
       expect.objectContaining({ externalId: 'geoapify-sagrada', cityId: cityScope.cityId }),
       expect.objectContaining({ externalId: 'normalized-id', cityId: cityScope.cityId }),
     ]);
+    expect(candidates[0]).not.toHaveProperty('requestedCityId');
   });
 
   it('starts all discovery-group requests before any provider response settles', async () => {
     const resolvers: Array<(response: IGeoapifyPlacesResponse) => void> = [];
     geoapify.search.mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));
 
-    const discovery = service.discover({ countryId: countryScope.countryId, cityId: null });
+    const discovery = service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId });
     await new Promise<void>((resolve) => setImmediate(resolve));
 
     expect(geoapify.search).toHaveBeenCalledTimes(4);
     for (const resolve of resolvers) resolve({ features: [namedFeature] });
 
-    await expect(discovery).resolves.toEqual([expect.objectContaining({
-      externalId: 'geoapify-sagrada',
-      groups: PLACE_DISCOVERY_GROUPS,
-    })]);
+    await expect(discovery).resolves.toEqual(expect.objectContaining({
+      groups: expect.objectContaining({
+        [EPlaceDiscoveryGroup.CULTURE_MUSEUMS]: [expect.objectContaining({
+          externalId: 'geoapify-sagrada',
+          requestedCityId: cityScope.cityId,
+        })],
+      }),
+      unavailableGroups: [],
+    }));
   });
 
-  it('logs one provider failure for a failed discovery operation', async () => {
+  it('returns successful and empty groups while marking failed groups unavailable with safe diagnostics', async () => {
     const loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    geoapify.search.mockRejectedValue(new ServiceUnavailableException('Place discovery is temporarily unavailable.'));
+    geoapify.search
+      .mockResolvedValueOnce({ features: [namedFeature] })
+      .mockRejectedValueOnce(new GeoapifyProviderError('provider-http', 429))
+      .mockRejectedValueOnce(new GeoapifyProviderError('timeout', null))
+      .mockResolvedValueOnce({ features: [] });
 
-    await expect(service.discover({ countryId: countryScope.countryId, cityId: null }))
+    const response = await service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId });
+
+    expect(Object.keys(response.groups)).toEqual([
+      EPlaceDiscoveryGroup.SIGHTS_LANDMARKS,
+      EPlaceDiscoveryGroup.HERITAGE,
+    ]);
+    expect(response.groups[EPlaceDiscoveryGroup.HERITAGE]).toEqual([]);
+    expect(response.unavailableGroups).toEqual([
+      EPlaceDiscoveryGroup.CULTURE_MUSEUMS,
+      EPlaceDiscoveryGroup.NATURE_PARKS,
+    ]);
+    expect(loggerError).toHaveBeenCalledTimes(2);
+    expect(loggerError).toHaveBeenCalledWith(
+      'Place provider request failed: operation=discover group=culture-museums failureClass=provider-http providerStatus=429',
+    );
+    expect(loggerError).toHaveBeenCalledWith(
+      'Place provider request failed: operation=discover group=nature-parks failureClass=timeout',
+    );
+    loggerError.mockRestore();
+  });
+
+  it('returns safe 503 after all groups fail without aggregate duplicate logging', async () => {
+    const loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    geoapify.search.mockRejectedValue(new GeoapifyProviderError('network', null));
+
+    await expect(service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId }))
       .rejects.toThrow(ServiceUnavailableException);
 
     expect(geoapify.search).toHaveBeenCalledTimes(4);
-    expect(loggerError).toHaveBeenCalledTimes(1);
+    expect(loggerError).toHaveBeenCalledTimes(4);
+    expect(loggerError).toHaveBeenCalledWith(
+      'Place provider request failed: operation=discover group=heritage failureClass=network',
+    );
     loggerError.mockRestore();
   });
 
   it('rejects unavailable Country and cross-country City scopes before calling Geoapify', async () => {
     geography.findCountryScope.mockResolvedValueOnce(null);
-    await expect(service.discover({ countryId: 'missing', cityId: null })).rejects.toThrow(NotFoundException);
+    await expect(service.discover({ countryId: 'missing', cityId: cityScope.cityId })).rejects.toThrow(NotFoundException);
+
+    geography.findCityScope.mockResolvedValueOnce(null);
+    await expect(service.discover({ countryId: countryScope.countryId, cityId: 'missing-city' }))
+      .rejects.toThrow(NotFoundException);
 
     geography.findCityScope.mockResolvedValueOnce({ ...cityScope, countryId: 'country-fr', countryIso2: 'FR' });
     await expect(service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId })).rejects.toThrow(BadRequestException);

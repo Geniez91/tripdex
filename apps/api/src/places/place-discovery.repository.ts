@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../prisma/database.service.js';
 import type { IPlaceDiscoveryRepositoryPort } from './types/place-discovery-repository.port.js';
-import type { IPlaceDiscoveryScope } from './types/place-discovery.js';
+import type {
+  IPlaceCityDiscoveryScope,
+  IPlaceDiscoveryScope,
+} from './types/place-discovery.js';
 
 @Injectable()
 export class PlaceDiscoveryRepository implements IPlaceDiscoveryRepositoryPort {
@@ -21,7 +24,7 @@ export class PlaceDiscoveryRepository implements IPlaceDiscoveryRepositoryPort {
     };
   }
 
-  async findCityScope(cityId: string): Promise<IPlaceDiscoveryScope | null> {
+  async findCityScope(cityId: string): Promise<IPlaceCityDiscoveryScope | null> {
     const city = await this.database.client.orm.public.City.where({ id: cityId })
       .select('id', 'countryId', 'latitude', 'longitude')
       .first();

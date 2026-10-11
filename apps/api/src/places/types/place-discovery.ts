@@ -13,6 +13,12 @@ export interface IPlaceDiscoveryScope {
   longitude: number | null;
 }
 
+export interface IPlaceCityDiscoveryScope extends IPlaceDiscoveryScope {
+  cityId: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface IPlaceCandidate {
   provider: 'geoapify';
   externalId: string;
@@ -24,6 +30,26 @@ export interface IPlaceCandidate {
   groups: EPlaceDiscoveryGroup[];
   address: string | null;
 }
+
+export interface IPlaceDiscoveryCandidate {
+  provider: 'geoapify';
+  externalId: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  countryId: string;
+  requestedCityId: string;
+  groups: EPlaceDiscoveryGroup[];
+  address: string | null;
+}
+
+export type TGeoapifyFailureClass =
+  | 'configuration'
+  | 'timeout'
+  | 'network'
+  | 'provider-http'
+  | 'invalid-json'
+  | 'invalid-payload';
 
 export interface IGeoapifyPlacesResponse {
   features: unknown[];

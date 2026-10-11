@@ -1,4 +1,5 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { GeoapifyProviderError } from './geoapify-provider-error.js';
 import type {
   IGeoapifyPlacesResponse,
   IPlaceDiscoveryScope,
@@ -19,7 +20,7 @@ export class GeoapifyPlacesService {
   async search(request: IGeoapifyPlacesRequest): Promise<IGeoapifyPlacesResponse> {
     const apiKey = process.env.GEOAPIFY_API_KEY;
     if (!apiKey) {
-      throw new ServiceUnavailableException('Place discovery is not configured.');
+      throw new GeoapifyProviderError('configuration', null);
     }
     const url = new URL(GEOAPIFY_PLACES_URL);
     url.searchParams.set('categories', request.categories.join(','));
@@ -29,12 +30,21 @@ export class GeoapifyPlacesService {
     if (request.query) url.searchParams.set('name', request.query);
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-      if (!response.ok) throw new Error('Geoapify responded with an error status.');
-      const payload: unknown = await response.json();
-      if (!this.isResponse(payload)) throw new Error('Geoapify returned an invalid Place response.');
+      if (!response.ok) throw new GeoapifyProviderError('provider-http', response.status);
+      const payload = await this.decodeResponse(response);
+      if (!this.isResponse(payload)) throw new GeoapifyProviderError('invalid-payload', null);
       return payload;
+    } catch (error) {
+      if (error instanceof GeoapifyProviderError) throw error;
+      throw new GeoapifyProviderError(this.failureClassFor(error), null);
+    }
+  }
+
+  private async decodeResponse(response: Response): Promise<unknown> {
+    try {
+      return await response.json();
     } catch {
-      throw new ServiceUnavailableException('Place discovery is temporarily unavailable.');
+      throw new GeoapifyProviderError('invalid-json', null);
     }
   }
 
@@ -47,5 +57,12 @@ export class GeoapifyPlacesService {
     const country = `countrycode:${scope.countryIso2.toLowerCase()}`;
     if (scope.latitude === null || scope.longitude === null) return country;
     return `${country}|circle:${scope.longitude},${scope.latitude},${GEOAPIFY_CITY_RADIUS_METERS}`;
+  }
+
+  private failureClassFor(error: unknown): 'timeout' | 'network' {
+    if (error instanceof DOMException && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+      return 'timeout';
+    }
+    return 'network';
   }
 }
