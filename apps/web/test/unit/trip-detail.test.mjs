@@ -81,11 +81,14 @@ function load(path, data = trip) {
                 : id === "~/services/api/trips"
                   ? {
                       getTrip: async () => data,
+                      addTripPlace: async () => ({ placeId: "place-a" }),
                       removeTripPlace: async () => ({ placeId: "place-a" }),
                       removeTripCover: async () => ({}),
                       updateTripCover: async () => ({}),
                     }
-                  : { default: load(id.slice(2), data) }
+                  : id === "~/components/trips/AddTripPlaceDialog.vue"
+                    ? { default: { template: "<div />" } }
+                    : { default: load(id.slice(2), data) }
               : require(id),
       ...Vue,
       useRuntimeConfig: () => ({ app: { baseURL: "/" } }),
@@ -208,7 +211,7 @@ test("detail keeps the Places section visible with a neutral empty state", async
   // Assert
   assert.ok(html.includes("Lieux enregistrés"));
   assert.ok(html.includes("Aucun lieu enregistré pour le moment."));
-  assert.ok(!html.includes("Ajouter un lieu"));
+  assert.ok(html.includes("Ajouter un lieu"));
 });
 test("blank memory is absent and missing ISO2 uses generic destination icon", async () => {
   // Arrange

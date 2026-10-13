@@ -3,6 +3,7 @@ import type { JournalTrip } from "~/types/tripdex";
 import TripHero from "~/components/trips/TripHero.vue";
 import TripMetadata from "~/components/trips/TripMetadata.vue";
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
+import AddTripPlaceDialog from "~/components/trips/AddTripPlaceDialog.vue";
 import { statusCodeFrom } from "~/services/errors";
 import {
   getTrip,
@@ -30,6 +31,7 @@ const changingCover = ref(false);
 const coverError = ref("");
 const coverMessage = ref("");
 const placeDialog = ref(false);
+const addPlaceDialog = ref(false);
 const selectedPlaceId = ref<string | null>(null);
 const removingPlaceId = ref<string | null>(null);
 const placeError = ref("");
@@ -69,6 +71,11 @@ async function confirmPlaceRemoval(): Promise<void> {
   } finally {
     removingPlaceId.value = null;
   }
+}
+
+async function handlePlaceAdded(): Promise<void> {
+  await refresh();
+  tripsCache.invalidate();
 }
 
 async function changeCover(remove = false): Promise<void> {
@@ -215,7 +222,10 @@ async function changeCover(remove = false): Promise<void> {
       </section>
       <section class="recorded-places" aria-labelledby="places-title">
         <span class="section-kicker">LES LIEUX DU VOYAGE</span>
-        <h2 id="places-title">Lieux enregistrés</h2>
+        <div class="places-heading">
+          <h2 id="places-title">Lieux enregistrés</h2>
+          <VBtn color="primary" @click="addPlaceDialog = true">Ajouter un lieu</VBtn>
+        </div>
         <p v-if="!trip.places?.length" class="places-empty" role="status">
           Aucun lieu enregistré pour le moment.
         </p>
@@ -233,6 +243,11 @@ async function changeCover(remove = false): Promise<void> {
           </li>
         </ul>
       </section>
+      <AddTripPlaceDialog
+        v-model="addPlaceDialog"
+        :trip="trip"
+        @added="handlePlaceAdded"
+      />
       <VDialog
         v-model="placeDialog"
         max-width="480"
@@ -337,6 +352,12 @@ async function changeCover(remove = false): Promise<void> {
 }
 .recorded-places {
   padding: 16px 0;
+}
+.places-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 .section-kicker {
   color: rgba(var(--v-theme-on-surface), 0.55);
@@ -494,6 +515,13 @@ async function changeCover(remove = false): Promise<void> {
     align-items: stretch;
     flex-direction: column;
     gap: 8px;
+  }
+  .places-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .places-heading :deep(.v-btn) {
+    align-self: flex-start;
   }
   .place-row :deep(.v-btn) {
     align-self: flex-start;

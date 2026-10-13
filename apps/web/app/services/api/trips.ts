@@ -2,6 +2,7 @@ import type { TripdexApi } from "~/types/interfaces/api";
 import type {
   CreateTripInput,
   TripCoverResult,
+  TripPlaceAdditionResult,
   TripPlaceRemovalResult,
 } from "~/types/interfaces/trips";
 import type { CreatedTrip, JournalTrip } from "~/types/tripdex";
@@ -44,4 +45,14 @@ export function removeTripPlace(
   return api.delete<TripPlaceRemovalResult>(
     `/me/trips/${tripId}/places/${placeId}`,
   );
+}
+
+export function addTripPlace(
+  api: TripdexApi,
+  tripId: string,
+  placeId: string,
+): Promise<TripPlaceAdditionResult> {
+  return api.post<TripPlaceAdditionResult>(`/me/trips/${tripId}/places`, {
+    body: { placeId },
+  });
 }

@@ -29,3 +29,7 @@ export interface TripCoverResult {
 export interface TripPlaceRemovalResult {
   placeId: string;
 }
+
+export interface TripPlaceAdditionResult {
+  placeId: string;
+}
