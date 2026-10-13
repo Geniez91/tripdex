@@ -22,7 +22,11 @@ export class CitiesService {
 
   async list(countryId?: string, query?: string): Promise<ICityResponseDto[]> {
     const normalizedQuery = query?.trim();
-    const cities = await this.cities.findAll(countryId, normalizedQuery);
+    const cities = countryId
+      ? normalizedQuery
+        ? await this.cities.findAllByCountryAndQuery(countryId, normalizedQuery)
+        : await this.cities.findAllForCountry(countryId)
+      : await this.cities.findAll(normalizedQuery);
     return cities.map((city) => CityMapper.toResponse(city));
   }
 }

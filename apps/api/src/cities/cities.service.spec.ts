@@ -11,9 +11,11 @@ const mapCities = [
 describe('CitiesService', () => {
   it('returns compact map records with their offline-owned cartographic tiers', async () => {
     const findAll = jest.fn<ICityRepositoryPort['findAll']>();
+    const findAllForCountry = jest.fn<ICityRepositoryPort['findAllForCountry']>();
+    const findAllByCountryAndQuery = jest.fn<ICityRepositoryPort['findAllByCountryAndQuery']>();
     const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
     findAllForMap.mockResolvedValue(mapCities);
-    const service = new CitiesService({ findAll, findAllForMap });
+    const service = new CitiesService({ findAll, findAllForCountry, findAllByCountryAndQuery, findAllForMap });
 
     await expect(service.listForMap()).resolves.toEqual([
       { ...mapCities[0], mapTier: 'major' },
@@ -26,9 +28,11 @@ describe('CitiesService', () => {
 
   it('scopes map records through the repository without changing their offline-owned tiers', async () => {
     const findAll = jest.fn<ICityRepositoryPort['findAll']>();
+    const findAllForCountry = jest.fn<ICityRepositoryPort['findAllForCountry']>();
+    const findAllByCountryAndQuery = jest.fn<ICityRepositoryPort['findAllByCountryAndQuery']>();
     const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
     findAllForMap.mockResolvedValue([mapCities[1]]);
-    const service = new CitiesService({ findAll, findAllForMap });
+    const service = new CitiesService({ findAll, findAllForCountry, findAllByCountryAndQuery, findAllForMap });
 
     await expect(service.listForMap('country-ae')).resolves.toEqual([
       { ...mapCities[1], mapTier: 'regional' },
@@ -39,29 +43,50 @@ describe('CitiesService', () => {
 
   it('fails rather than fabricating a local tier when static coverage drifts', async () => {
     const findAll = jest.fn<ICityRepositoryPort['findAll']>();
+    const findAllForCountry = jest.fn<ICityRepositoryPort['findAllForCountry']>();
+    const findAllByCountryAndQuery = jest.fn<ICityRepositoryPort['findAllByCountryAndQuery']>();
     const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
     findAllForMap.mockResolvedValue([{ ...mapCities[0], id: 'missing-tier' }]);
-    const service = new CitiesService({ findAll, findAllForMap });
+    const service = new CitiesService({ findAll, findAllForCountry, findAllByCountryAndQuery, findAllForMap });
 
     await expect(service.listForMap()).rejects.toThrow('Missing static city map tier: missing-tier.');
   });
 
-  it('trims the search query before querying and maps city records', async () => {
+  it('uses the bounded country search when both scope and query are supplied', async () => {
     const findAll = jest.fn<ICityRepositoryPort['findAll']>();
+    const findAllForCountry = jest.fn<ICityRepositoryPort['findAllForCountry']>();
+    const findAllByCountryAndQuery = jest.fn<ICityRepositoryPort['findAllByCountryAndQuery']>();
     const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
-    findAll.mockResolvedValue([mapCities[0]]);
-    const service = new CitiesService({ findAll, findAllForMap });
+    findAllByCountryAndQuery.mockResolvedValue([mapCities[0]]);
+    const service = new CitiesService({ findAll, findAllForCountry, findAllByCountryAndQuery, findAllForMap });
 
     await expect(service.list('country-ad', '  and  ')).resolves.toEqual([mapCities[0]]);
-    expect(findAll).toHaveBeenCalledWith('country-ad', 'and');
+    expect(findAllByCountryAndQuery).toHaveBeenCalledWith('country-ad', 'and');
   });
-  it('passes an absent query as undefined', async () => {
+  it('uses complete deterministic country listing when only the country scope is supplied', async () => {
     const findAll = jest.fn<ICityRepositoryPort['findAll']>();
+    const findAllForCountry = jest.fn<ICityRepositoryPort['findAllForCountry']>();
+    const findAllByCountryAndQuery = jest.fn<ICityRepositoryPort['findAllByCountryAndQuery']>();
+    const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
+    findAllForCountry.mockResolvedValue([...mapCities].reverse());
+    const service = new CitiesService({ findAll, findAllForCountry, findAllByCountryAndQuery, findAllForMap });
+
+    await expect(service.list('country-ae')).resolves.toEqual([...mapCities].reverse());
+    expect(findAllForCountry).toHaveBeenCalledWith('country-ae');
+    expect(findAll).not.toHaveBeenCalled();
+    expect(findAllByCountryAndQuery).not.toHaveBeenCalled();
+  });
+  it('keeps generic listing and generic search on the bounded repository path', async () => {
+    const findAll = jest.fn<ICityRepositoryPort['findAll']>();
+    const findAllForCountry = jest.fn<ICityRepositoryPort['findAllForCountry']>();
+    const findAllByCountryAndQuery = jest.fn<ICityRepositoryPort['findAllByCountryAndQuery']>();
     const findAllForMap = jest.fn<ICityRepositoryPort['findAllForMap']>();
     findAll.mockResolvedValue([]);
-    const service = new CitiesService({ findAll, findAllForMap });
+    const service = new CitiesService({ findAll, findAllForCountry, findAllByCountryAndQuery, findAllForMap });
 
     await expect(service.list()).resolves.toEqual([]);
-    expect(findAll).toHaveBeenCalledWith(undefined, undefined);
+    expect(findAll).toHaveBeenCalledWith(undefined);
+    await service.list(undefined, ' Tokyo ');
+    expect(findAll).toHaveBeenLastCalledWith('Tokyo');
   });
 });

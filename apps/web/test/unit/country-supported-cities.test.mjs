@@ -39,6 +39,17 @@ test("catalog city state remains on the catalog API rather than the map API", ()
   assert.doesNotMatch(source, /getCityMap/);
 });
 
+test("country City selector uses a local searchable multi-select over the complete loaded collection", () => {
+  const source = readApp("components/CountrySupportedCities.vue");
+  assert.match(source, /<VAutocomplete/);
+  assert.match(source, /:items="cities"/);
+  assert.match(source, /item-value="id"/);
+  assert.match(source, /multiple/);
+  assert.match(source, /chips/);
+  assert.match(source, /closable-chips/);
+  assert.doesNotMatch(source, /type="checkbox"/);
+});
+
 test("country city state keeps the latest country when an earlier request resolves late", async () => {
   const requests = [];
   const service = {
@@ -101,6 +112,36 @@ test("country city state exposes neutral empty data and an API failure", async (
     await Vue.nextTick();
     assert.equal(state.failed.value, true);
     assert.deepEqual(JSON.parse(JSON.stringify(state.cities.value)), []);
+  } finally {
+    scope.stop();
+  }
+});
+
+test("country city state retains Cities beyond the old 50-row boundary", async () => {
+  const completeCountryCities = Array.from({ length: 51 }, (_value, index) => ({
+    id: `city-${index + 1}`,
+    countryId: "country-a",
+    name: index === 50 ? "Baytown" : `City ${index + 1}`,
+    slug: `city-${index + 1}`,
+  }));
+  const module = { exports: {} };
+  vm.runInNewContext(
+    ts.transpileModule(readApp("composables/useCountryCities.ts"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    {
+      module, exports: module.exports,
+      require: name => name === "~/services/api/cities" ? { getCities: async () => completeCountryCities } : {},
+      ref: Vue.ref, watch: Vue.watch, onBeforeUnmount: () => {}, AbortController,
+    },
+  );
+  const scope = Vue.effectScope();
+  const state = scope.run(() => module.exports.useCountryCities(Vue.ref("country-a"), "https://api.tripdex.test"));
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await Vue.nextTick();
+    assert.equal(state.cities.value.length, 51);
+    assert.equal(state.cities.value[50].name, "Baytown");
   } finally {
     scope.stop();
   }
