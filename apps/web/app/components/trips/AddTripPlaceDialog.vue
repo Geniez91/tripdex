@@ -19,6 +19,7 @@ const confirmOpen = ref(false);
 const addingKey = ref<string | null>(null);
 const materialized = ref<Record<string, string>>({});
 const added = ref<string[]>([]);
+const success = ref("");
 let controller: AbortController | null = null;
 let version = 0;
 const countries = computed(() => props.trip.countries.map((link) => link.country));
@@ -28,7 +29,7 @@ const keyFor = (value: IPlaceDiscoveryCandidate) => `${value.provider}:${value.e
 const labelFor = (group: TPlaceDiscoveryGroup) => ({ "sights-landmarks": "Sites et monuments", "culture-museums": "Culture et musées", "nature-parks": "Nature et parcs", heritage: "Patrimoine" })[group];
 
 function clearDiscovery(): void { version += 1; controller?.abort(); controller = null; discovery.value = null; error.value = ""; loading.value = false; }
-function reset(): void { clearDiscovery(); countryId.value = countries.value.length === 1 ? countries.value[0]?.id ?? null : null; cityId.value = null; candidate.value = null; confirmOpen.value = false; addingKey.value = null; materialized.value = {}; added.value = []; }
+function reset(): void { clearDiscovery(); countryId.value = countries.value.length === 1 ? countries.value[0]?.id ?? null : null; cityId.value = null; candidate.value = null; confirmOpen.value = false; addingKey.value = null; materialized.value = {}; added.value = []; success.value = ""; }
 function close(): void { reset(); emit("update:modelValue", false); }
 function chooseCandidate(value: IPlaceDiscoveryCandidate): void { if (!addingKey.value && !added.value.includes(keyFor(value))) { candidate.value = value; error.value = ""; confirmOpen.value = true; } }
 async function explore(): Promise<void> {
@@ -45,7 +46,7 @@ async function confirm(): Promise<void> {
     const placeId = materialized.value[key] ?? (await materializePlace(api, { provider: selected.provider, externalId: selected.externalId, expectedCountryId: countryId.value })).placeId;
     materialized.value = { ...materialized.value, [key]: placeId };
     await addTripPlace(api, props.trip.id, placeId);
-    added.value = [...added.value, key]; confirmOpen.value = false; candidate.value = null; emit("added");
+    added.value = [...added.value, key]; success.value = selected.name; confirmOpen.value = false; candidate.value = null; emit("added");
   } catch { error.value = materialized.value[key] ? "Le lieu est prêt, mais son ajout au voyage n’est pas confirmé. Réessayez." : "L’ajout du lieu n’est pas confirmé. Réessayez."; }
   finally { addingKey.value = null; }
 }
@@ -63,11 +64,12 @@ onBeforeUnmount(() => controller?.abort());
       <VAutocomplete v-if="countryId" v-model="cityId" :items="cities" item-title="name" item-value="id" label="Ville pour la découverte" clearable :loading="citiesLoading" :disabled="citiesLoading || !!addingKey" no-data-text="Aucune ville prise en charge trouvée." />
       <p v-if="citiesFailed" class="feedback error" role="alert">Impossible de charger les villes. <button class="text-button" type="button" @click="reloadCities()">Réessayer</button></p>
       <VBtn color="primary" :loading="loading" :disabled="!countryId || !cityId || citiesLoading || !!addingKey" @click="explore">Explorer les lieux</VBtn>
+      <VAlert v-if="success" class="place-added-success" type="success" variant="tonal" role="status">{{ success }} a été ajouté au voyage. Vous pouvez ajouter un autre lieu ou terminer.</VAlert>
       <p v-if="error" class="feedback error" role="alert">{{ error }} <button class="text-button" type="button" @click="explore">Réessayer</button></p>
       <p v-else-if="loading" role="status">Découverte des lieux…</p>
       <template v-else-if="discovery">
         <p v-if="discovery.unavailableGroups.length" class="discovery-note" role="status">Certaines catégories sont temporairement indisponibles : {{ discovery.unavailableGroups.map(labelFor).join(", ") }}.</p>
-        <section v-for="group in groups" :key="group" class="discovery-group"><h3>{{ labelFor(group) }}</h3><p v-if="!discovery.groups[group]?.length" class="muted">Aucun lieu trouvé dans cette catégorie.</p><ul v-else><li v-for="item in discovery.groups[group]" :key="keyFor(item)"><div><strong>{{ item.name }}</strong><p v-if="item.address">{{ item.address }}</p></div><VBtn v-if="!added.includes(keyFor(item))" variant="text" :disabled="!!addingKey" @click="chooseCandidate(item)">Ajouter</VBtn><span v-else class="candidate-added">Ajouté au voyage</span></li></ul></section>
+        <section v-for="group in groups" :key="group" class="discovery-group"><h3>{{ labelFor(group) }}</h3><p v-if="!discovery.groups[group]?.length" class="muted">Aucun lieu trouvé dans cette catégorie.</p><ul v-else><li v-for="item in discovery.groups[group]" :key="keyFor(item)"><div><strong>{{ item.name }}</strong><p v-if="item.address">{{ item.address }}</p></div><VBtn v-if="!added.includes(keyFor(item))" variant="text" :disabled="!!addingKey" @click="chooseCandidate(item)">Ajouter</VBtn><span v-else class="candidate-added"><VIcon icon="mdi-check-circle" size="18" />Ajouté au voyage</span></li></ul></section>
       </template>
     </VCard>
   </VDialog>
@@ -75,5 +77,5 @@ onBeforeUnmount(() => controller?.abort());
 </template>
 
 <style scoped>
-.add-place-dialog { padding: 24px; }.dialog-heading,.dialog-actions { display:flex; justify-content:space-between; gap:12px; }.dialog-actions { justify-content:flex-end; margin-top:24px; }.dialog-heading h2 { margin:8px 0 16px; }.add-place-dialog :deep(.v-autocomplete),.add-place-dialog > .v-btn { margin-top:12px; }.discovery-group { margin-top:24px; }.discovery-group ul { display:grid; gap:8px; padding:0; list-style:none; }.discovery-group li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid rgba(var(--v-theme-primary),.16); border-radius:10px; }.discovery-group p { margin:4px 0 0; color:rgba(var(--v-theme-on-surface),.68); }.candidate-added { color:rgb(var(--v-theme-primary)); font-size:13px; font-weight:600; } @media (max-width:600px){.dialog-heading,.discovery-group li{align-items:stretch;flex-direction:column;}}
+.add-place-dialog { padding: 24px; }.dialog-heading,.dialog-actions { display:flex; justify-content:space-between; gap:12px; }.dialog-actions { justify-content:flex-end; margin-top:24px; }.dialog-heading h2 { margin:8px 0 16px; }.add-place-dialog :deep(.v-autocomplete),.add-place-dialog > .v-btn,.place-added-success { margin-top:12px; }.discovery-group { margin-top:24px; }.discovery-group ul { display:grid; gap:8px; padding:0; list-style:none; }.discovery-group li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid rgba(var(--v-theme-primary),.16); border-radius:10px; }.discovery-group p { margin:4px 0 0; color:rgba(var(--v-theme-on-surface),.68); }.candidate-added { align-items:center; color:rgb(var(--v-theme-success)); display:inline-flex; font-size:13px; font-weight:600; gap:4px; } @media (max-width:600px){.dialog-heading,.discovery-group li{align-items:stretch;flex-direction:column;}}
 </style>

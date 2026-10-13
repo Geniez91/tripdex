@@ -29,18 +29,25 @@ test("Place API uses discovery, materialization, then owner Trip association con
   assert.equal(JSON.stringify(calls[2][2].body), JSON.stringify({ placeId: "place-a" }));
 });
 
-test("Add Place dialog keeps discovery context separate from TripCity evidence", () => {
+test("Add Place dialog retains correct association retries and communicates successful multi-adds", () => {
   const source = read("components/trips/AddTripPlaceDialog.vue");
   assert.match(source, /useCountryCities\(countryId/);
   assert.match(source, /discoverPlaces\(api, countryId\.value, cityId\.value/);
   assert.match(source, /expectedCountryId: countryId\.value/);
   assert.match(source, /await addTripPlace\(api, props\.trip\.id, placeId\)/);
   assert.match(source, /materialized\.value\[key\] \? "Le lieu est prêt/);
+  assert.match(source, /success\.value = selected\.name/);
+  assert.match(source, /a été ajouté au voyage\. Vous pouvez ajouter un autre lieu ou terminer/);
+  assert.match(source, /success\.value = ""/);
+  assert.match(source, /<VIcon icon="mdi-check-circle" size="18" \/>Ajouté au voyage/);
+  assert.match(source, /v-if="!added\.includes\(keyFor\(item\)\)"/);
+  assert.match(source, /@click="close">Terminer<\/VBtn>/);
   assert.match(source, /Aucun lieu trouvé dans cette catégorie/);
   assert.match(source, /temporairement indisponibles/);
   assert.match(source, /Ajouté au voyage/);
   assert.doesNotMatch(source, /places\/search/);
   assert.doesNotMatch(source, /TripCity/);
+  assert.doesNotMatch(source, /item\.name\s*===|item\.latitude\s*===|item\.address\s*===/);
 });
 
 test("Trip detail exposes Add Place while preserving the owner Places section", () => {
