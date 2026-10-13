@@ -29,9 +29,18 @@ test("Place API uses discovery, materialization, then owner Trip association con
   assert.equal(JSON.stringify(calls[2][2].body), JSON.stringify({ placeId: "place-a" }));
 });
 
-test("Add Place dialog retains correct association retries and communicates successful multi-adds", () => {
+test("Add Place dialog scopes discovery to canonical TripCities and retains its addition UX", () => {
   const source = read("components/trips/AddTripPlaceDialog.vue");
-  assert.match(source, /useCountryCities\(countryId/);
+  assert.match(source, /props\.trip\.cities \?\? \[\]/);
+  assert.match(source, /props\.trip\.countries\.map\(\(link\) => link\.country\)/);
+  assert.match(source, /city\.countryId === countryId\.value/);
+  assert.match(source, /first\.name\.localeCompare\(second\.name, "fr"\)/);
+  assert.match(source, /cities\.length === 1 \? cities\[0\] \?\? null : null/);
+  assert.match(source, /cityId\.value = cityForCountry\(countryId\.value\)\?\.id \?\? null/);
+  assert.match(source, /Aucune ville n’est enregistrée pour ce pays dans ce voyage/);
+  assert.match(source, /:items="tripCities"/);
+  assert.match(source, /if \(!countryId\.value \|\| !cityId\.value \|\| loading\.value\) return/);
+  assert.doesNotMatch(source, /useCountryCities|citiesLoading|citiesFailed|reloadCities/);
   assert.match(source, /discoverPlaces\(api, countryId\.value, cityId\.value/);
   assert.match(source, /expectedCountryId: countryId\.value/);
   assert.match(source, /await addTripPlace\(api, props\.trip\.id, placeId\)/);
@@ -46,7 +55,6 @@ test("Add Place dialog retains correct association retries and communicates succ
   assert.match(source, /temporairement indisponibles/);
   assert.match(source, /Ajouté au voyage/);
   assert.doesNotMatch(source, /places\/search/);
-  assert.doesNotMatch(source, /TripCity/);
   assert.doesNotMatch(source, /item\.name\s*===|item\.latitude\s*===|item\.address\s*===/);
 });
 

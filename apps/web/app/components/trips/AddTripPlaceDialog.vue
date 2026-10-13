@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import type { JournalTrip } from "~/types/tripdex";
+import type { City, JournalTrip } from "~/types/tripdex";
 import type { IPlaceDiscoveryCandidate, IPlaceDiscoveryResponse, TPlaceDiscoveryGroup } from "~/types/interfaces/places";
-import { useCountryCities } from "~/composables/useCountryCities";
 import { addTripPlace } from "~/services/api/trips";
 import { discoverPlaces, materializePlace } from "~/services/api/places";
 
 const props = defineProps<{ modelValue: boolean; trip: JournalTrip }>();
 const emit = defineEmits<{ "update:modelValue": [value: boolean]; added: [] }>();
 const api = useTripdexApi();
-const config = useRuntimeConfig();
 const countryId = ref<string | null>(null);
 const cityId = ref<string | null>(null);
 const discovery = ref<IPlaceDiscoveryResponse | null>(null);
@@ -23,13 +21,21 @@ const success = ref("");
 let controller: AbortController | null = null;
 let version = 0;
 const countries = computed(() => props.trip.countries.map((link) => link.country));
-const { cities, loading: citiesLoading, failed: citiesFailed, reload: reloadCities } = useCountryCities(countryId, config.public.apiBase);
+const tripCities = computed(() =>
+  (props.trip.cities ?? [])
+    .filter((city) => city.countryId === countryId.value)
+    .sort((first, second) => first.name.localeCompare(second.name, "fr")),
+);
 const groups = computed(() => discovery.value ? Object.keys(discovery.value.groups) as TPlaceDiscoveryGroup[] : []);
 const keyFor = (value: IPlaceDiscoveryCandidate) => `${value.provider}:${value.externalId}`;
 const labelFor = (group: TPlaceDiscoveryGroup) => ({ "sights-landmarks": "Sites et monuments", "culture-museums": "Culture et musées", "nature-parks": "Nature et parcs", heritage: "Patrimoine" })[group];
 
 function clearDiscovery(): void { version += 1; controller?.abort(); controller = null; discovery.value = null; error.value = ""; loading.value = false; }
-function reset(): void { clearDiscovery(); countryId.value = countries.value.length === 1 ? countries.value[0]?.id ?? null : null; cityId.value = null; candidate.value = null; confirmOpen.value = false; addingKey.value = null; materialized.value = {}; added.value = []; success.value = ""; }
+function cityForCountry(countryId: string | null): City | null {
+  const cities = (props.trip.cities ?? []).filter((city) => city.countryId === countryId);
+  return cities.length === 1 ? cities[0] ?? null : null;
+}
+function reset(): void { clearDiscovery(); countryId.value = countries.value.length === 1 ? countries.value[0]?.id ?? null : null; cityId.value = cityForCountry(countryId.value)?.id ?? null; candidate.value = null; confirmOpen.value = false; addingKey.value = null; materialized.value = {}; added.value = []; success.value = ""; }
 function close(): void { reset(); emit("update:modelValue", false); }
 function chooseCandidate(value: IPlaceDiscoveryCandidate): void { if (!addingKey.value && !added.value.includes(keyFor(value))) { candidate.value = value; error.value = ""; confirmOpen.value = true; } }
 async function explore(): Promise<void> {
@@ -50,8 +56,8 @@ async function confirm(): Promise<void> {
   } catch { error.value = materialized.value[key] ? "Le lieu est prêt, mais son ajout au voyage n’est pas confirmé. Réessayez." : "L’ajout du lieu n’est pas confirmé. Réessayez."; }
   finally { addingKey.value = null; }
 }
-watch(countryId, () => { cityId.value = null; clearDiscovery(); });
-watch(cityId, clearDiscovery);
+watch(countryId, () => { cityId.value = cityForCountry(countryId.value)?.id ?? null; candidate.value = null; confirmOpen.value = false; clearDiscovery(); });
+watch(cityId, () => { candidate.value = null; confirmOpen.value = false; clearDiscovery(); });
 watch(() => props.modelValue, (open) => { if (open) reset(); else clearDiscovery(); });
 onBeforeUnmount(() => controller?.abort());
 </script>
@@ -61,9 +67,9 @@ onBeforeUnmount(() => controller?.abort());
     <VCard class="add-place-dialog">
       <div class="dialog-heading"><div><span class="section-kicker">NOUVEAU LIEU</span><h2>Ajouter un lieu au voyage</h2></div><VBtn variant="text" :disabled="!!addingKey" @click="close">Terminer</VBtn></div>
       <VAutocomplete v-model="countryId" :items="countries" item-title="name" item-value="id" label="Pays du voyage" clearable :disabled="!!addingKey" />
-      <VAutocomplete v-if="countryId" v-model="cityId" :items="cities" item-title="name" item-value="id" label="Ville pour la découverte" clearable :loading="citiesLoading" :disabled="citiesLoading || !!addingKey" no-data-text="Aucune ville prise en charge trouvée." />
-      <p v-if="citiesFailed" class="feedback error" role="alert">Impossible de charger les villes. <button class="text-button" type="button" @click="reloadCities()">Réessayer</button></p>
-      <VBtn color="primary" :loading="loading" :disabled="!countryId || !cityId || citiesLoading || !!addingKey" @click="explore">Explorer les lieux</VBtn>
+      <VAutocomplete v-if="countryId && tripCities.length" v-model="cityId" :items="tripCities" item-title="name" item-value="id" label="Ville du voyage pour la découverte" clearable :disabled="!!addingKey" />
+      <p v-else-if="countryId" class="feedback" role="status">Aucune ville n’est enregistrée pour ce pays dans ce voyage. Ajoutez d’abord une ville au voyage pour découvrir des lieux.</p>
+      <VBtn color="primary" :loading="loading" :disabled="!countryId || !cityId || !!addingKey" @click="explore">Explorer les lieux</VBtn>
       <VAlert v-if="success" class="place-added-success" type="success" variant="tonal" role="status">{{ success }} a été ajouté au voyage. Vous pouvez ajouter un autre lieu ou terminer.</VAlert>
       <p v-if="error" class="feedback error" role="alert">{{ error }} <button class="text-button" type="button" @click="explore">Réessayer</button></p>
       <p v-else-if="loading" role="status">Découverte des lieux…</p>
