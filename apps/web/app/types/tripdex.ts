@@ -37,4 +37,15 @@ export interface City {
   longitude?: number;
 }
 
-export interface JournalTrip extends CreatedTrip {}
+export interface Place {
+  id: string;
+  countryId: string;
+  cityId: string | null;
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface JournalTrip extends CreatedTrip {
+  places?: Place[];
+}

@@ -26,6 +26,24 @@ const trip = {
     { id: "tokyo", name: "Tokyo", countryId: "jp" },
     { id: "kyoto", name: "Kyoto", countryId: "jp" },
   ],
+  places: [
+    {
+      id: "place-a",
+      countryId: "jp",
+      cityId: null,
+      name: "Sensō-ji",
+      latitude: 35.7148,
+      longitude: 139.7967,
+    },
+    {
+      id: "place-b",
+      countryId: "jp",
+      cityId: "tokyo",
+      name: "Tokyo National Museum",
+      latitude: 35.7188,
+      longitude: 139.7765,
+    },
+  ],
   rating: 4,
   review: "Un souvenir réel",
   coverUrl: "https://example.test/cover.jpg",
@@ -63,6 +81,7 @@ function load(path, data = trip) {
                 : id === "~/services/api/trips"
                   ? {
                       getTrip: async () => data,
+                      removeTripPlace: async () => ({ placeId: "place-a" }),
                       removeTripCover: async () => ({}),
                       updateTripCover: async () => ({}),
                     }
@@ -163,6 +182,33 @@ test("detail renders numbered real cities without images and memory with ISO2 fl
   assert.equal((cities.match(/class="city-number"/g) || []).length, 2);
   assert.ok(cities.includes("Tokyo") && cities.includes("Kyoto"));
   assert.ok(!cities.includes("<img") && !cities.includes("\u2192"));
+});
+test("detail renders unordered recorded Place names without coordinates or City identifiers", async () => {
+  // Arrange
+  const data = { ...trip };
+  // Act
+  const html = await render("pages/trips/[id].vue", data);
+  const places = html.slice(
+    html.indexOf('class="recorded-places"'),
+    html.indexOf('class="trip-memory"'),
+  );
+  // Assert
+  assert.ok(places.includes("Lieux enregistrés"));
+  assert.ok(places.includes("Sensō-ji"));
+  assert.ok(places.includes("Tokyo National Museum"));
+  assert.equal((places.match(/class="place-row"/g) || []).length, 2);
+  for (const value of ["35.7148", "139.7967", "cityId", "place-number"])
+    assert.ok(!places.includes(value), value);
+});
+test("detail keeps the Places section visible with a neutral empty state", async () => {
+  // Arrange
+  const data = { ...trip, places: [] };
+  // Act
+  const html = await render("pages/trips/[id].vue", data);
+  // Assert
+  assert.ok(html.includes("Lieux enregistrés"));
+  assert.ok(html.includes("Aucun lieu enregistré pour le moment."));
+  assert.ok(!html.includes("Ajouter un lieu"));
 });
 test("blank memory is absent and missing ISO2 uses generic destination icon", async () => {
   // Arrange
@@ -270,6 +316,25 @@ test("cover dialog reuses the existing picker, FormData and mutation actions", (
     "updateTripCover(api, trip.value.id, body)",
     '@click="changeCover()"',
     '@click="changeCover(true)"',
+  ])
+    assert.ok(source.includes(value), value);
+});
+
+test("Place removal stays in the Trip detail service boundary and waits for confirmation", () => {
+  // Arrange
+  const source = readFileSync(
+    new URL("../../app/pages/trips/[id].vue", import.meta.url),
+    "utf8",
+  );
+  // Act / Assert
+  for (const value of [
+    "removeTripPlace(api, trip.value.id, placeId)",
+    "@click=\"openPlaceRemoval(place.id)\"",
+    "@click=\"confirmPlaceRemoval\"",
+    "@click=\"closePlaceRemoval\"",
+    "place.id !== result.placeId",
+    "tripsCache.invalidate()",
+    "Retrait non confirmé.",
   ])
     assert.ok(source.includes(value), value);
 });

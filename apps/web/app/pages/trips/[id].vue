@@ -6,6 +6,7 @@ import CountryFlag from "~/components/tripdex/CountryFlag.vue";
 import { statusCodeFrom } from "~/services/errors";
 import {
   getTrip,
+  removeTripPlace,
   removeTripCover,
   updateTripCover,
 } from "~/services/api/trips";
@@ -28,6 +29,48 @@ const cover = ref<File | null>(null);
 const changingCover = ref(false);
 const coverError = ref("");
 const coverMessage = ref("");
+const placeDialog = ref(false);
+const selectedPlaceId = ref<string | null>(null);
+const removingPlaceId = ref<string | null>(null);
+const placeError = ref("");
+const selectedPlace = computed(() =>
+  trip.value?.places?.find((place) => place.id === selectedPlaceId.value),
+);
+
+function openPlaceRemoval(placeId: string): void {
+  if (removingPlaceId.value) return;
+  selectedPlaceId.value = placeId;
+  placeError.value = "";
+  placeDialog.value = true;
+}
+
+function closePlaceRemoval(force = false): void {
+  if (removingPlaceId.value && !force) return;
+  placeDialog.value = false;
+  selectedPlaceId.value = null;
+  placeError.value = "";
+}
+
+async function confirmPlaceRemoval(): Promise<void> {
+  if (!trip.value || !selectedPlaceId.value || removingPlaceId.value) return;
+  const placeId = selectedPlaceId.value;
+  removingPlaceId.value = placeId;
+  placeError.value = "";
+  try {
+    const result = await removeTripPlace(api, trip.value.id, placeId);
+    trip.value.places = (trip.value.places ?? []).filter(
+      (place) => place.id !== result.placeId,
+    );
+    tripsCache.invalidate();
+    closePlaceRemoval(true);
+  } catch {
+    placeError.value =
+      "Retrait non confirmé. Ce lieu est toujours enregistré dans ce voyage ; réessayez.";
+  } finally {
+    removingPlaceId.value = null;
+  }
+}
+
 async function changeCover(remove = false): Promise<void> {
   if (!trip.value || changingCover.value) return;
   changingCover.value = true;
@@ -170,6 +213,58 @@ async function changeCover(remove = false): Promise<void> {
           </li>
         </ul>
       </section>
+      <section class="recorded-places" aria-labelledby="places-title">
+        <span class="section-kicker">LES LIEUX DU VOYAGE</span>
+        <h2 id="places-title">Lieux enregistrés</h2>
+        <p v-if="!trip.places?.length" class="places-empty" role="status">
+          Aucun lieu enregistré pour le moment.
+        </p>
+        <ul v-else class="place-list">
+          <li v-for="place in trip.places" :key="place.id" class="place-row">
+            <span class="place-name">{{ place.name }}</span>
+            <VBtn
+              variant="text"
+              color="error"
+              :disabled="removingPlaceId === place.id"
+              @click="openPlaceRemoval(place.id)"
+            >
+              Retirer du voyage
+            </VBtn>
+          </li>
+        </ul>
+      </section>
+      <VDialog
+        v-model="placeDialog"
+        max-width="480"
+        :persistent="!!removingPlaceId"
+        aria-labelledby="remove-place-dialog-title"
+      >
+        <VCard class="place-dialog">
+          <h2 id="remove-place-dialog-title">Retirer ce lieu du voyage ?</h2>
+          <p v-if="selectedPlace">
+            {{ selectedPlace.name }} ne figurera plus dans ce voyage. Le lieu
+            lui-même ne sera pas supprimé.
+          </p>
+          <p v-if="placeError" role="alert" class="feedback error">
+            {{ placeError }}
+          </p>
+          <div class="place-dialog-actions">
+            <VBtn
+              variant="text"
+              :disabled="!!removingPlaceId"
+              @click="closePlaceRemoval"
+              >Annuler</VBtn
+            >
+            <VBtn
+              color="error"
+              :loading="!!removingPlaceId"
+              :disabled="!selectedPlace || !!removingPlaceId"
+              @click="confirmPlaceRemoval"
+              >Retirer du voyage</VBtn
+            >
+          </div>
+        </VCard>
+      </VDialog>
       <section
         v-if="trip.review?.trim()"
         class="trip-memory"
@@ -240,6 +335,9 @@ async function changeCover(remove = false): Promise<void> {
 .visited-cities {
   padding: 16px 0;
 }
+.recorded-places {
+  padding: 16px 0;
+}
 .section-kicker {
   color: rgba(var(--v-theme-on-surface), 0.55);
   font-size: 10px;
@@ -247,6 +345,7 @@ async function changeCover(remove = false): Promise<void> {
   letter-spacing: 1.6px;
 }
 .visited-cities h2,
+.recorded-places h2,
 .trip-memory h2 {
   margin: 8px 0 24px;
   font-size: 26px;
@@ -293,6 +392,51 @@ async function changeCover(remove = false): Promise<void> {
   margin-top: 5px;
   font-size: 13px;
   color: rgba(var(--v-theme-on-surface), 0.6);
+}
+.places-empty {
+  margin: 0;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+}
+.place-list {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+.place-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(var(--v-theme-primary), 0.16);
+  border-radius: 10px;
+  background: rgba(var(--v-theme-surface), 0.65);
+}
+.place-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.place-dialog {
+  padding: 24px;
+}
+.place-dialog h2 {
+  margin-bottom: 12px;
+  font-size: 22px;
+}
+.place-dialog p {
+  margin: 0;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+}
+.place-dialog .feedback {
+  margin-top: 16px;
+}
+.place-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
 }
 .trip-memory {
   padding: clamp(24px, 4vw, 56px);
@@ -345,6 +489,14 @@ async function changeCover(remove = false): Promise<void> {
   }
   .city-list {
     grid-template-columns: 1fr;
+  }
+  .place-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .place-row :deep(.v-btn) {
+    align-self: flex-start;
   }
   .trip-memory blockquote {
     padding-left: 12px;

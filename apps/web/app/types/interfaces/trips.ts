@@ -25,3 +25,7 @@ export interface TripCoverResult {
   coverUrl: string | null;
   cleanupPending: boolean;
 }
+
+export interface TripPlaceRemovalResult {
+  placeId: string;
+}
