@@ -1,3 +1,5 @@
+import type { IPlaceImage } from './interfaces/places';
+
 export interface Country {
   id: string;
   iso2: string;
@@ -44,6 +46,7 @@ export interface Place {
   name: string;
   latitude: number;
   longitude: number;
+  image?: IPlaceImage;
 }
 
 export interface JournalTrip extends CreatedTrip {

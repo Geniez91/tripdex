@@ -30,7 +30,7 @@ interface ICommonsResponse {
 
 export class WikimediaPhotoResolver {
   async resolve(qids: string[]): Promise<Map<string, IPlaceImage>> {
-    const uniqueQids = [...new Set(qids)];
+    const uniqueQids = [...new Set(qids.filter((qid) => /^Q\d+$/i.test(qid)))];
     if (!uniqueQids.length) return new Map();
     try {
       const files = await this.resolveP18(uniqueQids);

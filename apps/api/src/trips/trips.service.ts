@@ -17,9 +17,11 @@ import type {
 import type { IVisitedCitiesResponseDto } from './dto/visited-city-response.dto.js';
 import { TripMapper } from './mappers/trip.mapper.js';
 import { TripRepository } from './repositories/trip.repository.js';
-import type { ITripRecord } from './types/trip-records.js';
+import type { IPlaceRecord, ITripRecord } from './types/trip-records.js';
 import { TripCoversService } from './trip-covers.service.js';
 import { LOGGER_CONTEXT } from '../logger.constants.js';
+import { WikimediaPhotoResolver } from '../places/wikimedia-photo.resolver.js';
+import type { IPlaceImage } from '../places/types/place-discovery.js';
 
 @Injectable()
 export class TripsService {
@@ -28,6 +30,7 @@ export class TripsService {
   constructor(
     private readonly trips: TripRepository,
     private readonly covers: TripCoversService,
+    private readonly wikimedia: WikimediaPhotoResolver,
   ) {}
 
   async create(userId: string, input: ICreateTripDto): Promise<ITripResponseDto> {
@@ -187,18 +190,43 @@ export class TripsService {
     const places = includeCities
       ? await this.trips.findPlaces(placeIds)
       : undefined;
+    const placesWithImages = places ? await this.enrichPlaceImages(places) : undefined;
 
     return TripMapper.toResponse({
       trip,
       countries: tripCountries,
       cities,
-      places,
+      places: placesWithImages,
       coverUrl: await this.covers.readUrl(
         userId,
         trip.id,
         trip.coverStoragePath,
       ),
       containsRevisit: tripCountries.some((country) => country.isRevisit),
+    });
+  }
+
+  private async enrichPlaceImages(places: IPlaceRecord[]): Promise<IPlaceRecord[]> {
+    const mappings = await this.trips.findPlaceProviderMappings(
+      places.map((place) => place.id),
+      'wikidata',
+    );
+    const qids = [...new Set(mappings.map((mapping) => mapping.externalId))];
+    let images: Map<string, IPlaceImage> = new Map();
+    try {
+      images = await this.wikimedia.resolve(qids);
+    } catch {
+      images = new Map();
+    }
+    const imagesByPlace = new Map(
+      mappings.flatMap((mapping) => {
+        const image = images.get(mapping.externalId);
+        return image ? [[mapping.placeId, image] as const] : [];
+      }),
+    );
+    return places.map((place) => {
+      const image = imagesByPlace.get(place.id);
+      return image ? { ...place, image } : place;
     });
   }
 }

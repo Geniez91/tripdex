@@ -13,9 +13,10 @@ import { TripCoversRepository } from './repositories/trip-covers.repository.js';
 import { ProgressionController } from './progression/progression.controller.js';
 import { ProgressionRepository } from './progression/progression.repository.js';
 import { ProgressionService } from './progression/progression.service.js';
+import { PlacesModule } from '../places/places.module.js';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, PlacesModule],
   controllers: [
     TripsController,
     VisitedCountriesController,

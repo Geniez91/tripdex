@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
@@ -17,6 +18,7 @@ import { GeoapifyProviderError } from './geoapify-provider-error.js';
 import { GeoapifyPlaceDetailsError } from './geoapify-place-details.error.js';
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
 import { PlaceMaterializationConflictError } from './place-materialization-conflict.error.js';
+import { PlaceIdentityConflictError } from './place-identity-conflict.error.js';
 import {
   GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP,
   PLACE_DISCOVERY_GROUPS,
@@ -79,9 +81,13 @@ export class PlacesService {
         name: details.name,
         latitude: details.latitude,
         longitude: details.longitude,
+        wikidataQid: details.wikidataQid,
       });
       return this.materializedResponse(created, expectedCountry.id);
     } catch (error) {
+      if (error instanceof PlaceIdentityConflictError) {
+        throw new ConflictException('Place identity is already mapped to another Place.');
+      }
       if (!(error instanceof PlaceMaterializationConflictError)) throw error;
       const winner = await this.materialization.findProviderMapping(input.provider, input.externalId);
       if (!winner) throw error;

@@ -133,7 +133,23 @@ export class GeoapifyPlacesService {
     if (typeof countryCode !== 'string' || !/^[A-Za-z]{2}$/.test(countryCode)) {
       throw new GeoapifyPlaceDetailsError('invalid-country');
     }
-    return { name: name.trim(), latitude, longitude, countryIso2: countryCode.toUpperCase() };
+    return {
+      name: name.trim(),
+      latitude,
+      longitude,
+      countryIso2: countryCode.toUpperCase(),
+      wikidataQid: this.extractWikidataQid(properties),
+    };
+  }
+
+  private extractWikidataQid(properties: Record<string, unknown>): string | null {
+    const wikiAndMedia = this.asRecord(properties.wiki_and_media);
+    const datasource = this.asRecord(properties.datasource);
+    const datasourceRaw = this.asRecord(datasource?.raw);
+    for (const value of [wikiAndMedia?.wikidata, datasourceRaw?.wikidata]) {
+      if (typeof value === 'string' && /^Q\d+$/i.test(value.trim())) return value.trim().toUpperCase();
+    }
+    return null;
   }
 
   private asRecord(value: unknown): Record<string, unknown> | null {

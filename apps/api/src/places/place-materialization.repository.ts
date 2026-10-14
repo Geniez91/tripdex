@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../prisma/database.service.js';
 import { PlaceMaterializationConflictError } from './place-materialization-conflict.error.js';
+import { PlaceIdentityConflictError } from './place-identity-conflict.error.js';
 import type {
   ICanonicalCountry,
   IPlaceMaterializationCreateInput,
@@ -75,6 +76,19 @@ export class PlaceMaterializationRepository implements IPlaceMaterializationRepo
           externalId: input.externalId,
           placeId: place.id,
         });
+        if (input.wikidataQid) {
+          const existingWikidata = await tx.orm.public.PlaceProviderMapping.where({
+            provider: 'wikidata', externalId: input.wikidataQid,
+          }).select('placeId').first();
+          if (existingWikidata && existingWikidata.placeId !== place.id) {
+            throw new PlaceIdentityConflictError();
+          }
+          if (!existingWikidata) {
+            await tx.orm.public.PlaceProviderMapping.create({
+              provider: 'wikidata', externalId: input.wikidataQid, placeId: place.id,
+            });
+          }
+        }
         return { placeId: place.id, countryId: place.countryId };
       });
     } catch (error) {

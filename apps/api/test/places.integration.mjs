@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { db } from '../dist/prisma/db.js';
 import { TripsService } from '../dist/trips/trips.service.js';
 import { TripRepository } from '../dist/trips/repositories/trip.repository.js';
+import { WikimediaPhotoResolver } from '../dist/places/wikimedia-photo.resolver.js';
 
 const rollback = new Error('Rollback Place integration fixtures');
 
@@ -49,7 +50,7 @@ test('Place and TripPlace preserve explicit travel facts and geographic integrit
       const database = {
         client: { orm: tx.orm, raw: db.raw, transaction: (fn) => fn(tx) },
       };
-      const service = new TripsService(new TripRepository(database), { readUrl: async () => null });
+      const service = new TripsService(new TripRepository(database), { readUrl: async () => null }, new WikimediaPhotoResolver());
       const trip = await service.create(userId, { title: 'Spain Place journal', startDate: '2026-04-01T00:00:00.000Z', endDate: null, countryIds: [spain.id], cityIds: [], placeIds: [sagrada.id], rating: null, review: null, visibility: 'private' });
       assert.deepEqual(trip.cities, []);
       assert.deepEqual(trip.places, [{ id: sagrada.id, countryId: spain.id, cityId: barcelona.id, name: 'Sagrada Familia', latitude: 41.4036, longitude: 2.1744 }]);

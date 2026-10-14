@@ -1,3 +1,5 @@
+import type { IPlaceImage } from '../../places/types/place-discovery.js';
+
 export interface ICountryResponseDto {
   id: string;
   iso2: string;
@@ -23,6 +25,7 @@ export interface IPlaceResponseDto {
   name: string;
   latitude: number;
   longitude: number;
+  image?: IPlaceImage;
 }
 
 export interface ITripCountryResponseDto {

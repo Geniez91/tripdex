@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import { TripCoversService } from './trip-covers.service.js';
 import { TripRepository } from './repositories/trip.repository.js';
 import { TripsService } from './trips.service.js';
+import { WikimediaPhotoResolver } from '../places/wikimedia-photo.resolver.js';
 
 describe('TripsService places', () => {
   const country = {
@@ -37,6 +38,7 @@ describe('TripsService places', () => {
   const trips = {
     findCountries: jest.fn(),
     findPlaces: jest.fn(),
+    findPlaceProviderMappings: jest.fn(),
     findCities: jest.fn(),
     create: jest.fn(),
     findCountryLinks: jest.fn(),
@@ -48,6 +50,7 @@ describe('TripsService places', () => {
     removePlace: jest.fn(),
   };
   const covers = { readUrl: jest.fn() };
+  const wikimedia = { resolve: jest.fn<WikimediaPhotoResolver['resolve']>() };
   let service: TripsService;
 
   beforeAll(async () => {
@@ -56,6 +59,7 @@ describe('TripsService places', () => {
         TripsService,
         { provide: TripRepository, useValue: trips },
         { provide: TripCoversService, useValue: covers },
+        { provide: WikimediaPhotoResolver, useValue: wikimedia },
       ],
     }).compile();
     service = module.get(TripsService);
@@ -86,6 +90,7 @@ describe('TripsService places', () => {
     trips.findRevisitedCountryIds.mockResolvedValue([]);
     trips.findCityIds.mockResolvedValue([]);
     trips.findPlaceIds.mockResolvedValue([place.id]);
+    trips.findPlaceProviderMappings.mockResolvedValue([]);
     trips.findOwned.mockResolvedValue({
       id: 'trip-spain',
       title: 'Spain 2026',
@@ -97,6 +102,7 @@ describe('TripsService places', () => {
       visibility: 'private',
     });
     covers.readUrl.mockResolvedValue(null);
+    wikimedia.resolve.mockResolvedValue(new Map());
   });
 
   const input = {
@@ -118,6 +124,36 @@ describe('TripsService places', () => {
     expect(trips.findCityIds).toHaveBeenCalledWith('trip-spain');
     expect(result.cities).toEqual([]);
     expect(result.places).toEqual([place]);
+  });
+
+  it('enriches Trip Places from persisted Wikidata mappings in one deduplicated resolution', async () => {
+    const image = {
+      thumbnailUrl: 'https://upload.wikimedia.org/thumb.jpg',
+      attributionUrl: 'https://commons.wikimedia.org/wiki/File:Example.jpg',
+      attributionText: 'Author - CC BY-SA 4.0',
+    };
+    trips.findPlaceProviderMappings.mockResolvedValue([
+      { placeId: place.id, externalId: 'Q48435' },
+      { placeId: 'place-other', externalId: 'Q48435' },
+    ]);
+    wikimedia.resolve.mockResolvedValue(new Map([['Q48435', image]]));
+    trips.findPlaces.mockResolvedValue([place, { ...place, id: 'place-other', name: 'Other place' }]);
+
+    const result = await service.detail('owner', 'trip-spain');
+
+    expect(trips.findPlaceProviderMappings).toHaveBeenCalledWith(['place-sagrada', 'place-other'], 'wikidata');
+    expect(wikimedia.resolve).toHaveBeenCalledWith(['Q48435']);
+    expect(result.places).toEqual([
+      { ...place, image },
+      { ...place, id: 'place-other', name: 'Other place', image },
+    ]);
+  });
+
+  it('keeps Trip detail available when Wikimedia resolution fails', async () => {
+    trips.findPlaceProviderMappings.mockResolvedValue([{ placeId: place.id, externalId: 'Q48435' }]);
+    wikimedia.resolve.mockRejectedValue(new Error('Wikimedia unavailable'));
+
+    await expect(service.detail('owner', 'trip-spain')).resolves.toMatchObject({ places: [place] });
   });
 
   it('rejects an unknown Place before writing the Trip', async () => {

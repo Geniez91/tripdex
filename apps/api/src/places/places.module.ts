@@ -19,5 +19,6 @@ import { PLACE_MATERIALIZATION_REPOSITORY } from './types/place-materialization-
     { provide: PLACE_DISCOVERY_REPOSITORY, useClass: PlaceDiscoveryRepository },
     { provide: PLACE_MATERIALIZATION_REPOSITORY, useClass: PlaceMaterializationRepository },
   ],
+  exports: [WikimediaPhotoResolver],
 })
 export class PlacesModule {}

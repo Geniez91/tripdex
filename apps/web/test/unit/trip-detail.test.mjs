@@ -203,6 +203,25 @@ test("detail renders unordered recorded Place names without coordinates or City 
   for (const value of ["35.7148", "139.7967", "cityId", "place-number"])
     assert.ok(!places.includes(value), value);
 });
+test("detail renders a lazy Place thumbnail and a placeholder for a missing image", async () => {
+  const data = {
+    ...trip,
+    places: [
+      { ...trip.places[0], image: {
+        thumbnailUrl: "https://upload.wikimedia.org/thumb.jpg",
+        attributionUrl: "https://commons.wikimedia.org/wiki/File:Example.jpg",
+        attributionText: "Author - CC BY-SA 4.0",
+      } },
+      trip.places[1],
+    ],
+  };
+  const html = await render("pages/trips/[id].vue", data);
+  const places = html.slice(html.indexOf('class="recorded-places"'), html.indexOf('class="trip-memory"'));
+  assert.ok(places.includes('src="https://upload.wikimedia.org/thumb.jpg"'));
+  assert.ok(places.includes('loading="lazy"'));
+  assert.ok(places.includes("Author - CC BY-SA 4.0"));
+  assert.ok(places.includes("place-image-placeholder"));
+});
 test("detail keeps the Places section visible with a neutral empty state", async () => {
   // Arrange
   const data = { ...trip, places: [] };

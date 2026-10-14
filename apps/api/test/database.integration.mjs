@@ -6,6 +6,7 @@ import { TripsService } from '../dist/trips/trips.service.js';
 import { TripCoversService } from '../dist/trips/trip-covers.service.js';
 import { TripRepository } from '../dist/trips/repositories/trip.repository.js';
 import { TripCoversRepository } from '../dist/trips/repositories/trip-covers.repository.js';
+import { WikimediaPhotoResolver } from '../dist/places/wikimedia-photo.resolver.js';
 import { DEVELOPMENT_USER } from '../dist/current-user/development-user.js';
 
 test('Prisma 8: multi-country trips, unique visits, user isolation and rollback', async () => {
@@ -51,7 +52,7 @@ test('Prisma 8: multi-country trips, unique visits, user isolation and rollback'
             cleanup: async () => true,
           },
         );
-        const service = new TripsService(new TripRepository(database), covers);
+        const service = new TripsService(new TripRepository(database), covers, new WikimediaPhotoResolver());
         await service.create(otherId, {
           title: 'Japan for another user',
           startDate: '2025-01-01T00:00:00.000Z',

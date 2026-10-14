@@ -3,6 +3,7 @@ import { jest } from '@jest/globals';
 import { GeoapifyProviderError } from './geoapify-provider-error.js';
 import { GeoapifyPlaceDetailsError } from './geoapify-place-details.error.js';
 import { PlaceMaterializationConflictError } from './place-materialization-conflict.error.js';
+import { PlaceIdentityConflictError } from './place-identity-conflict.error.js';
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
 import {
   GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP,
@@ -56,7 +57,7 @@ describe('PlacesService', () => {
     materialization.findCountryByIso2.mockResolvedValue({ id: countryScope.countryId, iso2: 'ES' });
     materialization.findProviderMapping.mockResolvedValue(null);
     materialization.createWithMapping.mockResolvedValue({ placeId: 'place-new', countryId: countryScope.countryId });
-    geoapify.details.mockResolvedValue({ name: 'Trusted place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES' });
+    geoapify.details.mockResolvedValue({ name: 'Trusted place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES', wikidataQid: null });
     wikimedia.resolve.mockResolvedValue(new Map());
   });
 
@@ -290,14 +291,23 @@ describe('PlacesService', () => {
   });
 
   it('creates a Country-verified Place from trusted details using the submitted provider identity', async () => {
+    geoapify.details.mockResolvedValue({ name: 'Trusted place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES', wikidataQid: 'Q48435' });
     await expect(service.materialize({ provider: 'geoapify', externalId: 'submitted-id', expectedCountryId: countryScope.countryId }))
       .resolves.toEqual({ placeId: 'place-new' });
 
     expect(geoapify.details).toHaveBeenCalledWith('submitted-id');
     expect(materialization.createWithMapping).toHaveBeenCalledWith({
       provider: 'geoapify', externalId: 'submitted-id', countryId: countryScope.countryId,
-      name: 'Trusted place', latitude: 41.4, longitude: 2.1,
+      name: 'Trusted place', latitude: 41.4, longitude: 2.1, wikidataQid: 'Q48435',
     });
+  });
+
+  it('reports a Wikidata identity collision without merging canonical Places', async () => {
+    geoapify.details.mockResolvedValue({ name: 'Trusted place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES', wikidataQid: 'Q48435' });
+    materialization.createWithMapping.mockRejectedValue(new PlaceIdentityConflictError());
+
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'submitted-id', expectedCountryId: countryScope.countryId }))
+      .rejects.toThrow('Place identity is already mapped to another Place.');
   });
 
   it('rejects existing and provider Country mismatches without writes', async () => {

@@ -6,6 +6,7 @@ import type {
   ICityRecord,
   ICountryRecord,
   IPlaceRecord,
+  IPlaceProviderMappingRecord,
   ITripCountryLink,
   ITripRecord,
 } from '../types/trip-records.js';
@@ -35,6 +36,16 @@ export class TripRepository {
       place.id.in(ids),
     )
       .select('id', 'countryId', 'cityId', 'name', 'latitude', 'longitude')
+      .all();
+  }
+
+  async findPlaceProviderMappings(placeIds: string[], provider: string): Promise<IPlaceProviderMappingRecord[]> {
+    if (!placeIds.length) return [];
+    return this.database.client.orm.public.PlaceProviderMapping.where((mapping) =>
+      mapping.placeId.in(placeIds),
+    )
+      .where({ provider })
+      .select('placeId', 'externalId')
       .all();
   }
 

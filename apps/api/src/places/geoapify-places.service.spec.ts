@@ -62,11 +62,12 @@ describe('GeoapifyPlacesService', () => {
       features: [{ properties: {
         feature_type: 'details', place_id: 'returned-id', name: 'Trusted Place',
         lat: 41.4, lon: 2.1, country_code: 'es',
+        wiki_and_media: { wikidata: 'q48435' },
       } }],
     }), { status: 200 }));
 
     await expect(new GeoapifyPlacesService().details('submitted-id')).resolves.toEqual({
-      name: 'Trusted Place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES',
+      name: 'Trusted Place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES', wikidataQid: 'Q48435',
     });
     const [url] = fetchMock.mock.calls[0];
     expect(new URL(String(url)).searchParams.get('id')).toBe('submitted-id');

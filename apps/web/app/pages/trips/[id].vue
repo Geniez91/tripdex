@@ -35,6 +35,7 @@ const addPlaceDialog = ref(false);
 const selectedPlaceId = ref<string | null>(null);
 const removingPlaceId = ref<string | null>(null);
 const placeError = ref("");
+const placeImageFailed = ref<Record<string, boolean>>({});
 const selectedPlace = computed(() =>
   trip.value?.places?.find((place) => place.id === selectedPlaceId.value),
 );
@@ -44,6 +45,10 @@ function openPlaceRemoval(placeId: string): void {
   selectedPlaceId.value = placeId;
   placeError.value = "";
   placeDialog.value = true;
+}
+
+function markPlaceImageFailed(placeId: string): void {
+  placeImageFailed.value = { ...placeImageFailed.value, [placeId]: true };
 }
 
 function closePlaceRemoval(force = false): void {
@@ -230,8 +235,17 @@ async function changeCover(remove = false): Promise<void> {
           Aucun lieu enregistré pour le moment.
         </p>
         <ul v-else class="place-list">
-          <li v-for="place in trip.places" :key="place.id" class="place-row">
-            <span class="place-name">{{ place.name }}</span>
+            <li v-for="place in trip.places" :key="place.id" class="place-row">
+            <div class="place-media">
+              <div class="place-image">
+                <img v-if="place.image && !placeImageFailed[place.id]" :src="place.image.thumbnailUrl" :alt="place.name" loading="lazy" @error="markPlaceImageFailed(place.id)">
+                <div v-else class="place-image-placeholder" aria-hidden="true"></div>
+              </div>
+              <div class="place-copy">
+                <span class="place-name">{{ place.name }}</span>
+                <a v-if="place.image && !placeImageFailed[place.id]" class="place-attribution" :href="place.image.attributionUrl" target="_blank" rel="noreferrer">{{ place.image.attributionText }}</a>
+              </div>
+            </div>
             <VBtn
               variant="text"
               color="error"
@@ -434,6 +448,39 @@ async function changeCover(remove = false): Promise<void> {
   border-radius: 10px;
   background: rgba(var(--v-theme-surface), 0.65);
 }
+.place-media {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+}
+.place-image,
+.place-image-placeholder {
+  width: 96px;
+  height: 72px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+.place-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.place-copy {
+  min-width: 0;
+}
+.place-attribution {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  color: rgba(var(--v-theme-on-surface), 0.56);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .place-name {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -515,6 +562,9 @@ async function changeCover(remove = false): Promise<void> {
     align-items: stretch;
     flex-direction: column;
     gap: 8px;
+  }
+  .place-media {
+    align-items: flex-start;
   }
   .places-heading {
     align-items: stretch;

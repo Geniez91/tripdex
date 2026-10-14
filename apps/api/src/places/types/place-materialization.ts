@@ -17,6 +17,7 @@ export interface IGeoapifyPlaceDetails {
   latitude: number;
   longitude: number;
   countryIso2: string;
+  wikidataQid: string | null;
 }
 
 export interface IPlaceMaterializationCreateInput {
@@ -26,4 +27,5 @@ export interface IPlaceMaterializationCreateInput {
   name: string;
   latitude: number;
   longitude: number;
+  wikidataQid: string | null;
 }

@@ -42,6 +42,7 @@ export class TripMapper {
       name: place.name,
       latitude: place.latitude,
       longitude: place.longitude,
+      ...(place.image ? { image: place.image } : {}),
     };
   }
 

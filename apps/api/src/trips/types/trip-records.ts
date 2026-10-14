@@ -1,3 +1,5 @@
+import type { IPlaceImage } from '../../places/types/place-discovery.js';
+
 export interface ITripRecord {
   id: string;
   title: string;
@@ -34,6 +36,12 @@ export interface IPlaceRecord {
   name: string;
   latitude: number;
   longitude: number;
+  image?: IPlaceImage;
+}
+
+export interface IPlaceProviderMappingRecord {
+  placeId: string;
+  externalId: string;
 }
 
 export interface ITripCountryLink {
