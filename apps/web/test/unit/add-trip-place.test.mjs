@@ -70,6 +70,7 @@ test("Add Place dialog scopes discovery to canonical TripCities and retains its 
   assert.match(source, /markImageFailed\(item\)/);
   assert.match(source, /item\.image\.attributionUrl/);
   assert.match(source, /candidate-image img/);
+  assert.match(source, /candidate-image,.candidate-image-placeholder\s*\{ width:96px; height:72px/);
   assert.doesNotMatch(source, /places\/search/);
   assert.doesNotMatch(source, /item\.name\s*===|item\.latitude\s*===|item\.address\s*===/);
 });
