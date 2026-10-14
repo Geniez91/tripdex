@@ -52,6 +52,16 @@ test("Add Place dialog scopes discovery to canonical TripCities and retains its 
   assert.match(source, /v-if="!added\.includes\(keyFor\(item\)\)"/);
   assert.match(source, /@click="close">Terminer<\/VBtn>/);
   assert.match(source, /Aucun lieu trouvé dans cette catégorie/);
+  assert.match(source, /Cette catégorie est temporairement indisponible/);
+  assert.match(source, /Aucun lieu n’est disponible pour cette ville actuellement/);
+  assert.match(source, /Sites & monuments/);
+  assert.match(source, /Culture & musées/);
+  assert.match(source, /Nature & parcs/);
+  assert.match(source, /const groups: TPlaceDiscoveryGroup\[\] = \[/);
+  assert.match(source, /discovery\.unavailableGroups\.includes\(group\)/);
+  assert.match(source, /const addError = ref\(""\)/);
+  assert.match(source, /addError\.value = materialized\.value\[key\]/);
+  assert.match(source, /v-if="addError"/);
   assert.match(source, /temporairement indisponibles/);
   assert.match(source, /Ajouté au voyage/);
   assert.doesNotMatch(source, /places\/search/);

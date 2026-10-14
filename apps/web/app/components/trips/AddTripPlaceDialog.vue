@@ -12,6 +12,7 @@ const cityId = ref<string | null>(null);
 const discovery = ref<IPlaceDiscoveryResponse | null>(null);
 const loading = ref(false);
 const error = ref("");
+const addError = ref("");
 const candidate = ref<IPlaceDiscoveryCandidate | null>(null);
 const confirmOpen = ref(false);
 const addingKey = ref<string | null>(null);
@@ -26,18 +27,24 @@ const tripCities = computed(() =>
     .filter((city) => city.countryId === countryId.value)
     .sort((first, second) => first.name.localeCompare(second.name, "fr")),
 );
-const groups = computed(() => discovery.value ? Object.keys(discovery.value.groups) as TPlaceDiscoveryGroup[] : []);
+const groups: TPlaceDiscoveryGroup[] = [
+  "sights-landmarks",
+  "culture-museums",
+  "nature-parks",
+  "heritage",
+];
 const keyFor = (value: IPlaceDiscoveryCandidate) => `${value.provider}:${value.externalId}`;
-const labelFor = (group: TPlaceDiscoveryGroup) => ({ "sights-landmarks": "Sites et monuments", "culture-museums": "Culture et musées", "nature-parks": "Nature et parcs", heritage: "Patrimoine" })[group];
+const labelFor = (group: TPlaceDiscoveryGroup) => ({ "sights-landmarks": "Sites & monuments", "culture-museums": "Culture & musées", "nature-parks": "Nature & parcs", heritage: "Patrimoine" })[group];
+const hasCandidates = computed(() => groups.some((group) => (discovery.value?.groups[group]?.length ?? 0) > 0));
 
-function clearDiscovery(): void { version += 1; controller?.abort(); controller = null; discovery.value = null; error.value = ""; loading.value = false; }
+function clearDiscovery(): void { version += 1; controller?.abort(); controller = null; discovery.value = null; error.value = ""; addError.value = ""; loading.value = false; }
 function cityForCountry(countryId: string | null): City | null {
   const cities = (props.trip.cities ?? []).filter((city) => city.countryId === countryId);
   return cities.length === 1 ? cities[0] ?? null : null;
 }
 function reset(): void { clearDiscovery(); countryId.value = countries.value.length === 1 ? countries.value[0]?.id ?? null : null; cityId.value = cityForCountry(countryId.value)?.id ?? null; candidate.value = null; confirmOpen.value = false; addingKey.value = null; materialized.value = {}; added.value = []; success.value = ""; }
 function close(): void { reset(); emit("update:modelValue", false); }
-function chooseCandidate(value: IPlaceDiscoveryCandidate): void { if (!addingKey.value && !added.value.includes(keyFor(value))) { candidate.value = value; error.value = ""; confirmOpen.value = true; } }
+function chooseCandidate(value: IPlaceDiscoveryCandidate): void { if (!addingKey.value && !added.value.includes(keyFor(value))) { candidate.value = value; addError.value = ""; confirmOpen.value = true; } }
 async function explore(): Promise<void> {
   if (!countryId.value || !cityId.value || loading.value) return;
   const requestVersion = ++version; controller?.abort(); controller = new AbortController(); discovery.value = null; error.value = ""; loading.value = true;
@@ -52,8 +59,8 @@ async function confirm(): Promise<void> {
     const placeId = materialized.value[key] ?? (await materializePlace(api, { provider: selected.provider, externalId: selected.externalId, expectedCountryId: countryId.value })).placeId;
     materialized.value = { ...materialized.value, [key]: placeId };
     await addTripPlace(api, props.trip.id, placeId);
-    added.value = [...added.value, key]; success.value = selected.name; confirmOpen.value = false; candidate.value = null; emit("added");
-  } catch { error.value = materialized.value[key] ? "Le lieu est prêt, mais son ajout au voyage n’est pas confirmé. Réessayez." : "L’ajout du lieu n’est pas confirmé. Réessayez."; }
+    added.value = [...added.value, key]; success.value = selected.name; confirmOpen.value = false; candidate.value = null; addError.value = ""; emit("added");
+  } catch { addError.value = materialized.value[key] ? "Le lieu est prêt, mais son ajout au voyage n’est pas confirmé. Réessayez." : "L’ajout du lieu n’est pas confirmé. Réessayez."; }
   finally { addingKey.value = null; }
 }
 watch(countryId, () => { cityId.value = cityForCountry(countryId.value)?.id ?? null; candidate.value = null; confirmOpen.value = false; clearDiscovery(); });
@@ -75,11 +82,12 @@ onBeforeUnmount(() => controller?.abort());
       <p v-else-if="loading" role="status">Découverte des lieux…</p>
       <template v-else-if="discovery">
         <p v-if="discovery.unavailableGroups.length" class="discovery-note" role="status">Certaines catégories sont temporairement indisponibles : {{ discovery.unavailableGroups.map(labelFor).join(", ") }}.</p>
-        <section v-for="group in groups" :key="group" class="discovery-group"><h3>{{ labelFor(group) }}</h3><p v-if="!discovery.groups[group]?.length" class="muted">Aucun lieu trouvé dans cette catégorie.</p><ul v-else><li v-for="item in discovery.groups[group]" :key="keyFor(item)"><div><strong>{{ item.name }}</strong><p v-if="item.address">{{ item.address }}</p></div><VBtn v-if="!added.includes(keyFor(item))" variant="text" :disabled="!!addingKey" @click="chooseCandidate(item)">Ajouter</VBtn><span v-else class="candidate-added"><VIcon icon="mdi-check-circle" size="18" />Ajouté au voyage</span></li></ul></section>
+        <p v-if="!hasCandidates" class="feedback" role="status">Aucun lieu n’est disponible pour cette ville actuellement.</p>
+        <section v-for="group in groups" :key="group" class="discovery-group"><h3>{{ labelFor(group) }}</h3><p v-if="discovery.unavailableGroups.includes(group)" class="muted">Cette catégorie est temporairement indisponible.</p><p v-else-if="!discovery.groups[group]?.length" class="muted">Aucun lieu trouvé dans cette catégorie.</p><ul v-else><li v-for="item in discovery.groups[group]" :key="keyFor(item)"><div><strong>{{ item.name }}</strong><p v-if="item.address">{{ item.address }}</p></div><VBtn v-if="!added.includes(keyFor(item))" variant="text" :disabled="!!addingKey" @click="chooseCandidate(item)">Ajouter</VBtn><span v-else class="candidate-added"><VIcon icon="mdi-check-circle" size="18" />Ajouté au voyage</span></li></ul></section>
       </template>
     </VCard>
   </VDialog>
-  <VDialog v-model="confirmOpen" max-width="480" :persistent="!!addingKey"><VCard class="add-place-dialog"><h2>Ajouter ce lieu à ce voyage ?</h2><p v-if="candidate">{{ candidate.name }} sera ajouté à ce voyage.</p><p v-if="error" class="feedback error" role="alert">{{ error }}</p><div class="dialog-actions"><VBtn variant="text" :disabled="!!addingKey" @click="confirmOpen = false">Annuler</VBtn><VBtn color="primary" :loading="!!addingKey" :disabled="!candidate || !!addingKey" @click="confirm">Ajouter au voyage</VBtn></div></VCard></VDialog>
+  <VDialog v-model="confirmOpen" max-width="480" :persistent="!!addingKey"><VCard class="add-place-dialog"><h2>Ajouter ce lieu à ce voyage ?</h2><p v-if="candidate">{{ candidate.name }} sera ajouté à ce voyage.</p><p v-if="addError" class="feedback error" role="alert">{{ addError }}</p><div class="dialog-actions"><VBtn variant="text" :disabled="!!addingKey" @click="confirmOpen = false">Annuler</VBtn><VBtn color="primary" :loading="!!addingKey" :disabled="!candidate || !!addingKey" @click="confirm">Ajouter au voyage</VBtn></div></VCard></VDialog>
 </template>
 
 <style scoped>
