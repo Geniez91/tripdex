@@ -156,3 +156,16 @@ test("trip city selections retain each selected country and remove only deselect
   assert.deepEqual(JSON.parse(JSON.stringify(reconciled)), { "country-a": ["city-a"], "country-b": ["city-b"] });
   assert.equal(JSON.stringify(selection.flattenTripCitySelections(reconciled).sort()), JSON.stringify(["city-a", "city-b"]));
 });
+
+test("Explorer keeps trip logging compact and opens the existing form in a dialog", () => {
+  const source = readApp("pages/index.vue");
+  const form = readApp("components/TripForm.vue");
+  assert.match(source, /Logger un voyage/);
+  assert.match(source, /logDialog = ref\(false\)/);
+  assert.match(source, /<VDialog[\s\S]*?@created="onCreated"/);
+  assert.match(source, /class="explorer-log-link"[\s\S]*?@click="logDialog = true"/);
+  assert.doesNotMatch(source, /href="#trip-form-title"/);
+  assert.doesNotMatch(source, /<section class="explorer-log"/);
+  assert.match(form, /<legend>Explorer les villes/);
+  assert.match(form, /Explorer les villes pour \$\{country\.name\}/);
+});

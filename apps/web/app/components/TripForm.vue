@@ -262,12 +262,12 @@ async function submit(): Promise<void> {
             </div>
           </fieldset>
           <fieldset v-if="selectedCountries.length" class="country-picker">
-            <legend>Villes <span class="optional">facultatif</span></legend>
+            <legend>Explorer les villes <span class="optional">facultatif</span></legend>
             <section
               v-for="country in selectedCountries"
               :key="country.id"
               class="trip-country-cities"
-              :aria-label="`Villes prises en charge pour ${country.name}`"
+              :aria-label="`Explorer les villes pour ${country.name}`"
             >
               <h3>{{ country.name }}</h3>
               <CountrySupportedCities

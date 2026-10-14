@@ -36,6 +36,7 @@ const {
   { server: false, default: () => [] },
 );
 const savedTrip = ref<CreatedTrip | null>(null);
+const logDialog = ref(false);
 const communityRevision = ref(0);
 const selectedCountryIso3 = ref<string | null>(null);
 const visitedIso3 = computed<string[]>(() =>
@@ -45,6 +46,7 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
   savedTrip.value = trip;
   if (auth.status.value === "authenticated") await refreshVisited();
   communityRevision.value++;
+  logDialog.value = false;
 }
 </script>
 
@@ -77,7 +79,54 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
           >Explore. Log. Complete.</span
         >
       </div>
+      <VBtn
+        class="explorer-log-action"
+        color="primary"
+        prepend-icon="mdi-plus"
+        @click="logDialog = true"
+      >
+        Logger un voyage
+      </VBtn>
     </section>
+    <VDialog
+      v-model="logDialog"
+      class="explorer-log-dialog"
+      max-width="760"
+      scrollable
+      aria-labelledby="explorer-log-dialog-title"
+    >
+      <VCard>
+        <div class="explorer-log-dialog-heading">
+          <h2 id="explorer-log-dialog-title">Logger un voyage</h2>
+          <VBtn
+            icon="mdi-close"
+            variant="text"
+            aria-label="Fermer"
+            @click="logDialog = false"
+          />
+        </div>
+        <div class="explorer-log-dialog-content">
+          <div v-if="countriesError" class="feedback error" role="alert">
+            Impossible de charger les pays.
+            <button class="text-button" @click="refreshCountries()">
+              Réessayer
+            </button>
+          </div>
+          <div
+            v-else-if="countriesStatus === 'success' && !countries.length"
+            class="feedback error"
+            role="alert"
+          >
+            Aucun pays disponible. Le référentiel doit être initialisé côté API.
+          </div>
+          <TripForm
+            :countries="countries"
+            :loading="countriesStatus === 'pending' || countriesStatus === 'idle'"
+            @created="onCreated"
+          />
+        </div>
+      </VCard>
+    </VDialog>
     <div v-if="savedTrip" class="feedback success" role="status">
       <strong>« {{ savedTrip.title }} » est enregistré.</strong>
       {{
@@ -139,44 +188,16 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
                 voyages dans votre carnet.
               </p>
             </div>
-            <a href="#trip-form-title" class="explorer-log-link"
-              >Logger un voyage
+            <button
+              type="button"
+              class="explorer-log-link"
+              @click="logDialog = true"
+            >
+              Logger un voyage
               <VIcon icon="mdi-arrow-down" size="16" aria-hidden="true"
-            /></a>
-          </template>
-        </div>
-      </section>
-      <section class="explorer-log" aria-label="Votre carnet de voyage">
-        <div class="explorer-log-intro">
-          <span class="eyebrow">DU MONDE À VOTRE CARNET</span>
-          <h2>Les beaux voyages<br />méritent une trace.</h2>
-          <p>
-            Des pays traversés, des dates, un souvenir. Retrouvez chaque voyage
-            dans votre journal et chaque pays dans votre passeport.
-          </p>
-          <span class="log-rule" aria-hidden="true" />
-        </div>
-        <div>
-          <div v-if="countriesError" class="feedback error" role="alert">
-            Impossible de charger les pays.
-            <button class="text-button" @click="refreshCountries()">
-              Réessayer
+            />
             </button>
-          </div>
-          <div
-            v-else-if="countriesStatus === 'success' && !countries.length"
-            class="feedback error"
-            role="alert"
-          >
-            Aucun pays disponible. Le référentiel doit être initialisé côté API.
-          </div>
-          <TripForm
-            :countries="countries"
-            :loading="
-              countriesStatus === 'pending' || countriesStatus === 'idle'
-            "
-            @created="onCreated"
-          />
+          </template>
         </div>
       </section>
       <CommunityActivityFeed v-if="!personalMap" />
@@ -194,6 +215,10 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
   justify-content: space-between;
   gap: 24px;
   padding: 38px 0 32px;
+}
+.explorer-log-action {
+  flex-shrink: 0;
+  align-self: flex-start;
 }
 .explorer-hero h1 {
   font-size: clamp(30px, 3.2vw, 46px);
@@ -261,77 +286,64 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
   background: rgba(var(--v-theme-sun), 0.2);
 }
 .explorer-log-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
   margin-left: auto;
   white-space: nowrap;
+  cursor: pointer;
   font-size: 13px;
   font-weight: 650;
   color: rgb(var(--v-theme-primary));
   text-underline-offset: 5px;
 }
-.explorer-log {
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 64px;
-  align-items: start;
+.explorer-log-dialog :deep(.v-card) {
+  overflow: hidden;
 }
-.explorer-log-intro {
-  padding: 30px 0;
-  max-width: 420px;
+.explorer-log-dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid rgb(var(--v-theme-outline));
 }
-.explorer-log-intro h2 {
-  font-size: clamp(26px, 3vw, 36px);
-  line-height: 1.25;
-  margin: 16px 0;
+.explorer-log-dialog-heading h2 {
+  margin: 0;
   color: rgb(var(--v-theme-ink));
 }
-.explorer-log-intro p {
-  color: rgb(var(--v-theme-muted));
-  font-size: var(--tripdex-body-size);
-  line-height: 1.8;
+.explorer-log-dialog-content {
+  padding: 0 24px 24px;
 }
-.log-rule {
-  display: block;
-  height: 3px;
-  width: 54px;
-  margin-top: 24px;
-  background: rgb(var(--v-theme-sun));
-  border-radius: 3px;
-}
-.explorer-log :deep(.trip-panel) {
+.explorer-log-dialog :deep(.trip-panel) {
   background: rgb(var(--v-theme-surface));
   border-color: rgb(var(--v-theme-outline));
   border-radius: var(--tripdex-radius-lg);
 }
-.explorer-log :deep(.panel-heading p),
-.explorer-log :deep(.optional),
-.explorer-log :deep(.iso-label) {
+.explorer-log-dialog :deep(.panel-heading p),
+.explorer-log-dialog :deep(.optional),
+.explorer-log-dialog :deep(.iso-label) {
   color: rgb(var(--v-theme-muted));
 }
-.explorer-log :deep(input),
-.explorer-log :deep(select),
-.explorer-log :deep(textarea) {
+.explorer-log-dialog :deep(input),
+.explorer-log-dialog :deep(select),
+.explorer-log-dialog :deep(textarea) {
   color: rgb(var(--v-theme-on-surface));
   border-color: rgb(var(--v-theme-outline));
   background: rgb(var(--v-theme-surface));
 }
-.explorer-log :deep(input::placeholder) {
+.explorer-log-dialog :deep(input::placeholder) {
   color: rgb(var(--v-theme-muted));
 }
-.explorer-log :deep(.country-option.is-selected),
-.explorer-log :deep(.country-chip) {
+.explorer-log-dialog :deep(.country-option.is-selected),
+.explorer-log-dialog :deep(.country-chip) {
   background: rgb(var(--v-theme-ocean));
   color: rgb(var(--v-theme-primary));
 }
-.explorer-log :deep(.country-option input) {
+.explorer-log-dialog :deep(.country-option input) {
   accent-color: rgb(var(--v-theme-primary));
 }
-:deep(#trip-form-title) {
-  scroll-margin-top: 24px;
-}
 @media (max-width: 1050px) {
-  .explorer-log {
-    gap: 32px;
-  }
   .explorer-signature {
     padding-inline: 8px;
   }
@@ -360,19 +372,14 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
   .map-footer > div {
     flex: 1;
   }
-  .explorer-log-link {
-    margin-left: 52px;
-    flex-basis: 100%;
-  }
   .explorer-layout {
     gap: 28px;
   }
-  .explorer-log {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+  .explorer-hero {
+    align-items: flex-start;
+    flex-wrap: wrap;
   }
-  .explorer-log-intro {
-    padding: 12px 2px 0;
-  }
+  .explorer-log-action { margin-left: 0; }
+  .explorer-log-dialog-content { padding-inline: 16px; }
 }
 </style>
