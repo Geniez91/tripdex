@@ -43,12 +43,18 @@ export interface IPlaceDiscoveryCandidate {
   address: string | null;
   wikidataQid?: string;
   image?: IPlaceImage;
+  description?: string;
 }
 
 export interface IPlaceImage {
   thumbnailUrl: string;
   attributionUrl: string;
   attributionText: string;
+}
+
+export interface IPlaceEnrichment {
+  image?: IPlaceImage;
+  description?: string;
 }
 
 export type TGeoapifyFailureClass =

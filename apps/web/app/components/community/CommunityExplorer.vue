@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FeatureCollection, Geometry } from "geojson";
 import type { Country } from "~/types/tripdex";
+import type { IPlaceDiscoveryCandidate, IPlaceDiscoveryResponse, TPlaceDiscoveryGroup } from "~/types/interfaces/places";
 import type { ICityMapFeatureProperties, ICityMapResponse } from "~/types/interfaces/city-map";
 import type {
   CommunityCountryStatistics,
@@ -28,6 +29,7 @@ import { getCityMap } from "~/services/api/city-map";
 import { getWorldGeometry } from "~/services/api/geography";
 import { getCountryMemories } from "~/services/api/photo-contests";
 import type { CountryMemory } from "~/types/interfaces/photo-contests";
+import { discoverPlaces } from "~/services/api/places";
 const props = defineProps<{
   countries: Country[];
   revision: number;
@@ -35,6 +37,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'update:selected-country-iso3': [iso3: string | null] }>();
 const config = useRuntimeConfig();
+const api = useTripdexApi();
 const { data: memories } = await useAsyncData<CountryMemory[]>("community-memories", () => getCountryMemories(config.public.apiBase), { server: false, default: () => [] });
 const { data: cities, error: citiesError, refresh: refreshCities } = await useAsyncData<ICityMapResponse[]>(
   "community-map-cities",
@@ -47,6 +50,17 @@ const { data: world, error: worldError, refresh: refreshWorld } = await useAsync
   { server: false },
 );
 const selectedCity = ref<ICityMapFeatureProperties | null>(null);
+const cityPlaces = ref<IPlaceDiscoveryResponse | null>(null);
+const cityPlacesLoading = ref(false);
+const cityPlacesError = ref(false);
+const failedPlaceImages = ref<Record<string, boolean>>({});
+let cityPlacesController: AbortController | null = null;
+const placeGroups: { value: TPlaceDiscoveryGroup; label: string }[] = [
+  { value: "sights-landmarks", label: "Sites & monuments" },
+  { value: "culture-museums", label: "Culture & musées" },
+  { value: "nature-parks", label: "Nature & parcs" },
+  { value: "heritage", label: "Patrimoine" },
+];
 const selectedMemory = ref<CountryMemory | null>(null);
 const hoveredIso3 = ref<string | null>(null);
 const previewPosition = ref({ left: 12, top: 12 });
@@ -122,6 +136,32 @@ function returnToWorld(): void {
   selectedCity.value = null;
   selectedMemory.value = null;
 }
+function placesForGroup(group: TPlaceDiscoveryGroup): IPlaceDiscoveryCandidate[] {
+  return (cityPlaces.value?.groups[group] ?? []).slice(0, 3);
+}
+function markPlaceImageFailed(externalId: string): void {
+  failedPlaceImages.value = { ...failedPlaceImages.value, [externalId]: true };
+}
+async function loadCityPlaces(city: ICityMapFeatureProperties | null): Promise<void> {
+  cityPlacesController?.abort();
+  cityPlacesController = null;
+  cityPlaces.value = null;
+  cityPlacesError.value = false;
+  failedPlaceImages.value = {};
+  if (!city) return;
+  const controller = new AbortController();
+  cityPlacesController = controller;
+  cityPlacesLoading.value = true;
+  try {
+    cityPlaces.value = await discoverPlaces(api, city.countryId, city.id, controller.signal);
+  } catch {
+    if (!controller.signal.aborted) cityPlacesError.value = true;
+  } finally {
+    if (!controller.signal.aborted) cityPlacesLoading.value = false;
+  }
+}
+watch(() => selectedCity.value?.id, () => loadCityPlaces(selectedCity.value));
+onBeforeUnmount(() => cityPlacesController?.abort());
 function setMapHoveredCountry(
   countryId: string | null,
   point: { clientX: number; clientY: number } | null,
@@ -182,6 +222,13 @@ function setHoveredCountry(
         variant="outlined"
         @update:model-value="selectCountry"
       />
+    </div>
+    <div class="city-explorer-heading">
+      <div>
+        <span class="eyebrow">EXPLORATION</span>
+        <h2>Explorer les villes</h2>
+      </div>
+      <p>Sélectionnez une ville sur la carte pour découvrir ses lieux.</p>
     </div>
     <section v-if="selectedWorldCountry" class="country-context" aria-label="Country context">
       <div>
@@ -262,6 +309,42 @@ function setHoveredCountry(
         />
       </div>
     </div>
+    <section v-if="selectedCity" class="city-exploration" aria-labelledby="city-exploration-title">
+      <div class="city-exploration-heading">
+        <div>
+          <span class="eyebrow">VILLE SÉLECTIONNÉE</span>
+          <h2 id="city-exploration-title">{{ selectedCity.name }}</h2>
+        </div>
+        <span v-if="cityPlacesLoading" class="city-loading" role="status">Chargement des lieux…</span>
+      </div>
+      <p v-if="cityPlacesError" class="community-empty" role="alert">
+        Les lieux de cette ville sont indisponibles pour le moment.
+        <button class="text-button" type="button" @click="loadCityPlaces(selectedCity)">Réessayer</button>
+      </p>
+      <p v-else-if="!cityPlacesLoading && cityPlaces && !placeGroups.some(({ value }) => placesForGroup(value).length)" class="community-empty" role="status">
+        Aucun lieu n’est disponible pour cette ville actuellement.
+      </p>
+      <div v-else class="city-place-groups">
+        <section v-for="group in placeGroups" v-show="placesForGroup(group.value).length" :key="group.value" class="city-place-group">
+          <h3>{{ group.label }}</h3>
+          <ul>
+            <li v-for="place in placesForGroup(group.value)" :key="place.provider + place.externalId" class="city-place-card">
+              <div class="city-place-media">
+                <div class="city-place-image">
+                  <img v-if="place.image && !failedPlaceImages[place.externalId]" :src="place.image.thumbnailUrl" :alt="place.name" loading="lazy" @error="markPlaceImageFailed(place.externalId)">
+                  <div v-else class="city-place-placeholder" aria-hidden="true"></div>
+                </div>
+                <div class="city-place-copy">
+                  <strong>{{ place.name }}</strong>
+                  <p v-if="place.description">{{ place.description }}</p>
+                  <a v-if="place.image && !failedPlaceImages[place.externalId]" class="city-place-attribution" :href="place.image.attributionUrl" target="_blank" rel="noreferrer">{{ place.image.attributionText }}</a>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </section>
     <slot name="atlas" />
     <p class="mobile-map-note">
       Faites glisser la carte ou utilisez la recherche pour choisir un
@@ -270,11 +353,12 @@ function setHoveredCountry(
         figurent ci-dessous.</span
       >
     </p>
-    <p class="community-note">
-      Un voyageur compte une fois par pays et par année, voyages prévus inclus.
-      Les origines correspondent aux pays de résidence renseignés. La présence
-      actuelle repose sur les dates de séjour, avec une date de fin.
-    </p>
+    <VTooltip location="top">
+      <template #activator="{ props: tooltipProps }">
+        <VBtn v-bind="tooltipProps" class="methodology-trigger" icon="mdi-information-outline" variant="text" aria-label="Méthodologie des statistiques" />
+      </template>
+      Un voyageur compte une fois par pays et par année, voyages prévus inclus. Les origines correspondent aux pays de résidence renseignés. La présence actuelle repose sur les dates de séjour, avec une date de fin.
+    </VTooltip>
   </div>
 </template>
 <style scoped>
@@ -318,6 +402,100 @@ function setHoveredCountry(
   max-width: 260px;
   min-width: 180px;
 }
+.city-explorer-heading,
+.city-exploration-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+}
+.city-explorer-heading h2,
+.city-exploration-heading h2 {
+  margin: 4px 0 0;
+  color: rgb(var(--v-theme-ink));
+}
+.city-explorer-heading p,
+.city-loading {
+  margin: 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: 13px;
+}
+.city-exploration {
+  display: grid;
+  gap: 8px;
+  padding: 8px 20px 20px;
+}
+.city-place-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.city-place-group h3 {
+  margin: 8px 0;
+  color: rgb(var(--v-theme-ink));
+  font-size: 14px;
+}
+.city-place-group ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.city-place-card {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgb(var(--v-theme-outline));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+}
+.city-place-media {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.city-place-image,
+.city-place-placeholder {
+  width: 96px;
+  height: 72px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+.city-place-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.city-place-copy {
+  min-width: 0;
+}
+.city-place-copy strong {
+  display: block;
+  color: rgb(var(--v-theme-ink));
+  overflow-wrap: anywhere;
+}
+.city-place-copy p {
+  margin: 5px 0 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+  line-height: 1.45;
+}
+.city-place-attribution {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  color: rgb(var(--v-theme-muted));
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.methodology-trigger {
+  display: flex;
+  margin: 0 20px 12px auto;
+}
 .community-empty {
   margin: 0 28px 10px;
   padding: 12px 16px;
@@ -351,12 +529,6 @@ function setHoveredCountry(
   border: 1px solid rgb(var(--v-theme-outline));
   border-radius: 50%;
 }
-.community-note {
-  font-size: 12px;
-  line-height: 1.6;
-  color: rgb(var(--v-theme-muted));
-  padding: 0 28px 20px;
-}
 .mobile-map-note {
   display: none;
 }
@@ -373,8 +545,23 @@ function setHoveredCountry(
   .community-empty {
     margin-inline: 16px;
   }
-  .community-note {
+  .city-explorer-heading,
+  .city-exploration-heading {
+    align-items: flex-start;
+    flex-direction: column;
     padding-inline: 16px;
+  }
+  .city-explorer-heading p {
+    margin-top: 0;
+  }
+  .city-exploration {
+    padding-inline: 16px;
+  }
+  .city-place-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .methodology-trigger {
+    margin-right: 12px;
   }
   .mobile-map-note {
     display: block;

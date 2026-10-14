@@ -5,6 +5,7 @@ export interface IPlaceDiscoveryCandidate {
   externalId: string;
   name: string;
   address: string | null;
+  description?: string;
   image?: {
     thumbnailUrl: string;
     attributionUrl: string;

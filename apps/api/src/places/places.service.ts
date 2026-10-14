@@ -128,8 +128,9 @@ export class PlacesService {
       const candidates = candidatesByGroup[group];
       if (candidates) {
         for (const candidate of candidates) {
-          const image = candidate.wikidataQid ? images.get(candidate.wikidataQid) : undefined;
-          if (image) candidate.image = image;
+          const enrichment = candidate.wikidataQid ? images.get(candidate.wikidataQid) : undefined;
+          if (enrichment?.image) candidate.image = enrichment.image;
+          if (enrichment?.description) candidate.description = enrichment.description;
         }
         groups[group] = candidates.map(PlaceCandidateMapper.toDiscoveryResponse);
       }
@@ -229,7 +230,7 @@ export class PlacesService {
   private async resolveDiscoveryImages(candidates: IPlaceDiscoveryCandidate[]) {
     const qids = [...new Set(candidates.flatMap((candidate) => candidate.wikidataQid ? [candidate.wikidataQid] : []))];
     try {
-      return await this.wikimedia.resolve(qids);
+      return await this.wikimedia.resolveEnrichment(qids);
     } catch {
       return new Map();
     }

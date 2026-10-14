@@ -40,7 +40,10 @@ describe('PlacesService', () => {
     findProviderMapping: jest.fn(),
     createWithMapping: jest.fn(),
   };
-  const wikimedia = { resolve: jest.fn<WikimediaPhotoResolver['resolve']>() };
+  const wikimedia = {
+    resolve: jest.fn<WikimediaPhotoResolver['resolve']>(),
+    resolveEnrichment: jest.fn<WikimediaPhotoResolver['resolveEnrichment']>(),
+  };
   const service = new PlacesService(geography, geoapify, materialization, wikimedia as WikimediaPhotoResolver);
   const namedFeature = {
     properties: { place_id: 'geoapify-sagrada', name: 'Sagrada Família', country_code: 'es', formatted: 'Otsu, Japan' },
@@ -59,6 +62,7 @@ describe('PlacesService', () => {
     materialization.createWithMapping.mockResolvedValue({ placeId: 'place-new', countryId: countryScope.countryId });
     geoapify.details.mockResolvedValue({ name: 'Trusted place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES', wikidataQid: null });
     wikimedia.resolve.mockResolvedValue(new Map());
+    wikimedia.resolveEnrichment.mockResolvedValue(new Map());
   });
 
   it('returns all successful groups with requested City context and precise destination categories', async () => {
@@ -133,7 +137,10 @@ describe('PlacesService', () => {
       attributionUrl: 'https://commons.wikimedia.org/wiki/File:Example.jpg',
       attributionText: 'Example author - CC BY-SA 4.0',
     };
-    wikimedia.resolve.mockResolvedValue(new Map([['Q48435', image]]));
+    wikimedia.resolveEnrichment.mockResolvedValue(new Map([['Q48435', {
+      image,
+      description: 'Basilique monumentale de Barcelone.',
+    }]]));
     geoapify.search.mockResolvedValue({ features: [{
       ...namedFeature,
       properties: {
@@ -145,8 +152,9 @@ describe('PlacesService', () => {
 
     const response = await service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId });
 
-    expect(wikimedia.resolve).toHaveBeenCalledWith(['Q48435']);
+    expect(wikimedia.resolveEnrichment).toHaveBeenCalledWith(['Q48435']);
     expect(response.groups[EPlaceDiscoveryGroup.SIGHTS_LANDMARKS]?.[0]).toEqual(expect.objectContaining({ image }));
+    expect(response.groups[EPlaceDiscoveryGroup.SIGHTS_LANDMARKS]?.[0]).toHaveProperty('description', 'Basilique monumentale de Barcelone.');
     expect(response.groups[EPlaceDiscoveryGroup.SIGHTS_LANDMARKS]?.[0]).not.toHaveProperty('wikidataQid');
     expect(materialization.createWithMapping).not.toHaveBeenCalled();
   });
@@ -159,11 +167,11 @@ describe('PlacesService', () => {
 
     await service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId });
 
-    expect(wikimedia.resolve).toHaveBeenCalledWith(['Q48435']);
+    expect(wikimedia.resolveEnrichment).toHaveBeenCalledWith(['Q48435']);
   });
 
   it('keeps Wikimedia failure best-effort and does not expose QIDs through Search', async () => {
-    wikimedia.resolve.mockRejectedValue(new Error('Wikimedia unavailable'));
+    wikimedia.resolveEnrichment.mockRejectedValue(new Error('Wikimedia unavailable'));
     geoapify.geocode.mockResolvedValue({ features: [{
       ...namedFeature,
       properties: { ...namedFeature.properties, wiki_and_media: { wikidata: 'Q48435' } },

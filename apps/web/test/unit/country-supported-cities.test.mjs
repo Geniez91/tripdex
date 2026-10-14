@@ -169,3 +169,18 @@ test("Explorer keeps trip logging compact and opens the existing form in a dialo
   assert.match(form, /<legend>Explorer les villes/);
   assert.match(form, /Explorer les villes pour \$\{country\.name\}/);
 });
+
+test("Community Explorer shows read-only city Place exploration on the same page", () => {
+  const source = readApp("components/community/CommunityExplorer.vue");
+  assert.match(source, /discoverPlaces\(api, city\.countryId, city\.id/);
+  assert.match(source, /@select-city="selectedCity = \$event"/);
+  assert.match(source, /city-exploration-title/);
+  assert.match(source, /place\.name/);
+  assert.match(source, /place\.description/);
+  assert.match(source, /loading="lazy"/);
+  assert.match(source, /city-place-placeholder/);
+  assert.match(source, /markPlaceImageFailed\(place\.externalId\)/);
+  assert.doesNotMatch(source, /materializePlace|addTripPlace/);
+  assert.match(source, /VTooltip/);
+  assert.doesNotMatch(source, /class="community-note"/);
+});

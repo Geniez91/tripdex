@@ -31,7 +31,7 @@ describe('WikimediaPhotoResolver', () => {
     const wikidataUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
     expect(wikidataUrl.searchParams.get('action')).toBe('wbgetentities');
     expect(wikidataUrl.searchParams.get('ids')).toBe('Q48435');
-    expect(wikidataUrl.searchParams.get('props')).toBe('claims');
+    expect(wikidataUrl.searchParams.get('props')).toBe('claims|descriptions');
     expect(wikidataUrl.searchParams.get('titles')).toBeNull();
   });
 
@@ -44,6 +44,16 @@ describe('WikimediaPhotoResolver', () => {
     }), { status: 200 }));
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ query: { pages: {} } }), { status: 200 }));
     await expect(new WikimediaPhotoResolver().resolve(['Q2'])).resolves.toEqual(new Map());
+  });
+
+  it('returns the preferred French Wikidata description without requiring an image', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      entities: { Q48435: { descriptions: { fr: { value: 'Basilique monumentale de Barcelone.' } } } },
+    }), { status: 200 }));
+
+    await expect(new WikimediaPhotoResolver().resolveEnrichment(['Q48435'])).resolves.toEqual(new Map([
+      ['Q48435', { description: 'Basilique monumentale de Barcelone.' }],
+    ]));
   });
 
   it('degrades to no images when Wikimedia fails', async () => {

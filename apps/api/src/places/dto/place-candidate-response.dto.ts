@@ -23,6 +23,7 @@ export interface IPlaceDiscoveryCandidateResponseDto {
   groups: EPlaceDiscoveryGroup[];
   address: string | null;
   image?: IPlaceImage;
+  description?: string;
 }
 
 export type TPlaceDiscoveryGroupsResponseDto = Partial<Record<
