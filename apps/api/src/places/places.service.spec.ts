@@ -8,10 +8,12 @@ import {
   GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP,
   PLACE_DISCOVERY_GROUPS,
 } from './place-discovery.categories.js';
-import { EPlaceDiscoveryGroup, type IGeoapifyPlacesResponse } from './types/place-discovery.js';
+import { EPlaceDiscoveryGroup } from './types/place-discovery.js';
+import type { IGeoapifyPlacesResponse } from './types/place-discovery.js';
 import type { IPlaceDiscoveryRepositoryPort } from './types/place-discovery-repository.port.js';
 import type { IPlaceMaterializationRepositoryPort } from './types/place-materialization-repository.port.js';
 import { PlacesService } from './places.service.js';
+import { WikimediaPhotoResolver } from './wikimedia-photo.resolver.js';
 
 class FakeGeoapifyPlacesService extends GeoapifyPlacesService {
   override search = jest.fn<GeoapifyPlacesService['search']>();
@@ -37,7 +39,8 @@ describe('PlacesService', () => {
     findProviderMapping: jest.fn(),
     createWithMapping: jest.fn(),
   };
-  const service = new PlacesService(geography, geoapify, materialization);
+  const wikimedia = { resolve: jest.fn<WikimediaPhotoResolver['resolve']>() };
+  const service = new PlacesService(geography, geoapify, materialization, wikimedia as WikimediaPhotoResolver);
   const namedFeature = {
     properties: { place_id: 'geoapify-sagrada', name: 'Sagrada Família', country_code: 'es', formatted: 'Otsu, Japan' },
     geometry: { coordinates: [2.1744, 41.4036] },
@@ -54,6 +57,7 @@ describe('PlacesService', () => {
     materialization.findProviderMapping.mockResolvedValue(null);
     materialization.createWithMapping.mockResolvedValue({ placeId: 'place-new', countryId: countryScope.countryId });
     geoapify.details.mockResolvedValue({ name: 'Trusted place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES' });
+    wikimedia.resolve.mockResolvedValue(new Map());
   });
 
   it('returns all successful groups with requested City context and precise destination categories', async () => {
@@ -120,6 +124,55 @@ describe('PlacesService', () => {
       expect.objectContaining({ externalId: 'geoapify-sagrada', requestedCityId: cityScope.cityId }),
       expect.objectContaining({ externalId: 'geoapify-park', requestedCityId: cityScope.cityId }),
     ]);
+  });
+
+  it('extracts a deterministic QID, deduplicates resolution, and keeps image data presentation-only', async () => {
+    const image = {
+      thumbnailUrl: 'https://upload.wikimedia.org/thumb.jpg',
+      attributionUrl: 'https://commons.wikimedia.org/wiki/File:Example.jpg',
+      attributionText: 'Example author - CC BY-SA 4.0',
+    };
+    wikimedia.resolve.mockResolvedValue(new Map([['Q48435', image]]));
+    geoapify.search.mockResolvedValue({ features: [{
+      ...namedFeature,
+      properties: {
+        ...namedFeature.properties,
+        wiki_and_media: { wikidata: 'q48435' },
+        datasource: { raw: { wikidata: 'Q99999' } },
+      },
+    }] });
+
+    const response = await service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId });
+
+    expect(wikimedia.resolve).toHaveBeenCalledWith(['Q48435']);
+    expect(response.groups[EPlaceDiscoveryGroup.SIGHTS_LANDMARKS]?.[0]).toEqual(expect.objectContaining({ image }));
+    expect(response.groups[EPlaceDiscoveryGroup.SIGHTS_LANDMARKS]?.[0]).not.toHaveProperty('wikidataQid');
+    expect(materialization.createWithMapping).not.toHaveBeenCalled();
+  });
+
+  it('falls back to datasource.raw and ignores invalid QIDs', async () => {
+    geoapify.search.mockResolvedValue({ features: [
+      { ...namedFeature, properties: { ...namedFeature.properties, wiki_and_media: { wikidata: 'invalid' }, datasource: { raw: { wikidata: 'Q48435' } } } },
+      { ...namedFeature, properties: { ...namedFeature.properties, place_id: 'invalid-qid', wiki_and_media: { wikidata: 'not-a-qid' } } },
+    ] });
+
+    await service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId });
+
+    expect(wikimedia.resolve).toHaveBeenCalledWith(['Q48435']);
+  });
+
+  it('keeps Wikimedia failure best-effort and does not expose QIDs through Search', async () => {
+    wikimedia.resolve.mockRejectedValue(new Error('Wikimedia unavailable'));
+    geoapify.geocode.mockResolvedValue({ features: [{
+      ...namedFeature,
+      properties: { ...namedFeature.properties, wiki_and_media: { wikidata: 'Q48435' } },
+    }] });
+
+    await expect(service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId }))
+      .resolves.toEqual(expect.objectContaining({ groups: expect.any(Object) }));
+    const search = await service.search({ countryId: countryScope.countryId, cityId: cityScope.cityId, q: 'Sagrada' });
+    expect(search[0]).not.toHaveProperty('wikidataQid');
+    expect(search[0]).not.toHaveProperty('image');
   });
 
   it('uses Forward Geocoding and preserves the candidate contract while filtering malformed provider results', async () => {

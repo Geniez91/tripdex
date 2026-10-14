@@ -1,4 +1,4 @@
-import type { EPlaceDiscoveryGroup } from '../types/place-discovery.js';
+import type { EPlaceDiscoveryGroup, IPlaceImage } from '../types/place-discovery.js';
 
 export interface IPlaceCandidateResponseDto {
   provider: 'geoapify';
@@ -22,6 +22,7 @@ export interface IPlaceDiscoveryCandidateResponseDto {
   requestedCityId: string;
   groups: EPlaceDiscoveryGroup[];
   address: string | null;
+  image?: IPlaceImage;
 }
 
 export type TPlaceDiscoveryGroupsResponseDto = Partial<Record<

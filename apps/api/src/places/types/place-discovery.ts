@@ -41,6 +41,14 @@ export interface IPlaceDiscoveryCandidate {
   requestedCityId: string;
   groups: EPlaceDiscoveryGroup[];
   address: string | null;
+  wikidataQid?: string;
+  image?: IPlaceImage;
+}
+
+export interface IPlaceImage {
+  thumbnailUrl: string;
+  attributionUrl: string;
+  attributionText: string;
 }
 
 export type TGeoapifyFailureClass =

@@ -22,6 +22,7 @@ import {
   PLACE_DISCOVERY_GROUPS,
 } from './place-discovery.categories.js';
 import { PlaceCandidateMapper } from './place-candidate.mapper.js';
+import { WikimediaPhotoResolver } from './wikimedia-photo.resolver.js';
 import type {
   IPlaceDiscoveryQueryDto,
   IPlaceSearchQueryDto,
@@ -56,6 +57,7 @@ export class PlacesService {
     private readonly geoapify: GeoapifyPlacesService,
     @Inject(PLACE_MATERIALIZATION_REPOSITORY)
     private readonly materialization: IPlaceMaterializationRepositoryPort,
+    private readonly wikimedia: WikimediaPhotoResolver,
   ) {}
 
   async materialize(input: IPlaceMaterializationDto): Promise<IPlaceMaterializationResponseDto> {
@@ -96,14 +98,15 @@ export class PlacesService {
       })),
     );
     const groups: TPlaceDiscoveryGroupsResponseDto = {};
+    const candidatesByGroup: Partial<Record<EPlaceDiscoveryGroup, IPlaceDiscoveryCandidate[]>> = {};
     const unavailableGroups: EPlaceDiscoveryGroup[] = [];
 
     for (const [index, result] of results.entries()) {
       const group = PLACE_DISCOVERY_GROUPS[index];
       if (result.status === 'fulfilled') {
-        groups[group] = this.deduplicateDiscovery(
+        candidatesByGroup[group] = this.deduplicateDiscovery(
           this.normalizeDiscovery(result.value.features, scope, group),
-        ).map(PlaceCandidateMapper.toDiscoveryResponse);
+        );
         continue;
       }
       if (!(result.reason instanceof GeoapifyProviderError)) throw result.reason;
@@ -113,6 +116,17 @@ export class PlacesService {
 
     if (unavailableGroups.length === PLACE_DISCOVERY_GROUPS.length) {
       throw this.serviceUnavailable('temporarily unavailable');
+    }
+    const images = await this.resolveDiscoveryImages(Object.values(candidatesByGroup).flatMap((candidates) => candidates ?? []));
+    for (const group of PLACE_DISCOVERY_GROUPS) {
+      const candidates = candidatesByGroup[group];
+      if (candidates) {
+        for (const candidate of candidates) {
+          const image = candidate.wikidataQid ? images.get(candidate.wikidataQid) : undefined;
+          if (image) candidate.image = image;
+        }
+        groups[group] = candidates.map(PlaceCandidateMapper.toDiscoveryResponse);
+      }
     }
     return { groups, unavailableGroups };
   }
@@ -158,6 +172,7 @@ export class PlacesService {
     features: unknown[],
     scope: IPlaceDiscoveryScope,
     groups: EPlaceDiscoveryGroup[],
+    retainWikidataQid = false,
   ): IPlaceCandidate[] {
     return features.flatMap((feature) => {
       const featureRecord = this.asRecord(feature);
@@ -178,6 +193,7 @@ export class PlacesService {
         typeof longitude !== 'number' || !Number.isFinite(longitude) || longitude < -180 || longitude > 180
       ) return [];
       const formatted = properties?.formatted;
+      const wikidataQid = this.extractWikidataQid(properties);
       return [{
         provider: 'geoapify' as const,
         externalId: normalizedExternalId,
@@ -188,8 +204,29 @@ export class PlacesService {
         cityId: scope.cityId,
         groups,
         address: typeof formatted === 'string' && formatted.trim() ? formatted.trim() : null,
+        ...(retainWikidataQid && wikidataQid ? { wikidataQid } : {}),
       }];
     });
+  }
+
+  private extractWikidataQid(properties: Record<string, unknown> | null): string | null {
+    const wikiAndMedia = this.asRecord(properties?.wiki_and_media);
+    const datasource = this.asRecord(properties?.datasource);
+    const datasourceRaw = this.asRecord(datasource?.raw);
+    const values = [wikiAndMedia?.wikidata, datasourceRaw?.wikidata];
+    for (const value of values) {
+      if (typeof value === 'string' && /^Q\d+$/i.test(value.trim())) return value.trim().toUpperCase();
+    }
+    return null;
+  }
+
+  private async resolveDiscoveryImages(candidates: IPlaceDiscoveryCandidate[]) {
+    const qids = [...new Set(candidates.flatMap((candidate) => candidate.wikidataQid ? [candidate.wikidataQid] : []))];
+    try {
+      return await this.wikimedia.resolve(qids);
+    } catch {
+      return new Map();
+    }
   }
 
   private deduplicate(candidates: IPlaceCandidate[]): IPlaceCandidate[] {
@@ -211,7 +248,7 @@ export class PlacesService {
     scope: IPlaceCityDiscoveryScope,
     group: EPlaceDiscoveryGroup,
   ): IPlaceDiscoveryCandidate[] {
-    return this.normalize(features, scope, [group]).map(({ cityId: _cityId, ...candidate }) => ({
+    return this.normalize(features, scope, [group], true).map(({ cityId: _cityId, ...candidate }) => ({
       ...candidate,
       requestedCityId: scope.cityId,
     }));

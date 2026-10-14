@@ -13,6 +13,7 @@ export class PlaceCandidateMapper {
   static toDiscoveryResponse(
     candidate: IPlaceDiscoveryCandidate,
   ): IPlaceDiscoveryCandidateResponseDto {
-    return candidate;
+    const { wikidataQid: _wikidataQid, ...response } = candidate;
+    return response;
   }
 }

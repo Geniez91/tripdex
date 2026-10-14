@@ -5,6 +5,11 @@ export interface IPlaceDiscoveryCandidate {
   externalId: string;
   name: string;
   address: string | null;
+  image?: {
+    thumbnailUrl: string;
+    attributionUrl: string;
+    attributionText: string;
+  };
 }
 
 export interface IPlaceDiscoveryResponse {
