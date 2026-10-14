@@ -5,6 +5,7 @@ import { GeoapifyPlaceDetailsError } from './geoapify-place-details.error.js';
 import { PlaceMaterializationConflictError } from './place-materialization-conflict.error.js';
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
 import {
+  GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP,
   GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP,
   PLACE_DISCOVERY_GROUPS,
 } from './place-discovery.categories.js';
@@ -54,24 +55,41 @@ describe('PlacesService', () => {
     geoapify.details.mockResolvedValue({ name: 'Trusted place', latitude: 41.4, longitude: 2.1, countryIso2: 'ES' });
   });
 
-  it('returns all successful groups with requested City context and narrower Heritage categories', async () => {
+  it('returns all successful groups with requested City context and precise destination categories', async () => {
     const response = await service.discover({ countryId: countryScope.countryId, cityId: cityScope.cityId });
 
     expect(geoapify.search).toHaveBeenCalledTimes(4);
     expect(geoapify.search).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      categories: ['tourism.sights', 'tourism.attraction'], scope: cityScope,
+      categories: [
+        'tourism.sights.archaeological_site',
+        'tourism.sights.castle',
+        'tourism.sights.fort',
+        'tourism.sights.monastery',
+        'tourism.sights.place_of_worship',
+        'tourism.sights.ruines',
+        'tourism.sights.tower',
+        'entertainment.theme_park',
+        'entertainment.water_park',
+      ],
+      scope: cityScope,
     }));
     expect(geoapify.search).toHaveBeenNthCalledWith(2, expect.objectContaining({
       categories: ['entertainment.museum'], scope: cityScope,
     }));
     expect(geoapify.search).toHaveBeenNthCalledWith(3, expect.objectContaining({
-      categories: ['leisure.park'], scope: cityScope,
+      categories: ['leisure.park', 'national_park', 'natural.protected_area'], scope: cityScope,
     }));
     expect(geoapify.search).toHaveBeenNthCalledWith(4, expect.objectContaining({
       categories: ['heritage.unesco'], scope: cityScope,
     }));
     expect(geoapify.search).not.toHaveBeenCalledWith(expect.objectContaining({
       categories: expect.arrayContaining(['religion.place_of_worship']),
+    }));
+    expect(GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP).not.toEqual(expect.objectContaining({
+      [EPlaceDiscoveryGroup.SIGHTS_LANDMARKS]: expect.arrayContaining([
+        'tourism.sights',
+        'tourism.attraction',
+      ]),
     }));
     expect(Object.keys(response.groups)).toEqual(PLACE_DISCOVERY_GROUPS);
     expect(response.unavailableGroups).toEqual([]);
