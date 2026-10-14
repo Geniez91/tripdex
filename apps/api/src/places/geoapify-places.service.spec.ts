@@ -20,17 +20,21 @@ describe('GeoapifyPlacesService', () => {
     fetchMock.mockRestore();
   });
 
-  it('sends localized query text with a canonical Country and City filter while keeping the key server-side', async () => {
+  it('uses Forward Geocoding with Country filtering and City proximity bias for known-Place text search', async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ features: [] }), { status: 200 }));
     const service = new GeoapifyPlacesService();
 
-    await expect(service.search({ categories: ['tourism.sights'], scope, query: 'Sagrada Família' })).resolves.toEqual({ features: [] });
+    await expect(service.geocode({ query: 'Sagrada Família', scope })).resolves.toEqual({ features: [] });
 
     const [url] = fetchMock.mock.calls[0];
     const requestUrl = new URL(String(url));
-    expect(requestUrl.searchParams.get('name')).toBe('Sagrada Família');
-    expect(requestUrl.searchParams.get('filter')).toBe('countrycode:es|circle:2.1686,41.3874,15000');
-    expect(requestUrl.searchParams.get('categories')).toBe('tourism.sights');
+    expect(requestUrl.pathname).toBe('/v1/geocode/search');
+    expect(requestUrl.searchParams.get('text')).toBe('Sagrada Família');
+    expect(requestUrl.searchParams.get('filter')).toBe('countrycode:es');
+    expect(requestUrl.searchParams.get('bias')).toBe('proximity:2.1686,41.3874');
+    expect(requestUrl.searchParams.get('format')).toBe('geojson');
+    expect(requestUrl.searchParams.get('name')).toBeNull();
+    expect(requestUrl.searchParams.get('categories')).toBeNull();
   });
 
   it('classifies provider failures without exposing request configuration', async () => {

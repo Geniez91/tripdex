@@ -19,7 +19,6 @@ import { GeoapifyPlacesService } from './geoapify-places.service.js';
 import { PlaceMaterializationConflictError } from './place-materialization-conflict.error.js';
 import {
   GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP,
-  GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP,
   PLACE_DISCOVERY_GROUPS,
 } from './place-discovery.categories.js';
 import { PlaceCandidateMapper } from './place-candidate.mapper.js';
@@ -122,13 +121,7 @@ export class PlacesService {
     const scope = await this.resolveSearchScope(input);
     let response;
     try {
-      response = await this.geoapify.search({
-        categories: PLACE_DISCOVERY_GROUPS.flatMap(
-          (group) => GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP[group],
-        ),
-        scope,
-        query: input.q,
-      });
+      response = await this.geoapify.geocode({ query: input.q, scope });
     } catch (error) {
       if (!(error instanceof GeoapifyProviderError)) throw error;
       this.logProviderFailure('search', null, error);

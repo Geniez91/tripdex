@@ -6,7 +6,6 @@ import { PlaceMaterializationConflictError } from './place-materialization-confl
 import { GeoapifyPlacesService } from './geoapify-places.service.js';
 import {
   GEOAPIFY_CATEGORIES_BY_DISCOVERY_GROUP,
-  GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP,
   PLACE_DISCOVERY_GROUPS,
 } from './place-discovery.categories.js';
 import { EPlaceDiscoveryGroup, type IGeoapifyPlacesResponse } from './types/place-discovery.js';
@@ -16,6 +15,7 @@ import { PlacesService } from './places.service.js';
 
 class FakeGeoapifyPlacesService extends GeoapifyPlacesService {
   override search = jest.fn<GeoapifyPlacesService['search']>();
+  override geocode = jest.fn<GeoapifyPlacesService['geocode']>();
   override details = jest.fn<GeoapifyPlacesService['details']>();
 }
 
@@ -48,6 +48,7 @@ describe('PlacesService', () => {
     geography.findCountryScope.mockResolvedValue(countryScope);
     geography.findCityScope.mockResolvedValue(cityScope);
     geoapify.search.mockResolvedValue({ features: [namedFeature] });
+    geoapify.geocode.mockResolvedValue({ features: [namedFeature] });
     materialization.findCountry.mockResolvedValue({ id: countryScope.countryId, iso2: 'ES' });
     materialization.findCountryByIso2.mockResolvedValue({ id: countryScope.countryId, iso2: 'ES' });
     materialization.findProviderMapping.mockResolvedValue(null);
@@ -121,8 +122,8 @@ describe('PlacesService', () => {
     ]);
   });
 
-  it('preserves Search categories and candidate contract while filtering malformed provider results', async () => {
-    geoapify.search.mockResolvedValue({
+  it('uses Forward Geocoding and preserves the candidate contract while filtering malformed provider results', async () => {
+    geoapify.geocode.mockResolvedValue({
       features: [
         namedFeature,
         namedFeature,
@@ -138,11 +139,8 @@ describe('PlacesService', () => {
 
     const candidates = await service.search({ countryId: countryScope.countryId, cityId: cityScope.cityId, q: 'Sagrada Família' });
 
-    expect(geoapify.search).toHaveBeenCalledWith(expect.objectContaining({
-      categories: PLACE_DISCOVERY_GROUPS.flatMap((group) => GEOAPIFY_CATEGORIES_BY_SEARCH_GROUP[group]),
-      scope: cityScope,
-      query: 'Sagrada Família',
-    }));
+    expect(geoapify.geocode).toHaveBeenCalledWith({ query: 'Sagrada Família', scope: cityScope });
+    expect(geoapify.search).not.toHaveBeenCalled();
     expect(candidates).toEqual([
       expect.objectContaining({ externalId: 'geoapify-sagrada', cityId: cityScope.cityId }),
       expect.objectContaining({ externalId: 'normalized-id', cityId: cityScope.cityId }),
