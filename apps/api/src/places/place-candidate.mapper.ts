@@ -6,7 +6,8 @@ import type { IPlaceCandidate, IPlaceDiscoveryCandidate } from './types/place-di
 
 export class PlaceCandidateMapper {
   static toResponse(candidate: IPlaceCandidate): IPlaceCandidateResponseDto {
-    return candidate;
+    const { cityId, ...response } = candidate;
+    return { ...response, requestedCityId: cityId };
   }
 
   static toDiscoveryResponse(

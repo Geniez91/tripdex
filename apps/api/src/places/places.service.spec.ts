@@ -142,10 +142,10 @@ describe('PlacesService', () => {
     expect(geoapify.geocode).toHaveBeenCalledWith({ query: 'Sagrada Família', scope: cityScope });
     expect(geoapify.search).not.toHaveBeenCalled();
     expect(candidates).toEqual([
-      expect.objectContaining({ externalId: 'geoapify-sagrada', cityId: cityScope.cityId }),
-      expect.objectContaining({ externalId: 'normalized-id', cityId: cityScope.cityId }),
+      expect.objectContaining({ externalId: 'geoapify-sagrada', requestedCityId: cityScope.cityId }),
+      expect.objectContaining({ externalId: 'normalized-id', requestedCityId: cityScope.cityId }),
     ]);
-    expect(candidates[0]).not.toHaveProperty('requestedCityId');
+    expect(candidates[0]).not.toHaveProperty('cityId');
   });
 
   it('starts all discovery-group requests before any provider response settles', async () => {

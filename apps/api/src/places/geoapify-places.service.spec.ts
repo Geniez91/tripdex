@@ -30,7 +30,7 @@ describe('GeoapifyPlacesService', () => {
     const requestUrl = new URL(String(url));
     expect(requestUrl.pathname).toBe('/v1/geocode/search');
     expect(requestUrl.searchParams.get('text')).toBe('Sagrada Família');
-    expect(requestUrl.searchParams.get('filter')).toBe('countrycode:es');
+    expect(requestUrl.searchParams.get('filter')).toBe('countrycode:es|circle:2.1686,41.3874,15000');
     expect(requestUrl.searchParams.get('bias')).toBe('proximity:2.1686,41.3874');
     expect(requestUrl.searchParams.get('format')).toBe('geojson');
     expect(requestUrl.searchParams.get('name')).toBeNull();

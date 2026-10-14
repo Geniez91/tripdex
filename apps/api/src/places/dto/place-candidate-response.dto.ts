@@ -7,7 +7,7 @@ export interface IPlaceCandidateResponseDto {
   latitude: number;
   longitude: number;
   countryId: string;
-  cityId: string | null;
+  requestedCityId: string | null;
   groups: EPlaceDiscoveryGroup[];
   address: string | null;
 }

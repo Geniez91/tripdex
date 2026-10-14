@@ -55,7 +55,7 @@ export class GeoapifyPlacesService {
     }
     const url = new URL(GEOAPIFY_FORWARD_GEOCODING_URL);
     url.searchParams.set('text', request.query);
-    url.searchParams.set('filter', this.countryFilterFor(request.scope));
+    url.searchParams.set('filter', this.placesFilterFor(request.scope));
     url.searchParams.set('format', 'geojson');
     url.searchParams.set('limit', String(GEOAPIFY_DISCOVERY_LIMIT));
     const bias = this.geocodingBiasFor(request.scope);
