@@ -8,6 +8,7 @@ import type { Country } from "~/types/tripdex";
 import {
   mergeCountryAtlasCities,
   reconcileCountryAtlasSelection,
+  visitedCountryCityCards,
 } from "~/services/countryAtlasCities";
 import { getWorldGeometry } from "~/services/api/geography";
 import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
@@ -40,6 +41,8 @@ const {
 } = useCountryAtlasOwnerVisits(countryId, authenticated, api);
 const selectedCityId = ref<string | null>(null);
 const selectedCity = computed(() => catalogCities.value.find((city) => city.id === selectedCityId.value) ?? null);
+const visitedCityCards = computed(() => visitedCountryCityCards(ownerVisits.value, catalogCities.value));
+const cityExplorer = ref<HTMLElement | null>(null);
 
 const atlasCities = computed(() =>
   mergeCountryAtlasCities(mapCatalogCities.value, ownerVisits.value),
@@ -55,6 +58,13 @@ watch(catalogCities, (nextCities) => {
 
 function selectCity(cityId: string): void {
   selectedCityId.value = cityId;
+}
+
+async function openVisitedCity(cityId: string): Promise<void> {
+  if (!catalogCities.value.some((city) => city.id === cityId)) return;
+  selectCity(cityId);
+  await nextTick();
+  cityExplorer.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 </script>
 
@@ -90,12 +100,29 @@ function selectCity(cityId: string): void {
           Vos villes visitées ne sont pas disponibles pour le moment.
           <button class="text-button" type="button" @click="reloadOwnerVisits()">Réessayer</button>
         </p>
-        <p v-else-if="ownerVisits?.length" class="muted">
-          {{ ownerVisits.length === 1 ? "Une ville explicitement visitée est enregistrée ici." : ownerVisits.length + " villes explicitement visitées sont enregistrées ici." }}
-        </p>
+        <template v-else-if="ownerVisits?.length">
+          <p class="visited-city-count">{{ ownerVisits.length }} {{ ownerVisits.length === 1 ? "ville visitée" : "villes visitées" }}</p>
+          <ul class="visited-city-list" aria-label="Villes visitées">
+            <li v-for="city in visitedCityCards" :key="city.id">
+              <button
+                class="visited-city-card"
+                type="button"
+                :disabled="!city.name"
+                :aria-label="city.name ? `Explorer ${city.name}, ville visitée` : 'Ville visitée, nom indisponible'"
+                @click="openVisitedCity(city.id)"
+              >
+                <span class="visited-city-visual" aria-hidden="true">
+                  <VIcon icon="mdi-city-variant-outline" size="38" />
+                  <span class="visited-city-check"><VIcon icon="mdi-check" size="19" /></span>
+                </span>
+                <span class="visited-city-name">{{ city.name ?? "Ville visitée" }}</span>
+              </button>
+            </li>
+          </ul>
+        </template>
         <p v-else class="muted">Aucune ville explicitement visitée n'est encore enregistrée pour ce pays.</p>
       </section>
-      <section class="country-atlas-cities" aria-labelledby="country-atlas-cities-title">
+      <section ref="cityExplorer" class="country-atlas-cities" aria-labelledby="country-atlas-cities-title">
         <h3 id="country-atlas-cities-title">Explorer les villes</h3>
         <p class="muted">Choisissez une ville pour découvrir ses lieux, sans l’ajouter à votre carnet.</p>
         <p v-if="loading" class="muted" role="status">Chargement des villes de {{ country.name }}…</p>
@@ -142,7 +169,16 @@ function selectCity(cityId: string): void {
 }
 .country-atlas-cities .muted { margin: 8px 0 12px; }
 .country-city-selector { max-width: 420px; }
+.visited-city-count { margin: 0 0 12px; color: rgb(var(--v-theme-muted)); font-size: 14px; }
+.visited-city-list { display: grid; grid-auto-flow: column; grid-auto-columns: 168px; gap: 12px; margin: 0; padding: 0 0 6px; overflow-x: auto; list-style: none; }
+.visited-city-card { display: block; width: 100%; padding: 0; border: 0; background: none; color: rgb(var(--v-theme-ink)); cursor: pointer; text-align: left; }
+.visited-city-card:disabled { cursor: default; }
+.visited-city-card:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 3px; border-radius: 8px; }
+.visited-city-visual { position: relative; display: grid; height: 108px; place-items: center; border-radius: 9px; background: linear-gradient(145deg, rgba(var(--v-theme-primary), 0.11), rgba(var(--v-theme-primary), 0.04)); color: rgb(var(--v-theme-primary)); }
+.visited-city-check { position: absolute; right: 8px; bottom: 8px; display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid rgb(var(--v-theme-surface)); border-radius: 50%; background: #6d9479; color: white; }
+.visited-city-name { display: block; margin-top: 7px; font-size: 14px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .country-atlas-map-state { min-height: clamp(300px, 40svh, 360px); }
+  .visited-city-list { grid-auto-columns: 150px; }
 }
 </style>

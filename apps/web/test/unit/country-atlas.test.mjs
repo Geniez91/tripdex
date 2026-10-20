@@ -238,6 +238,67 @@ test("Country Atlas selection is reconciled against the selected country city li
   assert.equal(atlas.reconcileCountryAtlasSelection(null, currentCities), null);
 });
 
+test("visited city cards use only explicit TripCity facts and retain missing-name visits", () => {
+  const atlas = loadModule("services/countryAtlasCities.ts");
+  const cities = [
+    { id: "city-new-york", name: "New York" },
+    { id: "city-los-angeles", name: "Los Angeles" },
+    { id: "city-san-francisco", name: "San Francisco" },
+  ];
+  const visits = [
+    { cityId: "city-san-francisco", visitCount: 2 },
+    { cityId: "city-new-york", visitCount: 1 },
+    { cityId: "city-unavailable", visitCount: 1 },
+  ];
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(atlas.visitedCountryCityCards(visits, cities))),
+    [
+      { id: "city-new-york", name: "New York" },
+      { id: "city-san-francisco", name: "San Francisco" },
+      { id: "city-unavailable", name: null },
+    ],
+  );
+  assert.deepEqual(Array.from(atlas.visitedCountryCityCards(null, cities)), []);
+});
+
+test("visited city card selects the existing Explorer city and scrolls to it", async () => {
+  const source = readApp("components/CountryAtlas.vue");
+  const { descriptor } = parse(source);
+  const script = descriptor.scriptSetup.content.replace(/import[\s\S]*?from\s+["'][^"']+["'];/g, "");
+  const module = { exports: {} };
+  const catalogCities = Vue.ref([{ id: "city-new-york", name: "New York" }]);
+  let scrolls = 0;
+  const compiled = ts.transpileModule(`(async () => { ${script}\n return { openVisitedCity, selectedCityId, cityExplorer }; })()`, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const state = await vm.runInNewContext(compiled, {
+    ...Vue,
+    module,
+    exports: module.exports,
+    defineProps: () => ({ country: { id: "country-us" } }),
+    useRuntimeConfig: () => ({ public: { apiBase: "" } }),
+    useTripdexApi: () => ({}),
+    useAuth: () => ({ status: Vue.ref("authenticated") }),
+    useCountryAtlasMapCities: () => ({ cities: Vue.ref([]), failed: Vue.ref(false) }),
+    useCountryCities: () => ({ cities: catalogCities, loading: Vue.ref(false), failed: Vue.ref(false), reload: () => {} }),
+    useAsyncData: async () => ({ data: Vue.ref(null), error: Vue.ref(null), refresh: () => {} }),
+    useCountryAtlasOwnerVisits: () => ({ visits: Vue.ref([]), loading: Vue.ref(false), failed: Vue.ref(false), reload: () => {} }),
+    mergeCountryAtlasCities: () => [],
+    reconcileCountryAtlasSelection: (cityId) => cityId,
+    visitedCountryCityCards: () => [],
+    getWorldGeometry: () => ({}),
+  });
+  state.cityExplorer.value = { scrollIntoView: () => { scrolls++; } };
+
+  await state.openVisitedCity("city-new-york");
+  assert.equal(state.selectedCityId.value, "city-new-york");
+  assert.equal(scrolls, 1);
+  await state.openVisitedCity("city-not-in-country");
+  assert.equal(state.selectedCityId.value, "city-new-york");
+  assert.equal(scrolls, 1);
+});
+
 test("Country Atlas components compile with full-width MapLibre composition", () => {
   for (const path of [
     "components/CountryAtlas.vue",
@@ -271,6 +332,13 @@ test("Country Atlas components compile with full-width MapLibre composition", ()
   assert.match(atlas, /@select-city="selectCity\(\$event\.id\)"/);
   assert.doesNotMatch(atlas, /<WorldMap|CountryAtlasCityMarkers/);
   assert.match(atlas, /Mon exploration/);
+  assert.match(atlas, /ownerVisits\.length === 1 \? "ville visitée" : "villes visitées"/);
+  assert.match(atlas, /v-for="city in visitedCityCards"/);
+  assert.match(atlas, /mdi-check/);
+  assert.match(atlas, /city\.name \?\? "Ville visitée"/);
+  assert.match(atlas, /@click="openVisitedCity\(city\.id\)"/);
+  assert.match(atlas, /Aucune ville explicitement visitée/);
+  assert.doesNotMatch(atlas, /villes visitées sur|ville visitée sur/i);
   assert.match(atlas, /clamp\(400px, 48vh, 480px\)/);
   assert.match(atlas, /clamp\(300px, 40svh, 360px\)/);
   const experience = readApp("components/CountryAtlasExperience.vue");
