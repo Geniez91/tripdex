@@ -271,7 +271,8 @@ test("Country Atlas components compile with full-width MapLibre composition", ()
   assert.match(atlas, /@select-city="selectCity\(\$event\.id\)"/);
   assert.doesNotMatch(atlas, /<WorldMap|CountryAtlasCityMarkers/);
   assert.match(atlas, /Mon exploration/);
-  assert.match(atlas, /clamp\(560px, 74vh, 920px\)/);
+  assert.match(atlas, /clamp\(400px, 48vh, 480px\)/);
+  assert.match(atlas, /clamp\(300px, 40svh, 360px\)/);
   const experience = readApp("components/CountryAtlasExperience.vue");
   const panelContent = readApp("components/community/CommunityCountryPanelContent.vue");
   const countryRoute = readApp("pages/countries/[countrySlug].vue");
@@ -309,4 +310,6 @@ test("World Explorer keeps distinct globe and Country Atlas camera semantics", (
   assert.match(map, /watch\(\(\) => props\.world, \(world\) => setSourceData/);
   assert.match(map, /maxZoom: countryFitMaxZoom\(\)/);
   assert.match(map, /return isCountryAtlas\(\) \? 8 : 5\.5/);
+  assert.match(map, /\.country-atlas-map \{ height: clamp\(400px, 48vh, 480px\); min-height: 400px; \}/);
+  assert.match(map, /\.country-atlas-map \{ height: clamp\(300px, 40svh, 360px\); min-height: 300px; \}/);
 });

@@ -127,7 +127,7 @@ function selectCity(cityId: string): void {
 <style scoped>
 .country-atlas-map-state {
   display: grid;
-  min-height: clamp(560px, 74vh, 920px);
+  min-height: clamp(400px, 48vh, 480px);
   place-items: center;
   padding: 24px;
   text-align: center;
@@ -143,6 +143,6 @@ function selectCity(cityId: string): void {
 .country-atlas-cities .muted { margin: 8px 0 12px; }
 .country-city-selector { max-width: 420px; }
 @media (max-width: 600px) {
-  .country-atlas-map-state { min-height: clamp(440px, 66svh, 640px); }
+  .country-atlas-map-state { min-height: clamp(300px, 40svh, 360px); }
 }
 </style>

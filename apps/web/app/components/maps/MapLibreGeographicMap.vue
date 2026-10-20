@@ -266,9 +266,9 @@ onBeforeUnmount(() => map?.remove());
 
 <style scoped>
 .maplibre-geographic-map { height: min(72vh, 820px); min-height: 560px; }
-.maplibre-geographic-map.country-atlas-map { height: clamp(560px, 74vh, 920px); }
+.maplibre-geographic-map.country-atlas-map { height: clamp(400px, 48vh, 480px); min-height: 400px; }
 @media (max-width: 600px) {
   .maplibre-geographic-map { height: 62vh; min-height: 440px; }
-  .maplibre-geographic-map.country-atlas-map { height: clamp(440px, 66svh, 640px); }
+  .maplibre-geographic-map.country-atlas-map { height: clamp(300px, 40svh, 360px); min-height: 300px; }
 }
 </style>
