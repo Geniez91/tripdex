@@ -172,15 +172,17 @@ test("Explorer keeps trip logging compact and opens the existing form in a dialo
 
 test("Community Explorer shows read-only city Place exploration on the same page", () => {
   const source = readApp("components/community/CommunityExplorer.vue");
-  assert.match(source, /discoverPlaces\(api, city\.countryId, city\.id/);
+  const places = readApp("components/CityPlaceExploration.vue");
   assert.match(source, /@select-city="selectedCity = \$event"/);
-  assert.match(source, /city-exploration-title/);
-  assert.match(source, /place\.name/);
-  assert.match(source, /place\.description/);
-  assert.match(source, /loading="lazy"/);
-  assert.match(source, /city-place-placeholder/);
-  assert.match(source, /markPlaceImageFailed\(place\.externalId\)/);
-  assert.doesNotMatch(source, /materializePlace|addTripPlace/);
+  assert.match(source, /<CityPlaceExploration :city="selectedCity"/);
+  assert.match(places, /discoverPlaces\(api, city\.countryId, city\.id/);
+  assert.match(places, /city-exploration-title/);
+  assert.match(places, /place\.name/);
+  assert.match(places, /place\.description/);
+  assert.match(places, /loading="lazy"/);
+  assert.match(places, /city-place-placeholder/);
+  assert.match(places, /markPlaceImageFailed\(place\.externalId\)/);
+  assert.doesNotMatch(`${source}\n${places}`, /materializePlace|addTripPlace/);
   assert.match(source, /VTooltip/);
   assert.doesNotMatch(source, /class="community-note"/);
 });

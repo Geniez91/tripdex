@@ -241,12 +241,14 @@ test("Country Atlas selection is reconciled against the selected country city li
 test("Country Atlas components compile with full-width MapLibre composition", () => {
   for (const path of [
     "components/CountryAtlas.vue",
+    "components/CityPlaceExploration.vue",
     "components/CountryAtlasCityMarkers.vue",
     "components/community/CommunityCountryPanelContent.vue",
     "components/community/CommunityExplorer.vue",
     "components/maps/MapLibreGeographicMap.vue",
     "components/CountryAtlasExperience.vue",
     "components/WorldMap.vue",
+    "pages/countries/[countrySlug].vue",
   ]) {
     const source = readApp(path);
     const { descriptor, errors } = parse(source);
@@ -258,21 +260,30 @@ test("Country Atlas components compile with full-width MapLibre composition", ()
 
   const atlas = readApp("components/CountryAtlas.vue");
   const markers = readApp("components/CountryAtlasCityMarkers.vue");
-  assert.match(atlas, /@click="selectCity\(city\.id\)"/);
+  assert.match(atlas, /useCountryCities/);
+  assert.match(atlas, /<VAutocomplete/);
+  assert.match(atlas, /:items="catalogCities"/);
+  assert.match(atlas, /<CityPlaceExploration :city="selectedCity"/);
+  assert.match(atlas, /Explorer les villes/);
+  assert.doesNotMatch(atlas, /Villes prises en charge|country-atlas-list|v-for="city in atlasCities"/);
   assert.match(atlas, /MapLibreGeographicMap/);
   assert.match(atlas, /country-atlas/);
   assert.match(atlas, /@select-city="selectCity\(\$event\.id\)"/);
   assert.doesNotMatch(atlas, /<WorldMap|CountryAtlasCityMarkers/);
-  assert.match(atlas, /Aucune ville prise en charge/);
+  assert.match(atlas, /Mon exploration/);
   assert.match(atlas, /clamp\(560px, 74vh, 920px\)/);
   const experience = readApp("components/CountryAtlasExperience.vue");
   const panelContent = readApp("components/community/CommunityCountryPanelContent.vue");
   const countryRoute = readApp("pages/countries/[countrySlug].vue");
   assert.match(experience, /CommunityCountryPanelContent/);
+  assert.match(experience, /import CountryAtlas from/);
   assert.match(experience, /How are these data calculated\?/);
   assert.doesNotMatch(experience, /COUNTRY ATLAS/);
   assert.match(panelContent, /v-if="!page"/);
   assert.match(countryRoute, /NuxtLink to="\/"/);
+  assert.match(countryRoute, /CountryAtlasExperience v-if="country"/);
+  assert.match(countryRoute, /showError\(createError/);
+  assert.doesNotMatch(countryRoute, /throw createError|country!/);
   assert.match(markers, /Ville prise en charge/);
   assert.ok(markers.includes("Ville visit\\u00e9e"));
   assert.doesNotMatch(`${atlas}\n${markers}`, /completion|remaining|X\/Y/i);

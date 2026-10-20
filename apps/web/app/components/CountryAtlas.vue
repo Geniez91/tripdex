@@ -11,6 +11,7 @@ import {
 } from "~/services/countryAtlasCities";
 import { getWorldGeometry } from "~/services/api/geography";
 import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
+import CityPlaceExploration from "~/components/CityPlaceExploration.vue";
 
 const props = defineProps<{ country: Country | null }>();
 const config = useRuntimeConfig();
@@ -18,7 +19,11 @@ const api = useTripdexApi();
 const auth = useAuth();
 const countryId = computed<string | null>(() => props.country?.id ?? null);
 const authenticated = computed(() => auth.status.value === "authenticated");
-const { cities, loading, failed, reload } = useCountryAtlasMapCities(
+const { cities: mapCatalogCities, failed: mapCitiesFailed } = useCountryAtlasMapCities(
+  countryId,
+  config.public.apiBase,
+);
+const { cities: catalogCities, loading, failed, reload } = useCountryCities(
   countryId,
   config.public.apiBase,
 );
@@ -34,20 +39,18 @@ const {
   reload: reloadOwnerVisits,
 } = useCountryAtlasOwnerVisits(countryId, authenticated, api);
 const selectedCityId = ref<string | null>(null);
+const selectedCity = computed(() => catalogCities.value.find((city) => city.id === selectedCityId.value) ?? null);
 
 const atlasCities = computed(() =>
-  mergeCountryAtlasCities(cities.value, ownerVisits.value),
+  mergeCountryAtlasCities(mapCatalogCities.value, ownerVisits.value),
 );
 const mapCities = computed(() => atlasCities.value);
 
 watch(countryId, () => {
   selectedCityId.value = null;
 });
-watch(atlasCities, (nextCities) => {
-  selectedCityId.value = reconcileCountryAtlasSelection(
-    selectedCityId.value,
-    nextCities,
-  );
+watch(catalogCities, (nextCities) => {
+  if (!loading.value) selectedCityId.value = reconcileCountryAtlasSelection(selectedCityId.value, nextCities);
 });
 
 function selectCity(cityId: string): void {
@@ -57,9 +60,7 @@ function selectCity(cityId: string): void {
 
 <template>
   <section class="country-atlas" aria-live="polite">
-    <p v-if="!country" class="muted">
-      Choisissez un pays pour voir les villes prises en charge.
-    </p>
+    <p v-if="!country" class="muted">Choisissez un pays pour explorer ses villes.</p>
     <template v-else>
       <ClientOnly>
         <MapLibreGeographicMap
@@ -79,53 +80,46 @@ function selectCity(cityId: string): void {
           <template v-else>La carte prend forme…</template>
         </div>
       </ClientOnly>
-      <p v-if="loading" class="muted" role="status">
-        Chargement des villes prises en charge pour {{ country.name }}…
-      </p>
-      <div v-else-if="failed" class="feedback error" role="alert">
-        Impossible de charger les villes prises en charge.
-        <button class="text-button" type="button" @click="reload()">
-          Réessayer
-        </button>
-      </div>
-      <p v-else-if="!atlasCities.length" class="muted" role="status">
-        Aucune ville prise en charge n'est actuellement disponible pour
-        {{ country.name }}.
-      </p>
-      <template v-else>
-        <section v-if="authenticated" class="country-atlas-personal" aria-labelledby="my-exploration-title">
-          <h3 id="my-exploration-title">Mon exploration</h3>
-          <p v-if="ownerLoading" class="muted" role="status">
-            Chargement de vos villes visitées…
-          </p>
-          <p v-else-if="ownerFailed" class="muted" role="status">
-            Vos villes visitées ne sont pas disponibles pour le moment.
-            <button class="text-button" type="button" @click="reloadOwnerVisits()">Réessayer</button>
-          </p>
-          <p v-else-if="ownerVisits?.length" class="muted">
-            {{ ownerVisits.length === 1 ? "Une ville explicitement visitée est enregistrée ici." : ownerVisits.length + " villes explicitement visitées sont enregistrées ici." }}
-          </p>
-          <p v-else class="muted">Aucune ville explicitement visitée n'est encore enregistrée pour ce pays.</p>
-        </section>
-        <section class="country-atlas-cities" aria-labelledby="country-atlas-cities-title">
-          <h3 id="country-atlas-cities-title">Villes prises en charge</h3>
-          <ul class="country-atlas-list" aria-label="Villes prises en charge">
-            <li v-for="city in atlasCities" :key="city.id">
-              <button
-                type="button"
-                :class="{ selected: selectedCityId === city.id, visited: city.visitCount !== undefined }"
-                :aria-pressed="selectedCityId === city.id"
-                @click="selectCity(city.id)"
-              >
-                <span>{{ city.name }}</span>
-                <small v-if="city.visitCount !== undefined">
-                  Visitée{{ city.visitCount > 1 ? ` · ${city.visitCount} voyages` : "" }}
-                </small>
-              </button>
-            </li>
-          </ul>
-        </section>
-      </template>
+      <p v-if="mapCitiesFailed" class="muted" role="status">Les repères de villes sont momentanément indisponibles sur la carte.</p>
+      <section v-if="authenticated" class="country-atlas-personal" aria-labelledby="my-exploration-title">
+        <h3 id="my-exploration-title">Mon exploration</h3>
+        <p v-if="ownerLoading" class="muted" role="status">
+          Chargement de vos villes visitées…
+        </p>
+        <p v-else-if="ownerFailed" class="muted" role="status">
+          Vos villes visitées ne sont pas disponibles pour le moment.
+          <button class="text-button" type="button" @click="reloadOwnerVisits()">Réessayer</button>
+        </p>
+        <p v-else-if="ownerVisits?.length" class="muted">
+          {{ ownerVisits.length === 1 ? "Une ville explicitement visitée est enregistrée ici." : ownerVisits.length + " villes explicitement visitées sont enregistrées ici." }}
+        </p>
+        <p v-else class="muted">Aucune ville explicitement visitée n'est encore enregistrée pour ce pays.</p>
+      </section>
+      <section class="country-atlas-cities" aria-labelledby="country-atlas-cities-title">
+        <h3 id="country-atlas-cities-title">Explorer les villes</h3>
+        <p class="muted">Choisissez une ville pour découvrir ses lieux, sans l’ajouter à votre carnet.</p>
+        <p v-if="loading" class="muted" role="status">Chargement des villes de {{ country.name }}…</p>
+        <div v-else-if="failed" class="feedback error" role="alert">
+          Impossible de charger les villes.
+          <button class="text-button" type="button" @click="reload()">Réessayer</button>
+        </div>
+        <p v-else-if="!catalogCities.length" class="muted" role="status">Aucune ville disponible pour {{ country.name }}.</p>
+        <VAutocomplete
+          v-else
+          v-model="selectedCityId"
+          :items="catalogCities"
+          item-title="name"
+          item-value="id"
+          label="Rechercher une ville"
+          placeholder="Choisir une ville"
+          clearable
+          hide-details
+          density="comfortable"
+          variant="outlined"
+          class="country-city-selector"
+        />
+        <CityPlaceExploration :city="selectedCity" />
+      </section>
     </template>
   </section>
 </template>
@@ -146,33 +140,8 @@ function selectCity(cityId: string): void {
 .country-atlas-cities h3 {
   margin: 0 0 8px;
 }
-.country-atlas-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px;
-  padding: 0;
-  margin: 16px 0 0;
-  list-style: none;
-}
-.country-atlas-list button {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  text-align: left;
-  border: 1px solid rgb(var(--v-theme-outline));
-  background: rgb(var(--v-theme-surface));
-  border-radius: 7px;
-  padding: 10px;
-}
-.country-atlas-list button.selected {
-  border-color: rgb(var(--v-theme-primary));
-  box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), 0.15);
-}
-.country-atlas-list button.visited small {
-  color: rgb(var(--v-theme-primary));
-  font-weight: 650;
-}
+.country-atlas-cities .muted { margin: 8px 0 12px; }
+.country-city-selector { max-width: 420px; }
 @media (max-width: 600px) {
   .country-atlas-map-state { min-height: clamp(440px, 66svh, 640px); }
 }

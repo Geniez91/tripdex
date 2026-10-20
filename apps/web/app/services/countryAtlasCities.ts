@@ -19,7 +19,7 @@ export function mergeCountryAtlasCities(
 
 export function reconcileCountryAtlasSelection(
   selectedCityId: string | null,
-  cities: ICountryAtlasCity[],
+  cities: readonly Pick<ICityMapResponse, "id">[],
 ): string | null {
   return selectedCityId && cities.some((city) => city.id === selectedCityId)
     ? selectedCityId

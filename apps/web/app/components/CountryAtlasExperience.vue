@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { Country } from "~/types/tripdex";
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
+import CountryAtlas from "~/components/CountryAtlas.vue";
 import CommunityCountryPanelContent from "~/components/community/CommunityCountryPanelContent.vue";
 import { getCommunityCountryExplorer } from "~/services/api/community";
 
 const props = defineProps<{ country: Country }>();
 const config = useRuntimeConfig();
+const clientReady = ref(false);
+onMounted(() => { clientReady.value = true; });
 const { data: communityDetail, status: communityStatus } = await useAsyncData(
   `country-atlas-community-${props.country.iso3}`,
   () => getCommunityCountryExplorer(config.public.apiBase, props.country.iso3),
@@ -20,7 +23,7 @@ const { data: communityDetail, status: communityStatus } = await useAsyncData(
         <CountryFlag :iso2="country.iso2" :name="country.name" />
         {{ country.name }}
       </h2>
-      <p>Explore canonical cities and community travel information.</p>
+      <p>Découvrez les villes et les lieux de ce pays.</p>
     </header>
     <CountryAtlas :country="country" />
     <section class="country-atlas-community" aria-label="Community">
@@ -29,8 +32,8 @@ const { data: communityDetail, status: communityStatus } = await useAsyncData(
         page
         :country="country"
         :detail="communityDetail ?? null"
-        :loading="communityStatus === 'pending'"
-        :failed="communityStatus === 'error'"
+        :loading="clientReady && communityStatus === 'pending'"
+        :failed="clientReady && communityStatus === 'error'"
       />
       <details class="community-methodology">
         <summary>How are these data calculated?</summary>

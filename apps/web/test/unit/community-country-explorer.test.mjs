@@ -156,12 +156,11 @@ test('country panel close action is accessible and emits close without owning ma
   } finally { h.app.unmount(); }
 });
 
-test('Community Explorer click state opens panel, requests detail once and preserves Country Focus on close', async () => {
-  let detailRequests = 0;
+test('Community Explorer keeps country map context independent of city browsing', async () => {
   const source = readFileSync(new URL('../../app/components/community/CommunityExplorer.vue', import.meta.url), 'utf8');
   const { descriptor } = parse(source);
   const script = descriptor.scriptSetup.content.replace(/import[\s\S]*?from\s+["'][^"']+["'];/g, '');
-  const exposed = ts.transpileModule(`(async () => { ${script}\n return { selectCountry, selectMapCountry, closeCountryPanel, setHoveredCountry, selectedCountryId, selectedIso3, panelIso3, hoveredIso3, panelDetail }; })()`, {
+  const exposed = ts.transpileModule(`(async () => { ${script}\n return { selectCountry, selectMapCountry, returnToWorld, setHoveredCountry, selectedCountryId, selectedIso3, hoveredIso3, selectedCity }; })()`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const componentProps = Vue.reactive({ countries: [country], revision: 0, selectedCountryIso3: null });
@@ -182,7 +181,6 @@ test('Community Explorer click state opens panel, requests detail once and prese
             status: Vue.ref('success'), error: Vue.ref(null), refresh: async () => {} };
     },
     getCommunityStatistics: async () => ({ year: 2026, asOfDate: '2026-09-13', countries: [statistics] }),
-    getCommunityCountryExplorer: async () => { detailRequests++; return detail; },
     getCountryMemories: async () => [],
     communityAppearances: () => ({}), isCommunityYear: value => value > 0, selectedFlows: () => [],
     onBeforeUnmount: () => {},
@@ -191,7 +189,6 @@ test('Community Explorer click state opens panel, requests detail once and prese
   try {
     state.setHoveredCountry('JPN', null);
     assert.equal(state.hoveredIso3.value, 'JPN');
-    assert.equal(detailRequests, 0);
     state.selectCountry('JPN');
     await Vue.nextTick();
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -199,12 +196,12 @@ test('Community Explorer click state opens panel, requests detail once and prese
     assert.equal(state.selectedCountryId.value, 'jpn-id');
     state.selectMapCountry('jpn-id');
     assert.equal(state.selectedIso3.value, 'JPN');
-    assert.equal(state.panelIso3.value, 'JPN');
-    assert.equal(state.panelDetail.value, detail);
-    assert.equal(detailRequests, 1);
-    state.closeCountryPanel();
-    assert.equal(state.panelIso3.value, null);
+    state.selectedCity.value = { id: 'osaka', countryId: 'jpn-id', name: 'Osaka', slug: 'osaka', mapTier: 'major' };
     assert.equal(state.selectedIso3.value, 'JPN');
+    state.returnToWorld();
+    assert.equal(state.selectedIso3.value, null);
+    assert.equal(state.selectedCity.value, null);
+    assert.doesNotMatch(source, /getCommunityCountryExplorer|panelDetail|panelIso3/);
   } finally { scope.stop(); }
 });
 
