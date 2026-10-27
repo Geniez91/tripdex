@@ -3,9 +3,9 @@ import { CitiesService } from './cities.service.js';
 import type { ICityRepositoryPort } from './types/city-repository.port.js';
 
 const mapCities = [
-  { id: 'a5649e5d-6edb-4fc4-8d03-af1e38cc7524', countryId: 'country-ad', name: 'Andorra la Vella', slug: 'andorra-la-vella', latitude: 42.50779, longitude: 1.52109 },
-  { id: '16355450-8c32-4c75-8b67-95b52e16c6a3', countryId: 'country-ae', name: 'Ajman', slug: 'ajman', latitude: 25.40177, longitude: 55.47878 },
-  { id: '8c967894-86f6-4b4c-864c-7914c4e28026', countryId: 'country-ae', name: 'Al Sajaah', slug: 'al-sajaah', latitude: 25.31532, longitude: 55.63211 },
+  { id: 'a5649e5d-6edb-4fc4-8d03-af1e38cc7524', countryId: 'country-ad', name: 'Andorra la Vella', slug: 'andorra-la-vella', latitude: 42.50779, longitude: 1.52109, wikidataId: 'Q1863' },
+  { id: '16355450-8c32-4c75-8b67-95b52e16c6a3', countryId: 'country-ae', name: 'Ajman', slug: 'ajman', latitude: 25.40177, longitude: 55.47878, wikidataId: 'Q530171' },
+  { id: '8c967894-86f6-4b4c-864c-7914c4e28026', countryId: 'country-ae', name: 'Al Sajaah', slug: 'al-sajaah', latitude: 25.31532, longitude: 55.63211, wikidataId: null },
 ];
 
 describe('CitiesService', () => {
@@ -17,11 +17,12 @@ describe('CitiesService', () => {
     findAllForMap.mockResolvedValue(mapCities);
     const service = new CitiesService({ findAll, findAllForCountry, findAllByCountryAndQuery, findAllForMap });
 
-    await expect(service.listForMap()).resolves.toEqual([
-      { ...mapCities[0], mapTier: 'major' },
-      { ...mapCities[1], mapTier: 'regional' },
-      { ...mapCities[2], mapTier: 'local' },
-    ]);
+    const mapResponse = await service.listForMap();
+    expect(mapResponse).toEqual(mapCities.map(({ wikidataId: _wikidataId, ...city }, index) => ({
+      ...city,
+      mapTier: ['major', 'regional', 'local'][index],
+    })));
+    expect(mapResponse[0]).not.toHaveProperty('wikidataId');
     expect(findAllForMap).toHaveBeenCalledWith(undefined);
     expect(findAll).not.toHaveBeenCalled();
   });
@@ -34,8 +35,9 @@ describe('CitiesService', () => {
     findAllForMap.mockResolvedValue([mapCities[1]]);
     const service = new CitiesService({ findAll, findAllForCountry, findAllByCountryAndQuery, findAllForMap });
 
+    const { wikidataId: _wikidataId, ...city } = mapCities[1];
     await expect(service.listForMap('country-ae')).resolves.toEqual([
-      { ...mapCities[1], mapTier: 'regional' },
+      { ...city, mapTier: 'regional' },
     ]);
     expect(findAllForMap).toHaveBeenCalledWith('country-ae');
     expect(findAll).not.toHaveBeenCalled();

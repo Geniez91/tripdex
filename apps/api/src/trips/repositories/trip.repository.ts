@@ -216,17 +216,33 @@ export class TripRepository {
     countryId: string,
   ): Promise<IVisitedCityRecord[]> {
     const plan = this.database.client.raw.sql`
-      SELECT trip_city."cityId" AS "cityId", COUNT(DISTINCT trip.id) AS "visitCount"
+      SELECT
+        city."id" AS "id",
+        city."id" AS "cityId",
+        city."countryId" AS "countryId",
+        city."name" AS "name",
+        city."slug" AS "slug",
+        city."latitude" AS "latitude",
+        city."longitude" AS "longitude",
+        city."wikidataId" AS "wikidataId",
+        COUNT(DISTINCT trip.id) AS "visitCount"
       FROM public."tripCity" trip_city
       INNER JOIN public.trip trip ON trip.id = trip_city."tripId"
       INNER JOIN public.city city ON city.id = trip_city."cityId"
       WHERE trip."userId" = ${userId}
         AND city."countryId" = ${countryId}
-      GROUP BY trip_city."cityId"
-      ORDER BY trip_city."cityId" ASC
+      GROUP BY city."id"
+      ORDER BY city."id" ASC
     `
       .returnsRow({
+        id: 'pg/text@1',
         cityId: 'pg/text@1',
+        countryId: 'pg/text@1',
+        name: 'pg/text@1',
+        slug: 'pg/text@1',
+        latitude: 'pg/float8@1',
+        longitude: 'pg/float8@1',
+        wikidataId: { codecId: 'pg/text@1', nullable: true },
         visitCount: 'pg/int8number@1',
       })
       .build();

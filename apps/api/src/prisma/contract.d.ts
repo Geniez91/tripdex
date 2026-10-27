@@ -33,7 +33,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'18790acf8b492746e4692c438a1d5230ea36153f2c4183a4416b633252aea77f'>;
+  StorageHashBase<'8389cf35be3192cdf30ed265fcd787ee6cd50584d8b09fe913536ede89cb9f65'>;
 export type ExecutionHash =
   ExecutionHashBase<'0a8c8542e7586f87c44beef8e9428849b9d757aea41bf77b875df85725612170'>;
 export type ProfileHash =
@@ -248,6 +248,7 @@ export type FieldOutputTypes = {
       readonly slug: CodecTypes['pg/text@1']['output'];
       readonly latitude: CodecTypes['pg/float8@1']['output'];
       readonly longitude: CodecTypes['pg/float8@1']['output'];
+      readonly wikidataId: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
     };
@@ -354,6 +355,7 @@ export type FieldInputTypes = {
       readonly slug: CodecTypes['pg/text@1']['input'];
       readonly latitude: CodecTypes['pg/float8@1']['input'];
       readonly longitude: CodecTypes['pg/float8@1']['input'];
+      readonly wikidataId: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
     };
@@ -462,6 +464,7 @@ export type StorageColumnTypes = {
       readonly name: CodecTypes['pg/text@1']['output'];
       readonly slug: CodecTypes['pg/text@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
+      readonly wikidataId: CodecTypes['pg/text@1']['output'] | null;
     };
     readonly country: {
       readonly continentCode: CodecTypes['pg/text@1']['output'];
@@ -568,6 +571,7 @@ export type StorageColumnInputTypes = {
       readonly name: CodecTypes['pg/text@1']['input'];
       readonly slug: CodecTypes['pg/text@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
+      readonly wikidataId: CodecTypes['pg/text@1']['input'] | null;
     };
     readonly country: {
       readonly continentCode: CodecTypes['pg/text@1']['input'];
@@ -712,6 +716,11 @@ type ContractBase = Omit<
                   readonly nativeType: 'float8';
                   readonly codecId: 'pg/float8@1';
                   readonly nullable: false;
+                };
+                readonly wikidataId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                 };
                 readonly createdAt: {
                   readonly nativeType: 'timestamptz';
@@ -1695,6 +1704,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
               };
+              readonly wikidataId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1755,6 +1768,7 @@ type ContractBase = Omit<
                 readonly slug: { readonly column: 'slug' };
                 readonly latitude: { readonly column: 'latitude' };
                 readonly longitude: { readonly column: 'longitude' };
+                readonly wikidataId: { readonly column: 'wikidataId' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };

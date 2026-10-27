@@ -10,6 +10,7 @@ describe('CityMapper', () => {
       slug: 'tokyo',
       latitude: 35.6762,
       longitude: 139.6503,
+      wikidataId: 'Q1490',
     };
 
     // Act

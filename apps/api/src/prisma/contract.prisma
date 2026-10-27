@@ -41,6 +41,7 @@ model City {
   slug      String
   latitude  Float
   longitude Float
+  wikidataId String?
 
   country   Country    @relation(fields: [countryId], references: [id])
   tripCities TripCity[]
@@ -52,6 +53,7 @@ model City {
   @@unique([countryId, slug])
   @@unique([id, countryId])
   @@index([countryId])
+  @@check(expression: "\"wikidataId\" IS NULL OR \"wikidataId\" ~ '^Q[0-9]+$'", name: "city_wikidata_id_format")
 }
 
 model Place {

@@ -46,6 +46,7 @@ describe('TripsService places', () => {
     findCityIds: jest.fn(),
     findPlaceIds: jest.fn(),
     findOwned: jest.fn(),
+    findVisitedCities: jest.fn<TripRepository['findVisitedCities']>(),
     addPlace: jest.fn(),
     removePlace: jest.fn(),
   };
@@ -103,6 +104,7 @@ describe('TripsService places', () => {
     });
     covers.readUrl.mockResolvedValue(null);
     wikimedia.resolve.mockResolvedValue(new Map());
+    trips.findVisitedCities.mockResolvedValue([]);
   });
 
   const input = {
@@ -116,6 +118,47 @@ describe('TripsService places', () => {
     review: null,
     visibility: 'private' as const,
   };
+
+  it('enriches explicit visited cities from persisted QIDs in one deduplicated batch', async () => {
+    const image = {
+      thumbnailUrl: 'https://upload.wikimedia.org/miami.jpg',
+      attributionUrl: 'https://commons.wikimedia.org/wiki/File:Miami.jpg',
+      attributionText: 'Author - CC BY-SA 4.0',
+    };
+    trips.findVisitedCities.mockResolvedValue([
+      { ...city, cityId: city.id, visitCount: 2, wikidataId: 'Q8652' },
+      { ...city, id: 'city-other', cityId: 'city-other', name: 'Other', visitCount: 1, wikidataId: 'Q8652' },
+      { ...city, id: 'city-no-qid', cityId: 'city-no-qid', name: 'No QID', visitCount: 1, wikidataId: null },
+    ]);
+    wikimedia.resolve.mockResolvedValue(new Map([['Q8652', image]]));
+
+    const result = await service.visitedCities('owner', country.id);
+
+    expect(trips.findVisitedCities).toHaveBeenCalledWith('owner', country.id);
+    expect(wikimedia.resolve).toHaveBeenCalledTimes(1);
+    expect(wikimedia.resolve).toHaveBeenCalledWith(['Q8652']);
+    expect(result.visitedCities).toMatchObject([
+      { cityId: city.id, visitCount: 2, city: { wikidataId: 'Q8652' }, image },
+      { cityId: 'city-other', visitCount: 1, image },
+      { cityId: 'city-no-qid', visitCount: 1, city: { wikidataId: null } },
+    ]);
+    expect(result.visitedCities[2]).not.toHaveProperty('image');
+  });
+
+  it('keeps every explicit visit when Wikimedia has no image or fails', async () => {
+    trips.findVisitedCities.mockResolvedValue([
+      { ...city, cityId: city.id, visitCount: 1, wikidataId: 'Q8652' },
+    ]);
+
+    const missing = await service.visitedCities('owner', country.id);
+    expect(missing.visitedCities).toHaveLength(1);
+    expect(missing.visitedCities[0]).not.toHaveProperty('image');
+
+    wikimedia.resolve.mockRejectedValue(new Error('Wikimedia unavailable'));
+    const unavailable = await service.visitedCities('owner', country.id);
+    expect(unavailable.visitedCities).toHaveLength(1);
+    expect(unavailable.visitedCities[0]).not.toHaveProperty('image');
+  });
 
   it('records a canonical Place without inferring a TripCity and returns it to the owner', async () => {
     const result = await service.create('owner', input);

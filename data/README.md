@@ -79,6 +79,19 @@ separate concepts, so no country is assigned by approximate name matching.
 
 ## City identity materialization
 
+Canonical Wikidata QIDs live only in `apps/api/src/prisma/data/cities.json`.
+The seed synchronizes the nullable `wikidataId` field without changing City IDs
+or TripCity links. `geography-sources.json` records provenance and the reviewed
+Barcelona exception, not a separate runtime mapping. Missing identities stay null.
+
+Run `node scripts/verify-city-wikidata-identities.mjs` from the repository root
+to audit existing QIDs against live Wikidata in read-only batches of 50. The
+audit requires an exact non-deprecated P1566 GeoNames ID; the reviewed Barcelona
+exception instead requires the exact label, Spanish country and coordinates.
+It never discovers identities, writes the catalog or accesses the database.
+Runtime rendering uses only persisted QIDs and the existing Wikimedia photo
+resolver; no GeoNames or city-name lookup occurs during page rendering.
+
 `cities.json` is the authoritative registry for published TripDex City IDs and
 country-scoped slugs. New GeoNames-backed candidates receive an opaque UUID only
 when a reviewed publication result is written into that catalog. The UUID is not

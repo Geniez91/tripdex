@@ -16,6 +16,8 @@ describe('TripRepository visited cities', () => {
       expect(statement).toContain('public."tripCity"');
       expect(statement).toContain('trip."userId"');
       expect(statement).toContain('city."countryId"');
+      expect(statement).toContain('city."wikidataId"');
+      expect(statement).toContain('GROUP BY city."id"');
       expect(statement).not.toContain('trip.visibility');
       expect(statement).not.toContain('"tripCountry"');
       expect(statement).not.toContain('residence');

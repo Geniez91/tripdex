@@ -2,6 +2,7 @@ import type { ICityMapResponse } from "~/types/interfaces/city-map";
 import type { City } from "~/types/tripdex";
 import type {
   ICountryAtlasCity,
+  IVisitedCityCard,
   IVisitedCityFact,
 } from "~/types/interfaces/city-exploration";
 
@@ -30,10 +31,14 @@ export function reconcileCountryAtlasSelection(
 export function visitedCountryCityCards(
   visitedCities: IVisitedCityFact[] | null,
   catalogCities: readonly Pick<City, "id" | "name">[],
-): { id: string; name: string | null }[] {
+): IVisitedCityCard[] {
   const namesById = new Map(catalogCities.map((city) => [city.id, city.name]));
   return (visitedCities ?? [])
-    .map(({ cityId }) => ({ id: cityId, name: namesById.get(cityId) ?? null }))
+    .map(({ cityId, city, image }) => ({
+      id: cityId,
+      name: city?.name ?? namesById.get(cityId) ?? null,
+      ...(image ? { image } : {}),
+    }))
     .sort((left, right) => {
       if (left.name === null) return right.name === null ? left.id.localeCompare(right.id) : 1;
       if (right.name === null) return -1;

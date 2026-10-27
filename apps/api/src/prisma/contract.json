@@ -142,6 +142,13 @@
                   "codecId": "pg/timestamptz-string@1",
                   "kind": "scalar"
                 }
+              },
+              "wikidataId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -218,6 +225,9 @@
                 },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "wikidataId": {
+                  "column": "wikidataId"
                 }
               },
               "namespaceId": "public",
@@ -1502,6 +1512,13 @@
         "entries": {
           "table": {
             "city": {
+              "checks": [
+                {
+                  "expression": "\"wikidataId\" IS NULL OR \"wikidataId\" ~ '^Q[0-9]+$'",
+                  "name": "city_wikidata_id_format_b0648086",
+                  "prefix": "city_wikidata_id_format"
+                }
+              ],
               "columns": {
                 "countryId": {
                   "codecId": "pg/text@1",
@@ -1546,6 +1563,11 @@
                   "codecId": "pg/timestamptz-string@1",
                   "nativeType": "timestamptz",
                   "nullable": false
+                },
+                "wikidataId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -2777,7 +2799,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "18790acf8b492746e4692c438a1d5230ea36153f2c4183a4416b633252aea77f"
+    "storageHash": "8389cf35be3192cdf30ed265fcd787ee6cd50584d8b09fe913536ede89cb9f65"
   },
   "execution": {
     "executionHash": "0a8c8542e7586f87c44beef8e9428849b9d757aea41bf77b875df85725612170",

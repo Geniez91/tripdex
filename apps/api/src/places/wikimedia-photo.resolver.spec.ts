@@ -46,6 +46,33 @@ describe('WikimediaPhotoResolver', () => {
     await expect(new WikimediaPhotoResolver().resolve(['Q2'])).resolves.toEqual(new Map());
   });
 
+  it.each([3, 10, 20])('resolves %i city QIDs with one Wikidata request and one Commons request', async (count) => {
+    const qids = Array.from({ length: count }, (_, index) => `Q${index + 1}`);
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        entities: Object.fromEntries(qids.map((qid) => [qid, {
+          claims: { P18: [{ mainsnak: { datavalue: { value: `${qid}.jpg` } } }] },
+        }])),
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        query: { pages: Object.fromEntries(qids.map((qid) => [qid, {
+          title: `File:${qid}.jpg`,
+          imageinfo: [{
+            thumburl: `https://upload.wikimedia.org/${qid}.jpg`,
+            descriptionurl: `https://commons.wikimedia.org/wiki/File:${qid}.jpg`,
+            extmetadata: { Artist: { value: 'Author' }, LicenseShortName: { value: 'CC BY-SA 4.0' } },
+          }],
+        }])) },
+      }), { status: 200 }));
+
+    const images = await new WikimediaPhotoResolver().resolve([...qids, qids[0]]);
+
+    expect(images.size).toBe(count);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new URL(String(fetchMock.mock.calls[0]?.[0])).searchParams.get('ids')).toBe(qids.join('|'));
+    expect(new URL(String(fetchMock.mock.calls[1]?.[0])).searchParams.get('titles')).toBe(qids.map((qid) => `File:${qid}.jpg`).join('|'));
+  });
+
   it('returns the preferred French Wikidata description without requiring an image', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
       entities: { Q48435: { descriptions: { fr: { value: 'Basilique monumentale de Barcelone.' } } } },

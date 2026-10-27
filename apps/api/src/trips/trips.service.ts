@@ -14,7 +14,8 @@ import type {
   ICountryResponseDto,
   ITripResponseDto,
 } from './dto/trip-response.dto.js';
-import type { IVisitedCitiesResponseDto } from './dto/visited-city-response.dto.js';
+import type { IVisitedCitiesResponseDto, IVisitedCityResponseDto } from './dto/visited-city-response.dto.js';
+import { CityMapper } from '../cities/mappers/city.mapper.js';
 import { TripMapper } from './mappers/trip.mapper.js';
 import { TripRepository } from './repositories/trip.repository.js';
 import type { IPlaceRecord, ITripRecord } from './types/trip-records.js';
@@ -142,7 +143,22 @@ export class TripsService {
     countryId: string,
   ): Promise<IVisitedCitiesResponseDto> {
     const visitedCities = await this.trips.findVisitedCities(userId, countryId);
-    return { countryId, visitedCities };
+    const qids = [...new Set(visitedCities.flatMap((city) => city.wikidataId ? [city.wikidataId] : []))];
+    let images = new Map<string, IPlaceImage>();
+    try {
+      images = await this.wikimedia.resolve(qids);
+    } catch {
+      images = new Map();
+    }
+    const response: IVisitedCityResponseDto[] = visitedCities.map((city) => ({
+      cityId: city.cityId,
+      visitCount: city.visitCount,
+      city: CityMapper.toResponse(city),
+      ...(city.wikidataId && images.get(city.wikidataId)
+        ? { image: images.get(city.wikidataId) }
+        : {}),
+    }));
+    return { countryId, visitedCities: response };
   }
 
   private async ownedTrip(userId: string, tripId: string): Promise<ITripRecord> {

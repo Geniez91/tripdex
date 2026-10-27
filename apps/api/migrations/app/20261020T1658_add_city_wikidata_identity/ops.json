@@ -1,0 +1,86 @@
+[
+  {
+    "id": "column.public.city.wikidataId",
+    "label": "Add column \"wikidataId\" to \"city\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "wikidataId",
+        "table": "city"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"wikidataId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "city",
+          "wikidataId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"wikidataId\"",
+        "sql": "ALTER TABLE \"public\".\"city\" ADD COLUMN \"wikidataId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"wikidataId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "city",
+          "wikidataId"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.city.city_wikidata_id_format_b0648086",
+    "label": "Add check constraint \"city_wikidata_id_format_b0648086\" on \"city\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "city_wikidata_id_format_b0648086",
+        "table": "city"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"city_wikidata_id_format_b0648086\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "city_wikidata_id_format_b0648086",
+          "public",
+          "\"public\".\"city\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"city_wikidata_id_format_b0648086\"",
+        "sql": "ALTER TABLE \"public\".\"city\" ADD CONSTRAINT \"city_wikidata_id_format_b0648086\" CHECK (\"wikidataId\" IS NULL OR \"wikidataId\" ~ '^Q[0-9]+$')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"city_wikidata_id_format_b0648086\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "city_wikidata_id_format_b0648086",
+          "public",
+          "\"public\".\"city\""
+        ]
+      }
+    ]
+  }
+]

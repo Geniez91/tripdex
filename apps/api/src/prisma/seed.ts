@@ -49,7 +49,8 @@ function validateCities(): void {
       city.latitude < -90 ||
       city.latitude > 90 ||
       city.longitude < -180 ||
-      city.longitude > 180
+      city.longitude > 180 ||
+      (city.wikidataId !== null && city.wikidataId !== undefined && !/^Q\d+$/.test(city.wikidataId))
     ) {
       throw new Error(`Invalid city record: ${city.id}`);
     }
@@ -61,13 +62,14 @@ async function seed(): Promise<void> {
   validateCities();
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
   const cityCatalogJson = JSON.stringify(
-    cities.map(({ id, iso2, name, slug, latitude, longitude }) => ({
+    cities.map(({ id, iso2, name, slug, latitude, longitude, wikidataId }) => ({
       id,
       iso2,
       name,
       slug,
       latitude,
       longitude,
+      wikidataId: wikidataId ?? null,
     })),
   );
   await db.transaction(async (tx) => {
@@ -84,7 +86,7 @@ async function seed(): Promise<void> {
       });
     }
     const citySeedPlan = db.raw.sql`
-      INSERT INTO "city" ("id", "countryId", "name", "slug", "latitude", "longitude", "createdAt", "updatedAt")
+      INSERT INTO "city" ("id", "countryId", "name", "slug", "latitude", "longitude", "wikidataId", "createdAt", "updatedAt")
       SELECT
         catalog."id",
         country."id",
@@ -92,6 +94,7 @@ async function seed(): Promise<void> {
         catalog."slug",
         catalog."latitude",
         catalog."longitude",
+        catalog."wikidataId",
         now(),
         now()
       FROM jsonb_to_recordset(${cityCatalogJson}::jsonb) AS catalog(
@@ -100,7 +103,8 @@ async function seed(): Promise<void> {
         "name" text,
         "slug" text,
         "latitude" double precision,
-        "longitude" double precision
+        "longitude" double precision,
+        "wikidataId" text
       )
       INNER JOIN "country" AS country ON country."iso2" = catalog."iso2"
       ON CONFLICT ("id") DO UPDATE
@@ -108,6 +112,7 @@ async function seed(): Promise<void> {
         "name" = EXCLUDED."name",
         "latitude" = EXCLUDED."latitude",
         "longitude" = EXCLUDED."longitude",
+        "wikidataId" = EXCLUDED."wikidataId",
         "updatedAt" = now()
     `.affectedCount().build();
     await tx.execute(citySeedPlan);

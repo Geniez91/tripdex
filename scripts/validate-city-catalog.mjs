@@ -54,6 +54,7 @@ export function validateCityCatalog({
     ensure(Number.isFinite(city.latitude) && city.latitude >= -90 && city.latitude <= 90, `Invalid city latitude: ${city.id}.`);
     ensure(Number.isFinite(city.longitude) && city.longitude >= -180 && city.longitude <= 180, `Invalid city longitude: ${city.id}.`);
     ensure(Number.isInteger(city.geonamesId) && city.geonamesId > 0, `Invalid GeoNames id: ${city.id}.`);
+    ensure(city.wikidataId == null || (typeof city.wikidataId === "string" && /^Q[0-9]+$/.test(city.wikidataId)), `Invalid Wikidata id: ${city.id}.`);
     ensure(!geonamesIds.has(city.geonamesId), `Duplicate GeoNames id: ${city.geonamesId}.`);
     geonamesIds.add(city.geonamesId);
     ensure(["national-capital", "legacy-non-capital", "conservative-publication"].includes(city.catalogReason), `Invalid catalog reason: ${city.id}.`);

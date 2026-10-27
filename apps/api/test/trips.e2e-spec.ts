@@ -74,7 +74,7 @@ describe('Milestone HTTP contract', () => {
     visited.mockResolvedValue([country]);
     visitedCities.mockResolvedValue({
       countryId: country.id,
-      visitedCities: [{ cityId: 'city-tokyo', visitCount: 2 }],
+      visitedCities: [{ cityId: 'city-tokyo', visitCount: 2, city: { id: 'city-tokyo', countryId: country.id, name: 'Tokyo', slug: 'tokyo', latitude: 35.6762, longitude: 139.6503, wikidataId: 'Q1490' } }],
     });
     create.mockResolvedValue({
       id: 'new-trip',
@@ -197,7 +197,7 @@ describe('Milestone HTTP contract', () => {
       .set('Authorization', 'Bearer test-token')
       .query({ countryId: country.id })
       .expect(200)
-      .expect({ countryId: country.id, visitedCities: [{ cityId: 'city-tokyo', visitCount: 2 }] });
+      .expect({ countryId: country.id, visitedCities: [{ cityId: 'city-tokyo', visitCount: 2, city: { id: 'city-tokyo', countryId: country.id, name: 'Tokyo', slug: 'tokyo', latitude: 35.6762, longitude: 139.6503, wikidataId: 'Q1490' } }] });
     expect(visitedCities).toHaveBeenCalledWith('current-user', country.id);
   });
   it('rejects owner city visits without a country scope', async () => {

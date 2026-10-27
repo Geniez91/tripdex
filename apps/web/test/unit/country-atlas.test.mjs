@@ -246,17 +246,19 @@ test("visited city cards use only explicit TripCity facts and retain missing-nam
     { id: "city-san-francisco", name: "San Francisco" },
   ];
   const visits = [
-    { cityId: "city-san-francisco", visitCount: 2 },
+    { cityId: "city-san-francisco", visitCount: 2, city: { id: "city-san-francisco", name: "San Francisco" }, image: { thumbnailUrl: "https://upload.wikimedia.org/sf.jpg", attributionUrl: "https://commons.wikimedia.org/wiki/File:SF.jpg", attributionText: "Author - CC BY-SA" } },
     { cityId: "city-new-york", visitCount: 1 },
-    { cityId: "city-unavailable", visitCount: 1 },
+    { cityId: "city-unavailable", visitCount: 1, city: { id: "city-unavailable", name: "Unavailable" } },
+    { cityId: "city-no-name", visitCount: 1 },
   ];
 
   assert.deepEqual(
     JSON.parse(JSON.stringify(atlas.visitedCountryCityCards(visits, cities))),
     [
       { id: "city-new-york", name: "New York" },
-      { id: "city-san-francisco", name: "San Francisco" },
-      { id: "city-unavailable", name: null },
+      { id: "city-san-francisco", name: "San Francisco", image: visits[0].image },
+      { id: "city-unavailable", name: "Unavailable" },
+      { id: "city-no-name", name: null },
     ],
   );
   assert.deepEqual(Array.from(atlas.visitedCountryCityCards(null, cities)), []);
@@ -335,6 +337,14 @@ test("Country Atlas components compile with full-width MapLibre composition", ()
   assert.match(atlas, /ownerVisits\.length === 1 \? "ville visitée" : "villes visitées"/);
   assert.match(atlas, /v-for="city in visitedCityCards"/);
   assert.match(atlas, /mdi-check/);
+  assert.match(atlas, /v-if="city\.image && !failedCityImages\[city\.id\]"/);
+  assert.match(atlas, /:src="city\.image\.thumbnailUrl"/);
+  assert.match(atlas, /@error="markCityImageFailed\(city\.id\)"/);
+  assert.match(atlas, /<VIcon v-else icon="mdi-city-variant-outline"/);
+  assert.match(atlas, /object-fit: cover/);
+  assert.match(atlas, /:href="city\.image\.attributionUrl"/);
+  assert.match(atlas, /\{\{ city\.image\.attributionText \}\}/);
+  assert.match(atlas, /\.visited-city-check[^}]+top: 8px/);
   assert.match(atlas, /city\.name \?\? "Ville visitée"/);
   assert.match(atlas, /@click="openVisitedCity\(city\.id\)"/);
   assert.match(atlas, /Aucune ville explicitement visitée/);

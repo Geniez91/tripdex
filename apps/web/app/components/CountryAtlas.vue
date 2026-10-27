@@ -42,6 +42,7 @@ const {
 const selectedCityId = ref<string | null>(null);
 const selectedCity = computed(() => catalogCities.value.find((city) => city.id === selectedCityId.value) ?? null);
 const visitedCityCards = computed(() => visitedCountryCityCards(ownerVisits.value, catalogCities.value));
+const failedCityImages = ref<Record<string, boolean>>({});
 const cityExplorer = ref<HTMLElement | null>(null);
 
 const atlasCities = computed(() =>
@@ -51,6 +52,7 @@ const mapCities = computed(() => atlasCities.value);
 
 watch(countryId, () => {
   selectedCityId.value = null;
+  failedCityImages.value = {};
 });
 watch(catalogCities, (nextCities) => {
   if (!loading.value) selectedCityId.value = reconcileCountryAtlasSelection(selectedCityId.value, nextCities);
@@ -58,6 +60,10 @@ watch(catalogCities, (nextCities) => {
 
 function selectCity(cityId: string): void {
   selectedCityId.value = cityId;
+}
+
+function markCityImageFailed(cityId: string): void {
+  failedCityImages.value[cityId] = true;
 }
 
 async function openVisitedCity(cityId: string): Promise<void> {
@@ -112,11 +118,27 @@ async function openVisitedCity(cityId: string): Promise<void> {
                 @click="openVisitedCity(city.id)"
               >
                 <span class="visited-city-visual" aria-hidden="true">
-                  <VIcon icon="mdi-city-variant-outline" size="38" />
+                  <img
+                    v-if="city.image && !failedCityImages[city.id]"
+                    class="visited-city-photo"
+                    :src="city.image.thumbnailUrl"
+                    alt=""
+                    loading="lazy"
+                    @error="markCityImageFailed(city.id)"
+                  >
+                  <VIcon v-else icon="mdi-city-variant-outline" size="38" />
                   <span class="visited-city-check"><VIcon icon="mdi-check" size="19" /></span>
                 </span>
                 <span class="visited-city-name">{{ city.name ?? "Ville visitée" }}</span>
               </button>
+              <a
+                v-if="city.image && !failedCityImages[city.id]"
+                class="visited-city-attribution"
+                :href="city.image.attributionUrl"
+                :title="city.image.attributionText"
+                target="_blank"
+                rel="noreferrer"
+              >{{ city.image.attributionText }}</a>
             </li>
           </ul>
         </template>
@@ -175,9 +197,12 @@ async function openVisitedCity(cityId: string): Promise<void> {
 .visited-city-card:disabled { cursor: default; }
 .visited-city-card:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 3px; border-radius: 8px; }
 .visited-city-visual { position: relative; display: grid; height: 108px; place-items: center; border-radius: 9px; background: linear-gradient(145deg, rgba(var(--v-theme-primary), 0.11), rgba(var(--v-theme-primary), 0.04)); color: rgb(var(--v-theme-primary)); }
-.visited-city-check { position: absolute; right: 8px; bottom: 8px; display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid rgb(var(--v-theme-surface)); border-radius: 50%; background: #6d9479; color: white; }
+.visited-city-photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.visited-city-check { position: absolute; z-index: 1; right: 8px; top: 8px; display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid rgb(var(--v-theme-surface)); border-radius: 50%; background: #6d9479; color: white; }
+.visited-city-attribution { display: block; max-width: 168px; margin-top: 5px; overflow: hidden; color: rgb(var(--v-theme-muted)); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .visited-city-name { display: block; margin-top: 7px; font-size: 14px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
+  .visited-city-attribution { max-width: 150px; }
   .country-atlas-map-state { min-height: clamp(300px, 40svh, 360px); }
   .visited-city-list { grid-auto-columns: 150px; }
 }

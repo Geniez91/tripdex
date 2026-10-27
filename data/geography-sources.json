@@ -20,6 +20,23 @@
     "attribution": "Contains modified GeoNames data, licensed under CC BY 4.0.",
     "selectorVersion": "1"
   },
+  "cityWikidataIdentities": {
+    "source": "Wikidata",
+    "url": "https://www.wikidata.org/",
+    "license": "CC0-1.0",
+    "property": "P1566 (GeoNames ID)",
+    "validatedAt": "2026-10-20",
+    "revalidatedAt": "2026-10-27",
+    "auditCommand": "node scripts/verify-city-wikidata-identities.mjs",
+    "matchingGeoNamesIds": 9470,
+    "manualExceptions": [
+      {
+        "cityGeoNamesId": 3128760,
+        "wikidataId": "Q1492",
+        "reason": "Barcelona name, Spain country (Q29), and coordinates agree; Wikidata P1566 lists 6356055."
+      }
+    ]
+  },
   "cityAdministrativeNames": {
     "selectorVersion": "1",
     "admin1": {

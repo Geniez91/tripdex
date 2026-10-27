@@ -15,6 +15,7 @@ export class CityRepository implements ICityRepositoryPort {
       'slug',
       'latitude',
       'longitude',
+      'wikidataId',
     );
   }
 
@@ -26,6 +27,7 @@ export class CityRepository implements ICityRepositoryPort {
       'slug',
       'latitude',
       'longitude',
+      'wikidataId',
     );
     if (countryId) cities = cities.where({ countryId });
     return await cities.orderBy((city) => city.id.asc()).all();
