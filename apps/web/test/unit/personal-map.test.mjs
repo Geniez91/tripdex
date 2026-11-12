@@ -5,15 +5,15 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as Vue from 'vue';
 import { parse, compileScript } from '@vue/compiler-sfc';
-const france = { id: 'fr', iso3: 'FRA', name: 'France' };
-const canada = { id: 'ca', iso3: 'CAN', name: 'Canada' };
+const france = { id: 'fr', iso3: 'FRA', name: 'France', slug: 'france' };
+const canada = { id: 'ca', iso3: 'CAN', name: 'Canada', slug: 'canada' };
 const source = readFileSync(new URL('../../app/components/profile/PersonalMap.vue', import.meta.url), 'utf8');
 const descriptor = parse(source).descriptor;
 function harness(home, visitedIso3 = []) {
   const residence = Vue.ref({ residenceCountry: home });
   const props = Vue.reactive({ countries: [france, canada], visitedIso3, available: true, loading: false });
   const body = descriptor.scriptSetup.content.replace(/import[\s\S]*?from\s+["'][^"']+["'];/g, '');
-  const state = vm.runInNewContext(ts.transpileModule(`(() => { ${body}; return { appearances, home }; })()`, {
+  const state = vm.runInNewContext(ts.transpileModule(`(() => { ${body}; return { appearances, home, selectedIso3, visitedCountry }; })()`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText, { ...Vue, defineProps: () => props, useResidence: () => ({ data: residence }) });
   return { ...state, residence, props };
@@ -53,4 +53,32 @@ test('personal map compiles and community remains separate', () => {
   assert.match(page.template.content, /<ProgressionDashboard\s+v-if="personalMap"/);
   assert.match(dashboard.template.content, /<PersonalMap/);
   assert.match(descriptor.template.content, /:visited-iso3="visitedIso3"/);
+});
+
+test('only a selection in factual visited data makes the Country link available', () => {
+  const h = harness(canada, ['FRA']);
+  assert.equal(h.visitedCountry.value, null);
+  h.selectedIso3.value = 'CAN';
+  assert.equal(h.visitedCountry.value, null);
+  h.selectedIso3.value = 'FRA';
+  assert.equal(h.visitedCountry.value.slug, 'france');
+  h.props.available = false;
+  assert.equal(h.visitedCountry.value, null);
+  h.props.available = true;
+  h.props.visitedIso3 = [];
+  assert.equal(h.visitedCountry.value, null);
+  h.props.visitedIso3 = ['FRA'];
+  h.selectedIso3.value = null;
+  assert.equal(h.visitedCountry.value, null);
+  assert.match(descriptor.template.content, /@select="selectedIso3 = \$event"/);
+  assert.ok(descriptor.template.content.includes('/countries/${visitedCountry.slug}'));
+});
+
+test('Passport wraps each factual stamp in a named Country link and leaves placeholders outside it', () => {
+  const passport = parse(readFileSync(new URL('../../app/components/passport/PassportBook.vue', import.meta.url), 'utf8')).descriptor;
+  assert.doesNotThrow(() => compileScript(passport, { id: 'passport', inlineTemplate: true }));
+  const template = passport.template.content;
+  const earned = template.split('v-for="country in countries"')[1].split("</li>")[0];
+  for (const value of ["<NuxtLink", '/countries/${country.slug}', ":aria-label", "country.name", "<TravelStamp", "collectible", "</NuxtLink>"]) assert.ok(earned.includes(value), value);
+  assert.doesNotMatch(template.split('v-for="slot in emptySlots"')[1], /<NuxtLink/);
 });

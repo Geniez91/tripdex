@@ -93,12 +93,18 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
             :key="country.id"
             class="badge-slot badge-earned"
           >
-            <TravelStamp
-              :destination="country.name"
-              :country="country.iso2"
-              :seed="country.iso2"
-              collectible
-            />
+            <NuxtLink
+              :to="`/countries/${country.slug}`"
+              :aria-label="`Voir mon exploration : ${country.name}`"
+              class="passport-country-link"
+            >
+              <TravelStamp
+                :destination="country.name"
+                :country="country.iso2"
+                :seed="country.iso2"
+                collectible
+              />
+            </NuxtLink>
           </li>
           <li
             v-for="slot in emptySlots"
@@ -350,6 +356,9 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
   justify-content: center;
   min-width: 0;
 }
+.passport-country-link { display: block; width: 100%; border-radius: 8px; }
+.passport-country-link:hover :deep(.stamp-ring strong) { text-decoration: underline; }
+.passport-country-link:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 4px; }
 .badge-slot :deep(.is-collectible) {
   width: 100%;
   max-width: 150px;
