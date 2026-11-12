@@ -84,13 +84,17 @@ onBeforeUnmount(() => controller?.abort());
       <ul class="country-history-trips mt-3">
         <li v-for="trip in visibleTrips" :key="trip.id">
           <article class="country-history-entry py-4">
+            <div class="country-history-cover" aria-hidden="true">
+              <VIcon icon="mdi-image-outline" size="32" />
+              <TripCover :url="trip.coverUrl" :title="trip.title" />
+            </div>
             <div class="country-history-copy">
               <h5>{{ trip.title }}</h5>
               <p v-if="trip.cities.length" class="country-history-cities">
                 {{ trip.cities.map((city) => city.name).join(" · ") }}
               </p>
+              <p class="country-history-dates">{{ formatTripPeriod(trip.startDate, trip.endDate) }}</p>
             </div>
-            <p class="country-history-dates">{{ formatTripPeriod(trip.startDate, trip.endDate) }}</p>
             <div class="country-history-actions">
               <span v-if="trip.rating !== null" class="country-history-rating" :aria-label="`Note : ${trip.rating} sur 5`">
                 <VIcon icon="mdi-star-outline" size="16" aria-hidden="true" />
@@ -120,6 +124,23 @@ onBeforeUnmount(() => controller?.abort());
 .country-history-entry {
   display: grid;
   gap: 4px 24px;
+}
+.country-history-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-primary), 0.08);
+  color: rgb(var(--v-theme-muted));
+}
+.country-history-cover :deep(img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .country-history-copy { min-width: 0; overflow-wrap: anywhere; }
 .country-history-copy h5 {
@@ -152,8 +173,9 @@ onBeforeUnmount(() => controller?.abort());
 @media (min-width: 600px) {
   .country-history-filter { max-width: 22rem; }
 }
-@media (min-width: 960px) {
-  .country-history-entry { grid-template-columns: minmax(0, 1fr) max-content auto; }
+@media (min-width: 600px) {
+  .country-history-entry { grid-template-columns: clamp(150px, 24vw, 190px) minmax(0, 1fr) auto; }
+  .country-history-cover { align-self: start; }
   .country-history-actions { justify-items: end; }
 }
 </style>

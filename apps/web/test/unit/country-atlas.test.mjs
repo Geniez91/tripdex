@@ -463,9 +463,9 @@ test("Country history renders factual counts, optional metadata and named Trip l
     visitedCityCount: 2,
     savedPlaceCount: 7,
     trips: [
-      { id: "trip/one", title: "A long trip", startDate: "2026-01-01", endDate: null, rating: 4.5,
+      { id: "trip/one", title: "A long trip", coverUrl: "https://example.test/trip.jpg", startDate: "2026-01-01", endDate: null, rating: 4.5,
         cities: [{ id: "tokyo", name: "Tokyo" }, { id: "kyoto", name: "Kyoto" }] },
-      { id: "old", title: "Old trip", startDate: "2025-01-01", endDate: null, rating: null, cities: [] },
+      { id: "old", title: "Old trip", coverUrl: null, startDate: "2025-01-01", endDate: null, rating: null, cities: [] },
     ],
   };
   vm.runInNewContext(ts.transpileModule(script.content, {
@@ -476,8 +476,20 @@ test("Country history renders factual counts, optional metadata and named Trip l
       ? loadModule("utils/dates.ts") : {},
   });
   const app = Vue.createSSRApp(module.exports.default, { countryId: "jp" });
+  const coverFile = parse(readApp("components/TripCover.vue")).descriptor;
+  const cover = compileScript(coverFile, { id: "history-cover", inlineTemplate: true });
+  const coverModule = { exports: {} };
+  vm.runInNewContext(ts.transpileModule(cover.content, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, {
+    ...Vue, module: coverModule, exports: coverModule.exports, require: () => Vue,
+  });
+  app.component("TripCover", coverModule.exports.default);
   app.component("VSelect", { render: () => null });
-  app.component("VIcon", { render: () => null });
+  app.component("VIcon", {
+    props: ["icon"],
+    render() { return Vue.h("i", { "data-icon": this.icon }); },
+  });
   app.component("NuxtLink", {
     props: ["to"],
     setup: (props, { slots }) => () => Vue.h("a", { href: props.to.path }, slots.default()),
@@ -486,6 +498,10 @@ test("Country history renders factual counts, optional metadata and named Trip l
   for (const value of ["Mes voyages</h4>", "2 voyages", "2 villes visitées", "7 lieux enregistrés",
     "A long trip", "Tokyo · Kyoto", "1 janvier 2026", "4.5/5", "Voir le voyage : A long trip",
     "/trips/trip%2Fone", "Old trip", "/trips/old"]) assert.ok(html.includes(value), value);
+  const [firstTrip, oldTrip] = html.match(/<article\b.*?<\/article>/g);
+  assert.match(firstTrip, /<img src="https:\/\/example\.test\/trip\.jpg"/);
+  assert.match(oldTrip, /data-icon="mdi-image-outline"/);
+  assert.doesNotMatch(oldTrip, /<img\b/);
   assert.equal(html.split('class="country-history-rating"').length - 1, 1);
   assert.equal(html.split('class="country-history-cities"').length - 1, 1);
 });

@@ -154,6 +154,7 @@ export class TripsService {
   async countryHistory(userId: string, countryId: string): Promise<ICountryHistoryResponseDto> {
     const rows = await this.trips.countryHistory(userId, countryId);
     const trips = new Map<string, ICountryHistoryTripDto>();
+    const coverPaths = new Map<string, string>();
     const visitedCities = new Set<string>();
     for (const row of rows) {
       let trip = trips.get(row.tripId);
@@ -164,14 +165,24 @@ export class TripsService {
           startDate: row.startDate,
           endDate: row.endDate,
           rating: row.rating,
+          coverUrl: null,
           cities: [],
         };
         trips.set(trip.id, trip);
+        if (row.coverStoragePath) coverPaths.set(trip.id, row.coverStoragePath);
       }
       if (row.cityId !== null && row.cityName !== null) {
         trip.cities.push({ id: row.cityId, name: row.cityName });
         visitedCities.add(row.cityId);
       }
+    }
+    const covers = [...coverPaths];
+    const batchSize = 4;
+    for (let offset = 0; offset < covers.length; offset += batchSize) {
+      await Promise.all(covers.slice(offset, offset + batchSize).map(async ([tripId, path]) => {
+        const trip = trips.get(tripId);
+        if (trip) trip.coverUrl = await this.covers.readUrl(userId, tripId, path);
+      }));
     }
     return {
       countryId,

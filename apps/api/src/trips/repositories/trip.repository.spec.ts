@@ -144,6 +144,8 @@ describe('TripRepository Country history', () => {
         ('other','other-user','Other','2026-03-01',NULL,NULL,'public'),
         ('future','owner','Future','2026-11-13',NULL,5,'public'),
         ('today','owner','Today','2026-11-12',NULL,NULL,'private');
+      ALTER TABLE public.trip ADD COLUMN "coverStoragePath" TEXT;
+      UPDATE public.trip SET "coverStoragePath" = 'owner/new/cover.jpg' WHERE id = 'new';
       UPDATE public.trip SET "startDate" = "startDate" || 'T00:00:00.000Z';
       INSERT INTO public."tripCountry" VALUES
         ('new','jp'),('new','kr'),('repeat','jp'),('old','jp'),('other','jp'),('future','jp'),('today','jp');
@@ -169,7 +171,8 @@ describe('TripRepository Country history', () => {
       expect(japan.map(({ tripId, cityId, savedPlaceCount }) => [tripId, cityId, savedPlaceCount])).toEqual([
         ['today', null, 1], ['new', 'tokyo', 1], ['repeat', 'tokyo', 1], ['old', null, 1],
       ]);
-      expect(japan[1]?.rating).toBe(4.5);
+      expect(japan[1]).toMatchObject({ rating: 4.5, coverStoragePath: 'owner/new/cover.jpg' });
+      expect(japan[0]?.coverStoragePath).toBeNull();
       const cities = await repository.findVisitedCities('owner', 'jp', '2026-11-12');
       expect(cities).toEqual([expect.objectContaining({ cityId: 'tokyo', visitCount: 2 })]);
       const korea = await repository.countryHistory('owner', 'kr', '2026-11-12');

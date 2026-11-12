@@ -53,7 +53,7 @@ describe('TripsService places', () => {
     addPlace: jest.fn(),
     removePlace: jest.fn(),
   };
-  const covers = { readUrl: jest.fn() };
+  const covers = { readUrl: jest.fn<TripCoversService['readUrl']>() };
   const wikimedia = { resolve: jest.fn<WikimediaPhotoResolver['resolve']>() };
   let service: TripsService;
 
@@ -72,15 +72,24 @@ describe('TripsService places', () => {
   it('groups Country history by Trip and deduplicates cities across repeat visits', async () => {
     const row = {
       tripId: 'recent', title: 'Recent', startDate: '2026-04-01',
-      endDate: null, rating: 4.5, cityId: city.id, cityName: city.name, savedPlaceCount: 1,
+      endDate: null, rating: 4.5, coverStoragePath: 'owner/recent/cover.jpg', cityId: city.id, cityName: city.name, savedPlaceCount: 1,
     };
     trips.countryHistory.mockResolvedValue([
       row,
       { ...row, cityId: 'other-city', cityName: 'Other city' },
-      { ...row, tripId: 'repeat' },
-      { ...row, tripId: 'legacy', cityId: null, cityName: null },
+      { ...row, tripId: 'repeat', coverStoragePath: 'owner/repeat/cover.jpg' },
+      { ...row, tripId: 'legacy', coverStoragePath: null, cityId: null, cityName: null },
     ]);
+    const coverUrl = 'https://example.test/signed-cover.jpg';
+    covers.readUrl.mockResolvedValueOnce(coverUrl).mockResolvedValueOnce(null);
     const result = await service.countryHistory('owner', country.id);
+    expect(trips.countryHistory).toHaveBeenCalledWith('owner', country.id);
+    expect(covers.readUrl.mock.calls).toEqual([
+      ['owner', 'recent', 'owner/recent/cover.jpg'],
+      ['owner', 'repeat', 'owner/repeat/cover.jpg'],
+    ]);
+    expect(result.trips.map((trip) => trip.coverUrl)).toEqual([coverUrl, null, null]);
+    for (const trip of result.trips) expect(trip).not.toHaveProperty('coverStoragePath');
     expect(result).toMatchObject({ visitedCityCount: 2, savedPlaceCount: 1 });
     expect(result.trips.map(({ id, cities }) => [id, cities.map((item) => item.id)])).toEqual([
       ['recent', [city.id, 'other-city']], ['repeat', [city.id]], ['legacy', []],

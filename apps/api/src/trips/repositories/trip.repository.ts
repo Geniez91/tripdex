@@ -251,7 +251,7 @@ export class TripRepository {
   async countryHistory(userId: string, countryId: string, today = utcToday()): Promise<ICountryHistoryRow[]> {
     const plan = this.database.client.raw.sql`
       WITH owner_trips AS (
-        SELECT trip.id, trip.title, trip."startDate", trip."endDate", trip.rating
+        SELECT trip.id, trip.title, trip."startDate", trip."endDate", trip.rating, trip."coverStoragePath"
         FROM public.trip trip
         JOIN public."tripCountry" tc ON tc."tripId" = trip.id
         WHERE trip."userId" = ${userId} AND tc."countryId" = ${countryId}
@@ -270,7 +270,7 @@ export class TripRepository {
         WHERE city."countryId" = ${countryId}
       )
       SELECT trip.id AS "tripId", trip.title, trip."startDate", trip."endDate",
-             trip.rating, city.id AS "cityId", city.name AS "cityName",
+             trip.rating, trip."coverStoragePath", city.id AS "cityId", city.name AS "cityName",
              saved_places.total AS "savedPlaceCount"
       FROM owner_trips trip
       CROSS JOIN saved_places
@@ -282,6 +282,7 @@ export class TripRepository {
       startDate: 'pg/timestamptz-string@1',
       endDate: { codecId: 'pg/timestamptz-string@1', nullable: true },
       rating: { codecId: 'pg/float8@1', nullable: true },
+      coverStoragePath: { codecId: 'pg/text@1', nullable: true },
       cityId: { codecId: 'pg/text@1', nullable: true },
       cityName: { codecId: 'pg/text@1', nullable: true },
       savedPlaceCount: 'pg/int8number@1',

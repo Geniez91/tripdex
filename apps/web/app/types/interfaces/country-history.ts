@@ -9,6 +9,7 @@ export interface ICountryHistoryTrip {
   startDate: string;
   endDate: string | null;
   rating: number | null;
+  coverUrl: string | null;
   cities: ICountryHistoryCity[];
 }
 

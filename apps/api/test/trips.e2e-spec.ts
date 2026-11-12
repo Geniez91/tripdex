@@ -72,14 +72,18 @@ describe('Milestone HTTP contract', () => {
   });
   it('keeps country history private and passes the owner and country to the read model', async () => {
     const url = '/me/trips/country-history?countryId=japan';
-    const empty = { countryId: 'japan', trips: [], visitedCityCount: 0, savedPlaceCount: 0 };
-    countryHistory.mockResolvedValue(empty);
+    const history = {
+      countryId: 'japan', visitedCityCount: 0, savedPlaceCount: 0,
+      trips: [{ id: 'trip', title: 'Japan', startDate: '2026-01-01', endDate: null,
+        rating: null, cities: [], coverUrl: 'https://example.test/signed-cover.jpg' }],
+    };
+    countryHistory.mockResolvedValue(history);
     await request(app.getHttpServer()).get(url).expect(401);
     await request(app.getHttpServer()).get('/me/trips/country-history')
       .set('Authorization', 'Bearer test-token').expect(400);
     await request(app.getHttpServer()).get(url)
       .set('Authorization', 'Bearer test-token').expect(200)
-      .expect('Cache-Control', 'private, no-store').expect(empty);
+      .expect('Cache-Control', 'private, no-store').expect(history);
     expect(countryHistory).toHaveBeenCalledTimes(1);
     expect(countryHistory).toHaveBeenCalledWith('current-user', 'japan');
   });
