@@ -5,7 +5,7 @@ import type {
   TripPlaceAdditionResult,
   TripPlaceRemovalResult,
 } from "~/types/interfaces/trips";
-import type { CreatedTrip, JournalTrip } from "~/types/tripdex";
+import type { City, CreatedTrip, JournalTrip } from "~/types/tripdex";
 
 export function createTrip(
   api: TripdexApi,
@@ -45,6 +45,10 @@ export function removeTripPlace(
   return api.delete<TripPlaceRemovalResult>(
     `/me/trips/${tripId}/places/${placeId}`,
   );
+}
+
+export function addTripCity(api: TripdexApi, tripId: string, cityId: string): Promise<City> {
+  return api.post<City>(`/me/trips/${tripId}/cities`, { body: { cityId } });
 }
 
 export function addTripPlace(

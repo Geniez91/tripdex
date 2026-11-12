@@ -77,3 +77,49 @@ describe('TripRepository visited cities', () => {
     await module.close();
   });
 });
+
+describe('TripRepository adding a visited City', () => {
+  it('scopes the write to an owned Trip and one of its Countries and tolerates retries', async () => {
+    const city = { id: 'city-a', countryId: 'country-a' };
+    const links = new Set<string>();
+    const execute = jest.fn(async (values: unknown[]) => { links.add(values.join('/')); });
+    const select = <T>(row: T | null) => ({ select: () => ({ first: async () => row }) });
+    const tx = {
+      execute,
+      orm: { public: {
+        Trip: { where: ({ id, userId }: { id: string; userId: string }) =>
+          select(id === 'trip-a' && userId === 'owner' ? { id } : null) },
+        City: { where: ({ id }: { id: string }) =>
+          select(id === city.id ? city : id === 'city-b' ? { id, countryId: 'country-b' } : null) },
+        TripCountry: { where: ({ tripId, countryId }: { tripId: string; countryId: string }) =>
+          select(tripId === 'trip-a' && countryId === 'country-a' ? { countryId } : null) },
+      } },
+    };
+    const sql = (strings: TemplateStringsArray, ...values: unknown[]) => {
+      expect(strings.join('')).toContain('ON CONFLICT ("tripId", "cityId") DO NOTHING');
+      return { affectedCount: () => ({ build: () => values }) };
+    };
+    const module = await Test.createTestingModule({
+      providers: [TripRepository, {
+        provide: DatabaseService,
+        useValue: { client: { raw: { sql }, transaction: (operation: (context: typeof tx) => unknown) => operation(tx) } },
+      }],
+    }).compile();
+    const repository = module.get(TripRepository);
+    try {
+      await expect(repository.addCity('other', 'trip-a', city.id)).resolves.toBe('trip-not-found');
+      await expect(repository.addCity('owner', 'trip-a', 'unknown')).resolves.toBe('city-not-found');
+      await expect(repository.addCity('owner', 'trip-a', 'city-b')).resolves.toBe('outside-trip');
+      expect(execute).not.toHaveBeenCalled();
+
+      const results = await Promise.all([
+        repository.addCity('owner', 'trip-a', city.id),
+        repository.addCity('owner', 'trip-a', city.id),
+      ]);
+      expect(results).toEqual([city, city]);
+      expect([...links]).toEqual(['trip-a/city-a']);
+    } finally {
+      await module.close();
+    }
+  });
+});

@@ -6,6 +6,7 @@ import CountryFlag from "~/components/tripdex/CountryFlag.vue";
 import AddTripPlaceDialog from "~/components/trips/AddTripPlaceDialog.vue";
 import { statusCodeFrom } from "~/services/errors";
 import {
+  addTripCity,
   getTrip,
   removeTripPlace,
   removeTripCover,
@@ -23,13 +24,31 @@ const {
 } = await useAsyncData<JournalTrip>(
   `private-trip-${route.params.id}`,
   () => getTrip(api, String(route.params.id)),
-  { server: false },
+  { server: false, deep: true },
 );
 const coverDialog = ref(false);
 const cover = ref<File | null>(null);
 const changingCover = ref(false);
 const coverError = ref("");
 const coverMessage = ref("");
+const cityDialog = ref(false);
+const cityCountryId = ref<string | null>(null);
+const cityId = ref<string | null>(null);
+const addingCity = ref(false);
+const cityError = ref("");
+const cityMessage = ref("");
+const tripCountries = computed(() => trip.value?.countries.map(({ country }) => country) ?? []);
+const { cities: countryCities, loading: loadingCities, failed: citiesFailed, reload: reloadCities } =
+  useCountryCities(cityCountryId, useRuntimeConfig().public.apiBase);
+const availableCities = computed(() =>
+  countryCities.value.filter((city) =>
+    city.countryId === cityCountryId.value &&
+    !trip.value?.cities?.some((visited) => visited.id === city.id),
+  ),
+);
+const selectedCity = computed(() =>
+  availableCities.value.find((city) => city.id === cityId.value),
+);
 const placeDialog = ref(false);
 const addPlaceDialog = ref(false);
 const selectedPlaceId = ref<string | null>(null);
@@ -39,6 +58,40 @@ const placeImageFailed = ref<Record<string, boolean>>({});
 const selectedPlace = computed(() =>
   trip.value?.places?.find((place) => place.id === selectedPlaceId.value),
 );
+
+function openCityAddition(): void {
+  const [onlyCountry] = tripCountries.value;
+  selectCityCountry(tripCountries.value.length === 1 ? onlyCountry?.id ?? null : null);
+  cityMessage.value = "";
+  cityDialog.value = true;
+}
+
+function selectCityCountry(countryId: string | null): void {
+  cityCountryId.value = countryId;
+  cityId.value = null;
+  cityError.value = "";
+}
+
+async function confirmCityAddition(): Promise<void> {
+  const currentTrip = trip.value;
+  const city = selectedCity.value;
+  if (!currentTrip || !city || addingCity.value) return;
+  addingCity.value = true;
+  cityError.value = "";
+  try {
+    const saved = await addTripCity(api, currentTrip.id, city.id);
+    if (!currentTrip.cities?.some((visited) => visited.id === saved.id)) {
+      currentTrip.cities = [...(currentTrip.cities ?? []), saved];
+    }
+    tripsCache.invalidate();
+    cityMessage.value = saved.name + " a été ajoutée aux villes visitées.";
+    cityDialog.value = false;
+  } catch {
+    cityError.value = "Ajout non confirmé. Votre sélection est conservée ; réessayez.";
+  } finally {
+    addingCity.value = false;
+  }
+}
 
 function openPlaceRemoval(placeId: string): void {
   if (removingPlaceId.value) return;
@@ -199,13 +252,18 @@ async function changeCover(remove = false): Promise<void> {
       </p>
       <TripMetadata :trip="trip" />
       <section
-        v-if="trip.cities?.length"
+        v-if="tripCountries.length"
         class="visited-cities"
         aria-labelledby="cities-title"
       >
         <span class="section-kicker">LES ESCALES DU VOYAGE</span>
-        <h2 id="cities-title">Villes visitées</h2>
-        <ul class="city-list">
+        <div class="places-heading">
+          <h2 id="cities-title">Villes visitées</h2>
+          <VBtn color="travel-action" @click="openCityAddition">Ajouter une ville visitée</VBtn>
+        </div>
+        <p v-if="cityMessage" role="status">{{ cityMessage }}</p>
+        <p v-if="!trip.cities?.length" class="places-empty">Aucune ville visitée enregistrée pour ce voyage.</p>
+        <ul v-else class="city-list">
           <li
             v-for="(city, index) in trip.cities"
             :key="city.id"
@@ -257,6 +315,55 @@ async function changeCover(remove = false): Promise<void> {
           </li>
         </ul>
       </section>
+      <VDialog
+        v-model="cityDialog"
+        max-width="480"
+        :persistent="addingCity"
+        aria-labelledby="add-trip-city-title"
+        scrollable
+      >
+        <VCard>
+          <VCardTitle id="add-trip-city-title" class="text-wrap">Ajouter une ville visitée</VCardTitle>
+          <VCardText>
+            <VSelect
+              v-if="tripCountries.length > 1"
+              :model-value="cityCountryId"
+              :items="tripCountries"
+              item-title="name"
+              item-value="id"
+              label="Pays du voyage"
+              :disabled="addingCity"
+              @update:model-value="selectCityCountry"
+            />
+            <VAutocomplete
+              v-if="cityCountryId"
+              v-model="cityId"
+              :items="availableCities"
+              item-title="name"
+              item-value="id"
+              label="Rechercher une ville"
+              :loading="loadingCities"
+              :disabled="addingCity || loadingCities || citiesFailed"
+              no-data-text="Aucune autre ville prise en charge."
+            />
+            <div v-if="citiesFailed" class="feedback error" role="alert">
+              Impossible de charger les villes.
+              <VBtn variant="text" @click="reloadCities">Réessayer</VBtn>
+            </div>
+            <p v-if="cityError" class="feedback error" role="alert">{{ cityError }}</p>
+          </VCardText>
+          <VCardActions>
+            <VBtn :disabled="addingCity" @click="cityDialog = false">Annuler</VBtn>
+            <VBtn
+              color="travel-action"
+              variant="flat"
+              :loading="addingCity"
+              :disabled="!selectedCity || addingCity"
+              @click="confirmCityAddition"
+            >Ajouter la ville</VBtn>
+          </VCardActions>
+        </VCard>
+      </VDialog>
       <AddTripPlaceDialog
         v-model="addPlaceDialog"
         :trip="trip"

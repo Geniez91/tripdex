@@ -29,6 +29,7 @@ describe('Milestone HTTP contract', () => {
   const visitedCities = jest.fn<TripsService['visitedCities']>();
   const journal = jest.fn<TripsService['journal']>();
   const detail = jest.fn<TripsService['detail']>();
+  const addCity = jest.fn<TripsService['addCity']>();
   const progressionForUser = jest.fn<ProgressionService['forUser']>();
   const achievementsForUser = jest.fn<AchievementsService['forUser']>();
   const payload = {
@@ -59,7 +60,7 @@ describe('Milestone HTTP contract', () => {
       .overrideProvider(CountriesService)
       .useValue({ list: () => [country] })
       .overrideProvider(TripsService)
-      .useValue({ create, visitedCountries: visited, visitedCities, journal, detail })
+      .useValue({ create, visitedCountries: visited, visitedCities, journal, detail, addCity })
       .overrideProvider(ProgressionService)
       .useValue({ forUser: progressionForUser })
       .overrideProvider(AchievementsService)
@@ -68,6 +69,24 @@ describe('Milestone HTTP contract', () => {
     app = module.createNestApplication();
     await app.init();
   });
+  it('accepts an authenticated City addition and validates both IDs', async () => {
+    const tripId = '06591f0e-f400-4ed1-b773-b53fd2a9c101';
+    const cityId = 'canonical-city-id';
+    const url = '/me/trips/' + tripId + '/cities';
+    const city = { id: cityId, countryId: country.id, name: 'Tokyo', slug: 'tokyo', latitude: 35.6, longitude: 139.7 };
+    addCity.mockResolvedValue(city);
+
+    await request(app.getHttpServer()).post(url).send({ cityId }).expect(401);
+    await request(app.getHttpServer()).post(url).set('Authorization', 'Bearer test-token')
+      .send({ cityId: 42 }).expect(400);
+    await request(app.getHttpServer()).post('/me/trips/invalid/cities').set('Authorization', 'Bearer test-token')
+      .send({ cityId }).expect(400);
+    expect(addCity).not.toHaveBeenCalled();
+    await request(app.getHttpServer()).post(url).set('Authorization', 'Bearer test-token')
+      .send({ cityId }).expect(200).expect(city);
+    expect(addCity).toHaveBeenCalledWith('current-user', tripId, cityId);
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     userId.mockResolvedValue('current-user');

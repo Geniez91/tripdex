@@ -47,6 +47,7 @@ describe('TripsService places', () => {
     findPlaceIds: jest.fn(),
     findOwned: jest.fn(),
     findVisitedCities: jest.fn<TripRepository['findVisitedCities']>(),
+    addCity: jest.fn<TripRepository['addCity']>(),
     addPlace: jest.fn(),
     removePlace: jest.fn(),
   };
@@ -64,6 +65,31 @@ describe('TripsService places', () => {
       ],
     }).compile();
     service = module.get(TripsService);
+  });
+
+  it('returns the associated City and reads it back from persisted TripCity ids', async () => {
+    trips.findCityIds.mockReturnValue(Promise.resolve([]));
+    expect((await service.detail('owner', 'trip-a')).cities).toEqual([]);
+    trips.addCity.mockImplementation(async () => {
+      trips.findCityIds.mockReturnValue(Promise.resolve([city.id]));
+      return city;
+    });
+
+    wikimedia.resolve.mockClear();
+    const saved = await service.addCity('owner', 'trip-a', city.id);
+    expect(trips.addCity).toHaveBeenCalledWith('owner', 'trip-a', city.id);
+    expect(saved).toMatchObject(city);
+    expect(wikimedia.resolve).not.toHaveBeenCalled();
+    expect((await service.detail('owner', 'trip-a')).cities).toEqual([saved]);
+  });
+
+  it.each([
+    ['trip-not-found', NotFoundException],
+    ['city-not-found', NotFoundException],
+    ['outside-trip', UnprocessableEntityException],
+  ] as const)('maps repository outcome %s to the journal HTTP exception', async (result, exception) => {
+    trips.addCity.mockResolvedValue(result);
+    await expect(service.addCity('owner', 'trip-a', city.id)).rejects.toBeInstanceOf(exception);
   });
 
   beforeEach(() => {

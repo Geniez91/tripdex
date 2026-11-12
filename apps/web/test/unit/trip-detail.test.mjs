@@ -50,9 +50,12 @@ const trip = {
   coverStoragePath: "cover",
   containsRevisit: false,
 };
-function load(path, data = trip) {
+function load(path, data = trip, harness = {}) {
   const filename = new URL("../../app/" + path, import.meta.url);
-  const { descriptor } = parse(readFileSync(filename, "utf8"));
+  const source = readFileSync(filename, "utf8");
+  const { descriptor } = parse(harness.expose
+    ? source.replace("</script>", "defineExpose({ openCityAddition, selectCityCountry, cityCountryId, cityId, availableCities, confirmCityAddition, cityDialog, cityError, addingCity });</script>")
+    : source);
   const compiled = compileScript(descriptor, {
     id: path,
     inlineTemplate: true,
@@ -81,17 +84,21 @@ function load(path, data = trip) {
                 : id === "~/services/api/trips"
                   ? {
                       getTrip: async () => data,
+                      addTripCity: harness.addTripCity,
                       addTripPlace: async () => ({ placeId: "place-a" }),
                       removeTripPlace: async () => ({ placeId: "place-a" }),
                       removeTripCover: async () => ({}),
                       updateTripCover: async () => ({}),
                     }
                   : id === "~/components/trips/AddTripPlaceDialog.vue"
-                    ? { default: { template: "<div />" } }
+                    ? { default: harness.placeDialog ?? { template: "<div />" } }
                     : { default: load(id.slice(2), data) }
               : require(id),
       ...Vue,
-      useRuntimeConfig: () => ({ app: { baseURL: "/" } }),
+      useRuntimeConfig: () => ({ app: { baseURL: "/" }, public: { apiBase: "" } }),
+      useCountryCities: harness.useCountryCities ?? (() => ({
+        cities: Vue.ref([]), loading: Vue.ref(false), failed: Vue.ref(false),
+      })),
       useRoute: () => ({ params: { id: data.id } }),
       useTripdexApi: () => ({}),
       useTrips: () => ({ invalidate: () => {} }),
@@ -103,11 +110,16 @@ function load(path, data = trip) {
       }),
     },
   );
-  return module.exports.default;
+  const component = module.exports.default;
+  if (harness.expose) {
+    const setup = component.setup;
+    component.setup = (props, context) => setup(props, { ...context, expose: harness.expose });
+  }
+  return component;
 }
-async function render(path, data = trip, props = { trip: data }) {
-  const app = Vue.createSSRApp(load(path, data), props);
-  for (const name of ["VSheet", "VCard", "VBtn", "NuxtLink"])
+async function render(path, data = trip, props = { trip: data }, harness = {}) {
+  const app = Vue.createSSRApp(load(path, data, harness), props);
+  for (const name of ["VSheet", "VCard", "VBtn", "NuxtLink", "VCardTitle", "VCardText", "VCardActions", "VAutocomplete", "VSelect"])
     app.component(name, {
       setup:
         (_, { slots }) =>
@@ -359,4 +371,54 @@ test("Place removal stays in the Trip detail service boundary and waits for conf
     "Retrait non confirmé.",
   ])
     assert.ok(source.includes(value), value);
+});
+
+test("Trip detail preserves a failed City selection, guards confirmation and updates the Trip used by Add Place", async () => {
+  const data = {
+    ...trip,
+    countries: [...trip.countries, { country: { id: "fr", name: "France" } }],
+    cities: [],
+  };
+  const city = trip.cities[0];
+  const outside = { ...city, id: "outside", countryId: "outside" };
+  const calls = [];
+  let state;
+  let placeTrip;
+  let complete;
+  await render("pages/trips/[id].vue", data, {}, {
+    expose: exposed => { state = exposed; },
+    useCountryCities: () => ({
+      cities: Vue.ref([city, outside]), loading: Vue.ref(false), failed: Vue.ref(false),
+    }),
+    addTripCity: async (_, tripId, cityId) => {
+      calls.push([tripId, cityId]);
+      if (calls.length === 1) throw new Error("unavailable");
+      return new Promise(resolve => { complete = () => resolve(city); });
+    },
+    placeDialog: {
+      props: ["trip"],
+      setup: props => { placeTrip = props.trip; return () => null; },
+    },
+  });
+
+  state.openCityAddition();
+  assert.equal(state.cityCountryId.value, null);
+  state.selectCityCountry("jp");
+  assert.deepEqual(state.availableCities.value.map(item => item.id), [city.id]);
+  state.cityId.value = city.id;
+  await state.confirmCityAddition();
+  assert.equal(state.cityDialog.value, true);
+  assert.match(state.cityError.value, /Ajout non confirm/);
+  assert.equal(state.cityId.value, city.id);
+  assert.equal(placeTrip.cities.length, 0);
+
+  const pending = state.confirmCityAddition();
+  assert.equal(state.addingCity.value, true);
+  await state.confirmCityAddition();
+  complete();
+  await pending;
+  assert.deepEqual(calls, [[data.id, city.id], [data.id, city.id]]);
+  assert.equal(state.cityDialog.value, false);
+  assert.deepEqual(Array.from(placeTrip.cities, item => item.id), [city.id]);
+  assert.equal(state.availableCities.value.length, 0);
 });

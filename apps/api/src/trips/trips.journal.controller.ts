@@ -19,12 +19,13 @@ import type {
   ITripPlaceParamsDto,
   ITripPlaceResponseDto,
 } from './dto/trip-place.dto.js';
-import type { ITripResponseDto } from './dto/trip-response.dto.js';
+import type { ICityResponseDto, ITripResponseDto } from './dto/trip-response.dto.js';
 import {
   TripIdParamsPipe,
   TripPlaceInputPipe,
   TripPlaceParamsPipe,
 } from './trip-place.pipe.js';
+import { TripCityIdPipe } from './trip-city-id.pipe.js';
 import { TripsService } from './trips.service.js';
 
 @Controller('me/trips')
@@ -47,6 +48,17 @@ export class TripsJournalController {
     @CurrentUser() user: ITripDexUser,
   ): Promise<ITripResponseDto> {
     return this.trips.detail(user.id, id);
+  }
+
+  @Post(':tripId/cities')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'private, no-store')
+  async addCity(
+    @Param(TripIdParamsPipe) params: ITripIdParamsDto,
+    @Body('cityId', TripCityIdPipe) cityId: string,
+    @CurrentUser() user: ITripDexUser,
+  ): Promise<ICityResponseDto> {
+    return this.trips.addCity(user.id, params.tripId, cityId);
   }
 
   @Post(':tripId/places')

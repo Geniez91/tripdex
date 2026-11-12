@@ -11,6 +11,7 @@ import type {
   ITripPlaceResponseDto,
 } from './dto/trip-place.dto.js';
 import type {
+  ICityResponseDto,
   ICountryResponseDto,
   ITripResponseDto,
 } from './dto/trip-response.dto.js';
@@ -92,6 +93,16 @@ export class TripsService {
   async detail(userId: string, tripId: string): Promise<ITripResponseDto> {
     const trip = await this.ownedTrip(userId, tripId);
     return this.toResponse(userId, trip, true);
+  }
+
+  async addCity(userId: string, tripId: string, cityId: string): Promise<ICityResponseDto> {
+    const result = await this.trips.addCity(userId, tripId, cityId);
+    if (result === 'trip-not-found') throw new NotFoundException('Trip not found.');
+    if (result === 'city-not-found') throw new NotFoundException('City not found.');
+    if (result === 'outside-trip') {
+      throw new UnprocessableEntityException('The City must belong to a Trip country.');
+    }
+    return TripMapper.toCityDto(result);
   }
 
   async addPlace(

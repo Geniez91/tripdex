@@ -180,6 +180,40 @@ export class TripRepository {
     return links.map((link) => link.placeId);
   }
 
+  async addCity(
+    userId: string,
+    tripId: string,
+    cityId: string,
+  ): Promise<ICityRecord | 'trip-not-found' | 'city-not-found' | 'outside-trip'> {
+    return this.database.client.transaction(async (tx) => {
+      const trip = await tx.orm.public.Trip.where({ id: tripId, userId })
+        .select('id')
+        .first();
+      if (!trip) return 'trip-not-found';
+
+      const city = await tx.orm.public.City.where({ id: cityId })
+        .select('id', 'countryId', 'name', 'slug', 'latitude', 'longitude')
+        .first();
+      if (!city) return 'city-not-found';
+
+      const country = await tx.orm.public.TripCountry.where({
+        tripId,
+        countryId: city.countryId,
+      })
+        .select('countryId')
+        .first();
+      if (!country) return 'outside-trip';
+
+      const plan = this.database.client.raw.sql`
+        INSERT INTO "tripCity" ("tripId", "cityId")
+        VALUES (${tripId}, ${cityId})
+        ON CONFLICT ("tripId", "cityId") DO NOTHING
+      `.affectedCount().build();
+      await tx.execute(plan);
+      return city;
+    });
+  }
+
   async addPlace(tripId: string, placeId: string): Promise<void> {
     const plan = this.database.client.raw.sql`
       INSERT INTO "tripPlace" ("tripId", "placeId")
