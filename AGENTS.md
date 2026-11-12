@@ -148,6 +148,8 @@ Backend runtime logger contexts are centralized in `apps/api/src/logger.constant
 - Prefer composables for reusable state or orchestration when appropriate.
 - Reuse existing frontend patterns before adding abstractions.
 - Do not access Supabase directly from frontend business features when the Nest API owns that business logic.
+- Prefer Vuetify's responsive layout primitives (`v-row`, `v-col`, breakpoint props, and display and spacing utilities) for page layouts, grids, and collections. Use them in place of custom media queries when they provide an equivalent solution.
+- Use the available container width so collections do not leave undersized cards surrounded by unused space on wide screens. Design for different viewport sizes and item counts. Use fixed dimensions where appropriate for small internal elements, constrained visuals, or explicit design requirements.
 
 ## Clean Code
 
