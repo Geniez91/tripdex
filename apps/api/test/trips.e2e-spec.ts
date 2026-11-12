@@ -29,6 +29,7 @@ describe('Milestone HTTP contract', () => {
   const visitedCities = jest.fn<TripsService['visitedCities']>();
   const journal = jest.fn<TripsService['journal']>();
   const detail = jest.fn<TripsService['detail']>();
+  const countryHistory = jest.fn<TripsService['countryHistory']>();
   const addCity = jest.fn<TripsService['addCity']>();
   const progressionForUser = jest.fn<ProgressionService['forUser']>();
   const achievementsForUser = jest.fn<AchievementsService['forUser']>();
@@ -60,7 +61,7 @@ describe('Milestone HTTP contract', () => {
       .overrideProvider(CountriesService)
       .useValue({ list: () => [country] })
       .overrideProvider(TripsService)
-      .useValue({ create, visitedCountries: visited, visitedCities, journal, detail, addCity })
+      .useValue({ create, visitedCountries: visited, visitedCities, journal, detail, addCity, countryHistory })
       .overrideProvider(ProgressionService)
       .useValue({ forUser: progressionForUser })
       .overrideProvider(AchievementsService)
@@ -69,6 +70,20 @@ describe('Milestone HTTP contract', () => {
     app = module.createNestApplication();
     await app.init();
   });
+  it('keeps country history private and passes the owner and country to the read model', async () => {
+    const url = '/me/trips/country-history?countryId=japan';
+    const empty = { countryId: 'japan', trips: [], visitedCityCount: 0, savedPlaceCount: 0 };
+    countryHistory.mockResolvedValue(empty);
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer()).get('/me/trips/country-history')
+      .set('Authorization', 'Bearer test-token').expect(400);
+    await request(app.getHttpServer()).get(url)
+      .set('Authorization', 'Bearer test-token').expect(200)
+      .expect('Cache-Control', 'private, no-store').expect(empty);
+    expect(countryHistory).toHaveBeenCalledTimes(1);
+    expect(countryHistory).toHaveBeenCalledWith('current-user', 'japan');
+  });
+
   it('accepts an authenticated City addition and validates both IDs', async () => {
     const tripId = '06591f0e-f400-4ed1-b773-b53fd2a9c101';
     const cityId = 'canonical-city-id';

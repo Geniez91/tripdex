@@ -5,6 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import type { ICountryHistoryResponseDto, ICountryHistoryTripDto } from './dto/country-history-response.dto.js';
 import type { ICreateTripDto } from './dto/create-trip.dto.js';
 import type {
   ITripPlaceInputDto,
@@ -147,6 +148,36 @@ export class TripsService {
   async visitedCountries(userId: string): Promise<ICountryResponseDto[]> {
     const countries = await this.trips.findVisitedCountries(userId);
     return countries.map((country) => TripMapper.toCountryDto(country));
+  }
+
+  async countryHistory(userId: string, countryId: string): Promise<ICountryHistoryResponseDto> {
+    const rows = await this.trips.countryHistory(userId, countryId);
+    const trips = new Map<string, ICountryHistoryTripDto>();
+    const visitedCities = new Set<string>();
+    for (const row of rows) {
+      let trip = trips.get(row.tripId);
+      if (!trip) {
+        trip = {
+          id: row.tripId,
+          title: row.title,
+          startDate: row.startDate,
+          endDate: row.endDate,
+          rating: row.rating,
+          cities: [],
+        };
+        trips.set(trip.id, trip);
+      }
+      if (row.cityId !== null && row.cityName !== null) {
+        trip.cities.push({ id: row.cityId, name: row.cityName });
+        visitedCities.add(row.cityId);
+      }
+    }
+    return {
+      countryId,
+      trips: [...trips.values()],
+      visitedCityCount: visitedCities.size,
+      savedPlaceCount: rows[0]?.savedPlaceCount ?? 0,
+    };
   }
 
   async visitedCities(

@@ -398,3 +398,55 @@ test("World Explorer keeps distinct globe and Country Atlas camera semantics", (
   assert.match(map, /\.country-atlas-map \{ height: clamp\(400px, 48vh, 480px\); min-height: 400px; \}/);
   assert.match(map, /\.country-atlas-map \{ height: clamp\(300px, 40svh, 360px\); min-height: 300px; \}/);
 });
+
+test("Country history filters repeat visits while retaining country-only Trips in the full list", async () => {
+  const source = readApp("components/CountryPersonalHistory.vue");
+  const { descriptor, errors } = parse(source);
+  assert.deepEqual(errors, []);
+  compileScript(descriptor, { id: "country-history", inlineTemplate: true });
+  assert.match(source, /encodeURIComponent\(trip.id\)/);
+  assert.match(readApp("components/CountryAtlas.vue"), /v-if="auth.profile.value && countryId"/);
+  const script = descriptor.scriptSetup.content.replace(/import[\s\S]*?from\s+["'][^"']+["'];/g, "");
+  const compiled = ts.transpileModule(
+    script + "\n({ load, cityId, cities, visibleTrips, loading, failed })",
+    { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+  ).outputText;
+  const city = { id: "tokyo", name: "Tokyo" };
+  let attempts = 0;
+  let requestSignal;
+  let dispose;
+  const state = vm.runInNewContext(compiled, {
+    ...Vue,
+    AbortController,
+    defineProps: () => ({ countryId: "japan" }),
+    useTripdexApi: () => ({}),
+    onMounted: () => {},
+    onBeforeUnmount: callback => { dispose = callback; },
+    getCountryHistory: async (_, countryId, signal) => {
+      requestSignal = signal;
+      assert.equal(countryId, "japan");
+      if (++attempts === 1) throw new Error("unavailable");
+      return {
+        countryId, savedPlaceCount: 0, visitedCityCount: 1,
+        trips: [
+          { id: "new", cities: [city] },
+          { id: "repeat", cities: [city] },
+          { id: "country-only", cities: [] },
+        ],
+      };
+    },
+  });
+  await state.load();
+  assert.equal(state.failed.value, true);
+  assert.equal(state.loading.value, false);
+  await state.load();
+  assert.equal(state.failed.value, false);
+  assert.deepEqual(Array.from(state.cities.value, item => item.id), ["tokyo"]);
+  assert.deepEqual(Array.from(state.visibleTrips.value, item => item.id), ["new", "repeat", "country-only"]);
+  state.cityId.value = "tokyo";
+  assert.deepEqual(Array.from(state.visibleTrips.value, item => item.id), ["new", "repeat"]);
+  state.cityId.value = null;
+  assert.equal(state.visibleTrips.value.length, 3);
+  dispose();
+  assert.equal(requestSignal.aborted, true);
+});

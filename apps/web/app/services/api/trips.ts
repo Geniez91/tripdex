@@ -1,3 +1,4 @@
+import type { ICountryHistory } from "~/types/interfaces/country-history";
 import type { TripdexApi } from "~/types/interfaces/api";
 import type {
   CreateTripInput,
@@ -16,6 +17,15 @@ export function createTrip(
 
 export function getTrip(api: TripdexApi, tripId: string): Promise<JournalTrip> {
   return api.get<JournalTrip>(`/me/trips/${tripId}`);
+}
+
+export function getCountryHistory(
+  api: TripdexApi,
+  countryId: string,
+  signal?: AbortSignal,
+): Promise<ICountryHistory> {
+  const query = new URLSearchParams({ countryId });
+  return api.get<ICountryHistory>("/me/trips/country-history?" + query, { signal });
 }
 
 export function getJournalTrips(api: TripdexApi): Promise<JournalTrip[]> {

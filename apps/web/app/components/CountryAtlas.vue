@@ -12,6 +12,7 @@ import {
 } from "~/services/countryAtlasCities";
 import { getWorldGeometry } from "~/services/api/geography";
 import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
+import CountryPersonalHistory from "~/components/CountryPersonalHistory.vue";
 import CityPlaceExploration from "~/components/CityPlaceExploration.vue";
 
 const props = defineProps<{ country: Country | null }>();
@@ -151,6 +152,12 @@ async function openVisitedCity(cityId: string): Promise<void> {
           </VRow>
         </template>
         <p v-else class="muted country-exploration-empty">Aucune ville explicitement visitée n'est encore enregistrée pour ce pays.</p>
+        <CountryPersonalHistory
+          v-if="auth.profile.value && countryId"
+          :key="auth.profile.value.id + ':' + countryId"
+          :country-id="countryId"
+          :country-name="country.name"
+        />
       </section>
       <section ref="cityExplorer" class="country-atlas-cities country-atlas-section mt-6 mt-md-10 pt-6 pt-md-8" aria-labelledby="country-atlas-cities-title">
         <h3 id="country-atlas-cities-title">Explorer les villes</h3>

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,10 +9,12 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import type { ICountryHistoryResponseDto } from './dto/country-history-response.dto.js';
 import type { ITripDexUser } from '../users/types/tripdex-user.js';
 import type {
   ITripIdParamsDto,
@@ -38,6 +41,18 @@ export class TripsJournalController {
   @Header('Cache-Control', 'private, no-store')
   async list(@CurrentUser() user: ITripDexUser): Promise<ITripResponseDto[]> {
     return this.trips.journal(user.id);
+  }
+
+  @Get('country-history')
+  @Header('Cache-Control', 'private, no-store')
+  async countryHistory(
+    @Query('countryId') countryId: unknown,
+    @CurrentUser() user: ITripDexUser,
+  ): Promise<ICountryHistoryResponseDto> {
+    if (typeof countryId !== 'string' || !countryId.trim() || countryId.length > 128) {
+      throw new BadRequestException('A valid countryId is required.');
+    }
+    return this.trips.countryHistory(user.id, countryId);
   }
 
   @Get(':id')

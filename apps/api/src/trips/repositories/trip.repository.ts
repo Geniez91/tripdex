@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
+import type { ICountryHistoryRow } from '../types/country-history-record.js';
 import type { ICreateTripDto } from '../dto/create-trip.dto.js';
 import type { IVisitedCityRecord } from '../types/visited-city-record.js';
 import type {
@@ -245,6 +246,51 @@ export class TripRepository {
       .orderBy((country) => country.name.asc())
       .all();
   }
+
+  async countryHistory(userId: string, countryId: string): Promise<ICountryHistoryRow[]> {
+    const plan = this.database.client.raw.sql`
+      WITH owner_trips AS (
+        SELECT trip.id, trip.title, trip."startDate", trip."endDate", trip.rating
+        FROM public.trip trip
+        JOIN public."tripCountry" tc ON tc."tripId" = trip.id
+        WHERE trip."userId" = ${userId} AND tc."countryId" = ${countryId}
+      ), saved_places AS (
+        SELECT COUNT(DISTINCT place.id) AS total
+        FROM owner_trips trip
+        JOIN public."tripPlace" tp ON tp."tripId" = trip.id
+        JOIN public.place place ON place.id = tp."placeId"
+        WHERE place."countryId" = ${countryId}
+      ), recorded_cities AS (
+        SELECT tc."tripId", city.id, city.name
+        FROM owner_trips trip
+        JOIN public."tripCity" tc ON tc."tripId" = trip.id
+        JOIN public.city city ON city.id = tc."cityId"
+        WHERE city."countryId" = ${countryId}
+      )
+      SELECT trip.id AS "tripId", trip.title, trip."startDate", trip."endDate",
+             trip.rating, city.id AS "cityId", city.name AS "cityName",
+             saved_places.total AS "savedPlaceCount"
+      FROM owner_trips trip
+      CROSS JOIN saved_places
+      LEFT JOIN recorded_cities city ON city."tripId" = trip.id
+      ORDER BY trip."startDate" DESC, trip.id DESC, city.name ASC, city.id ASC
+    `.returnsRow({
+      tripId: 'pg/text@1',
+      title: 'pg/text@1',
+      startDate: 'pg/timestamptz-string@1',
+      endDate: { codecId: 'pg/timestamptz-string@1', nullable: true },
+      rating: { codecId: 'pg/float8@1', nullable: true },
+      cityId: { codecId: 'pg/text@1', nullable: true },
+      cityName: { codecId: 'pg/text@1', nullable: true },
+      savedPlaceCount: 'pg/int8number@1',
+    }).build();
+    const rows: ICountryHistoryRow[] = [];
+    for await (const row of this.database.client.runtime().query(plan)) {
+      rows.push(row);
+    }
+    return rows;
+  }
+
   async findVisitedCities(
     userId: string,
     countryId: string,

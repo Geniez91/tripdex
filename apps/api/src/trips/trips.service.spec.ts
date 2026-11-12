@@ -47,6 +47,7 @@ describe('TripsService places', () => {
     findPlaceIds: jest.fn(),
     findOwned: jest.fn(),
     findVisitedCities: jest.fn<TripRepository['findVisitedCities']>(),
+    countryHistory: jest.fn<TripRepository['countryHistory']>(),
     addCity: jest.fn<TripRepository['addCity']>(),
     addPlace: jest.fn(),
     removePlace: jest.fn(),
@@ -65,6 +66,28 @@ describe('TripsService places', () => {
       ],
     }).compile();
     service = module.get(TripsService);
+  });
+
+  it('groups Country history by Trip and deduplicates cities across repeat visits', async () => {
+    const row = {
+      tripId: 'recent', title: 'Recent', startDate: '2026-04-01',
+      endDate: null, rating: 4.5, cityId: city.id, cityName: city.name, savedPlaceCount: 1,
+    };
+    trips.countryHistory.mockResolvedValue([
+      row,
+      { ...row, cityId: 'other-city', cityName: 'Other city' },
+      { ...row, tripId: 'repeat' },
+      { ...row, tripId: 'legacy', cityId: null, cityName: null },
+    ]);
+    const result = await service.countryHistory('owner', country.id);
+    expect(result).toMatchObject({ visitedCityCount: 2, savedPlaceCount: 1 });
+    expect(result.trips.map(({ id, cities }) => [id, cities.map((item) => item.id)])).toEqual([
+      ['recent', [city.id, 'other-city']], ['repeat', [city.id]], ['legacy', []],
+    ]);
+    trips.countryHistory.mockResolvedValue([]);
+    await expect(service.countryHistory('owner', 'other-country')).resolves.toEqual({
+      countryId: 'other-country', visitedCityCount: 0, savedPlaceCount: 0, trips: [],
+    });
   });
 
   it('returns the associated City and reads it back from persisted TripCity ids', async () => {

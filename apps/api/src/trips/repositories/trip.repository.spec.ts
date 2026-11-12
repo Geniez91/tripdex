@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
 import { DatabaseService } from '../../prisma/database.service.js';
@@ -119,6 +120,57 @@ describe('TripRepository adding a visited City', () => {
       expect(results).toEqual([city, city]);
       expect([...links]).toEqual(['trip-a/city-a']);
     } finally {
+      await module.close();
+    }
+  });
+});
+
+describe('TripRepository Country history', () => {
+  it('reads only owned Country links and counts distinct Places in their canonical Country', async () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(`
+      ATTACH DATABASE ':memory:' AS public;
+      CREATE TABLE public.trip (id TEXT, "userId" TEXT, title TEXT, "startDate" TEXT, "endDate" TEXT, rating REAL, visibility TEXT);
+      CREATE TABLE public."tripCountry" ("tripId" TEXT, "countryId" TEXT);
+      CREATE TABLE public."tripCity" ("tripId" TEXT, "cityId" TEXT);
+      CREATE TABLE public."tripPlace" ("tripId" TEXT, "placeId" TEXT);
+      CREATE TABLE public.city (id TEXT, name TEXT, "countryId" TEXT);
+      CREATE TABLE public.place (id TEXT, "countryId" TEXT, "cityId" TEXT);
+      INSERT INTO public.trip VALUES
+        ('new','owner','New','2026-01-01',NULL,4.5,'private'),
+        ('repeat','owner','Repeat','2025-01-01',NULL,NULL,'public'),
+        ('old','owner','Old','2024-01-01',NULL,NULL,'private'),
+        ('other','other-user','Other','2026-03-01',NULL,NULL,'public');
+      INSERT INTO public."tripCountry" VALUES
+        ('new','jp'),('new','kr'),('repeat','jp'),('old','jp'),('other','jp');
+      INSERT INTO public.city VALUES ('tokyo','Tokyo','jp'),('seoul','Seoul','kr');
+      INSERT INTO public."tripCity" VALUES ('new','tokyo'),('repeat','tokyo'),('new','seoul'),('other','tokyo');
+      INSERT INTO public.place VALUES
+        ('no-city','jp',NULL),('korea','kr','seoul'),('other-place','jp','tokyo');
+      INSERT INTO public."tripPlace" VALUES
+        ('new','no-city'),('repeat','no-city'),('new','korea'),('other','other-place');
+    `);
+    const sql = (parts: TemplateStringsArray, ...values: string[]) => ({
+      returnsRow: () => ({ build: () => db.prepare(parts.join('?')).all(...values) }),
+    });
+    const module = await Test.createTestingModule({
+      providers: [TripRepository, {
+        provide: DatabaseService,
+        useValue: { client: { raw: { sql }, runtime: () => ({ query: (rows: object[]) => rows }) } },
+      }],
+    }).compile();
+    const repository = module.get(TripRepository);
+    try {
+      const japan = await repository.countryHistory('owner', 'jp');
+      expect(japan.map(({ tripId, cityId, savedPlaceCount }) => [tripId, cityId, savedPlaceCount])).toEqual([
+        ['new', 'tokyo', 1], ['repeat', 'tokyo', 1], ['old', null, 1],
+      ]);
+      expect(japan[0]?.rating).toBe(4.5);
+      const korea = await repository.countryHistory('owner', 'kr');
+      expect(korea).toEqual([expect.objectContaining({ tripId: 'new', cityId: 'seoul', savedPlaceCount: 1 })]);
+      await expect(repository.countryHistory('owner', 'unvisited')).resolves.toEqual([]);
+    } finally {
+      db.close();
       await module.close();
     }
   });
