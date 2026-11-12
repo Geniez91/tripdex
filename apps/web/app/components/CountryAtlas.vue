@@ -109,9 +109,9 @@ async function openVisitedCity(cityId: string): Promise<void> {
         <template v-else-if="ownerVisits?.length">
           <p class="visited-city-count">{{ ownerVisits.length }} {{ ownerVisits.length === 1 ? "ville visitée" : "villes visitées" }}</p>
           <ul class="visited-city-list" aria-label="Villes visitées">
-            <li v-for="city in visitedCityCards" :key="city.id">
+            <li v-for="city in visitedCityCards" :key="city.id" class="visited-city-card">
               <button
-                class="visited-city-card"
+                class="visited-city-action"
                 type="button"
                 :disabled="!city.name"
                 :aria-label="city.name ? `Explorer ${city.name}, ville visitée` : 'Ville visitée, nom indisponible'"
@@ -129,7 +129,10 @@ async function openVisitedCity(cityId: string): Promise<void> {
                   <VIcon v-else icon="mdi-city-variant-outline" size="38" />
                   <span class="visited-city-check"><VIcon icon="mdi-check" size="19" /></span>
                 </span>
-                <span class="visited-city-name">{{ city.name ?? "Ville visitée" }}</span>
+                <span class="visited-city-details">
+                  <span class="visited-city-name" :title="city.name ?? undefined">{{ city.name ?? "Ville visitée" }}</span>
+                  <span class="visited-city-status">Visitée</span>
+                </span>
               </button>
               <a
                 v-if="city.image && !failedCityImages[city.id]"
@@ -138,7 +141,10 @@ async function openVisitedCity(cityId: string): Promise<void> {
                 :title="city.image.attributionText"
                 target="_blank"
                 rel="noreferrer"
-              >{{ city.image.attributionText }}</a>
+              >
+                <span class="visited-city-credit">Photo : {{ city.image.attributionText }}</span>
+                <VIcon icon="mdi-arrow-top-right" size="12" aria-hidden="true" />
+              </a>
             </li>
           </ul>
         </template>
@@ -192,18 +198,75 @@ async function openVisitedCity(cityId: string): Promise<void> {
 .country-atlas-cities .muted { margin: 8px 0 12px; }
 .country-city-selector { max-width: 420px; }
 .visited-city-count { margin: 0 0 12px; color: rgb(var(--v-theme-muted)); font-size: 14px; }
-.visited-city-list { display: grid; grid-auto-flow: column; grid-auto-columns: 168px; gap: 12px; margin: 0; padding: 0 0 6px; overflow-x: auto; list-style: none; }
-.visited-city-card { display: block; width: 100%; padding: 0; border: 0; background: none; color: rgb(var(--v-theme-ink)); cursor: pointer; text-align: left; }
-.visited-city-card:disabled { cursor: default; }
-.visited-city-card:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 3px; border-radius: 8px; }
-.visited-city-visual { position: relative; display: grid; height: 108px; place-items: center; border-radius: 9px; background: linear-gradient(145deg, rgba(var(--v-theme-primary), 0.11), rgba(var(--v-theme-primary), 0.04)); color: rgb(var(--v-theme-primary)); }
-.visited-city-photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.visited-city-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 200px;
+  gap: 12px;
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 2px 8px;
+  overflow-x: auto;
+  list-style: none;
+}
+.visited-city-card {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto 29px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-theme-ink), 0.12);
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 2px 5px rgba(var(--v-theme-ink), 0.06);
+}
+.visited-city-action {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(var(--v-theme-ink));
+  cursor: pointer;
+  text-align: left;
+}
+.visited-city-action:disabled { cursor: default; }
+.visited-city-action:not(:disabled):hover .visited-city-name { color: rgb(var(--v-theme-primary)); }
+.visited-city-action:focus-visible,
+.visited-city-attribution:focus-visible {
+  position: relative;
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: -2px;
+}
+.visited-city-visual {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 10;
+  place-items: center;
+  background: linear-gradient(145deg, rgba(var(--v-theme-primary), 0.11), rgba(var(--v-theme-primary), 0.04));
+  color: rgb(var(--v-theme-primary));
+}
+.visited-city-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .visited-city-check { position: absolute; z-index: 1; right: 8px; top: 8px; display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid rgb(var(--v-theme-surface)); border-radius: 50%; background: #6d9479; color: white; }
-.visited-city-attribution { display: block; max-width: 168px; margin-top: 5px; overflow: hidden; color: rgb(var(--v-theme-muted)); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.visited-city-name { display: block; margin-top: 7px; font-size: 14px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.visited-city-details { display: grid; gap: 3px; padding: 10px 12px 8px; }
+.visited-city-name,
+.visited-city-credit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visited-city-name { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.visited-city-status { color: rgb(var(--v-theme-muted)); font-size: 12px; }
+.visited-city-attribution {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 3px;
+  padding: 0 12px;
+  border-top: 1px solid rgba(var(--v-theme-ink), 0.08);
+  color: rgb(var(--v-theme-muted));
+  font-size: 10px;
+  text-decoration: none;
+}
+.visited-city-attribution:hover { text-decoration: underline; }
+.visited-city-attribution .v-icon { flex-shrink: 0; }
 @media (max-width: 600px) {
-  .visited-city-attribution { max-width: 150px; }
   .country-atlas-map-state { min-height: clamp(300px, 40svh, 360px); }
-  .visited-city-list { grid-auto-columns: 150px; }
+  .visited-city-list { grid-auto-columns: 160px; }
 }
 </style>

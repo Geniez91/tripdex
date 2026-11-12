@@ -347,6 +347,11 @@ test("Country Atlas components compile with full-width MapLibre composition", ()
   assert.match(atlas, /\.visited-city-check[^}]+top: 8px/);
   assert.match(atlas, /city\.name \?\? "Ville visitée"/);
   assert.match(atlas, /@click="openVisitedCity\(city\.id\)"/);
+  const card = atlas.match(/<li v-for="city in visitedCityCards"[^>]*>[\s\S]*?<\/li>/)?.[0];
+  assert.ok(card);
+  assert.match(card, /class="visited-city-status">Visitée</);
+  assert.match(card, /<button\b[^>]*@click="openVisitedCity\(city\.id\)"[\s\S]*?<\/button>\s*<a\b[^>]*target="_blank"/);
+  assert.equal(card.match(/@click=/g)?.length, 1);
   assert.match(atlas, /Aucune ville explicitement visitée/);
   assert.doesNotMatch(atlas, /villes visitées sur|ville visitée sur/i);
   assert.match(atlas, /clamp\(400px, 48vh, 480px\)/);
