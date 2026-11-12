@@ -76,7 +76,7 @@ function vuetifyStubs() {
     setup: (_, { attrs, slots }) => () => Vue.h(tag, attrs, slots.default?.()),
   });
   return {
-    VCard: wrapper('div'), VDivider: wrapper('hr'), VChip: wrapper('span'),
+    VRow: wrapper('div'), VCol: wrapper('div'), VCard: wrapper('div'), VDivider: wrapper('hr'), VChip: wrapper('span'),
     VIcon: { props: ['icon'], setup: props => () => Vue.h('i', { 'aria-hidden': 'true' }, props.icon) },
     VImg: { props: ['src', 'alt'], setup: props => () => Vue.h('img', { src: props.src, alt: props.alt }) },
     VBtn: { inheritAttrs: false, setup: (_, { attrs, slots }) => () => Vue.h('button', attrs, slots.default?.() ?? attrs['aria-label'] ?? '') },
@@ -142,6 +142,26 @@ test('country panel renders real stats, PUBLIC trip data, signed covers, winner 
   assert.match(html, /https:\/\/signed.test\/winner.jpg/);
   assert.match(html, /par @real_winner/);
   assert.doesNotMatch(html, /À propos|completion|review score/i);
+});
+
+test('recent trip cards use page columns and keep trips without covers or ratings', async () => {
+  const panel = 'components/community/CommunityCountryPanelContent.vue';
+  const props = {
+    detail: { ...detail, recentTrips: [
+      ...detail.recentTrips,
+      { ...detail.recentTrips[0], id: 'trip-2', title: 'Trip without cover', coverUrl: null, rating: null, review: null },
+    ] },
+    loading: false,
+    failed: false,
+  };
+
+  const page = await render(panel, { ...props, page: true });
+  assert.equal((page.match(/cols="12" sm="6" lg="4"/g) ?? []).length, 2);
+  assert.match(page, /Trip without cover/);
+  assert.match(page, /trip-cover-empty/);
+  assert.match(page, /A lovely week/);
+  assert.equal((page.match(/class="trip-rating"/g) ?? []).length, 1);
+  assert.match(await render(panel, props), /cols="12" sm="12" lg="12"/);
 });
 
 test('country panel close action is accessible and emits close without owning map selection', () => {

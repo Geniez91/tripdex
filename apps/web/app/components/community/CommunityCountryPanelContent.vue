@@ -84,17 +84,21 @@ const averageRating = computed(() => {
           <h3 id="recent-trips-title">Voyages récents</h3>
         </div>
         <p v-if="!detail.recentTrips.length" class="empty-copy">Aucun voyage public enregistré pour le moment.</p>
-        <VCard v-for="trip in detail.recentTrips" :key="trip.id" class="recent-trip" variant="flat">
-          <VImg v-if="trip.coverUrl" class="trip-cover" :src="trip.coverUrl" :alt="`Photo du voyage ${trip.title}`" cover />
-          <div v-else class="trip-cover trip-cover-empty"><VIcon icon="mdi-image-outline" aria-hidden="true" /></div>
-          <div class="trip-copy">
-            <strong>{{ trip.title }}</strong>
-            <span>par {{ trip.user.username }}</span>
-            <span>{{ formatTripPeriod(trip.startDate, trip.endDate) }}</span>
-            <span v-if="trip.rating !== null" class="trip-rating" :aria-label="`Note ${trip.rating} sur 5`">{{ '★'.repeat(Math.round(trip.rating)) }}</span>
-            <p v-if="trip.review">{{ trip.review }}</p>
-          </div>
-        </VCard>
+        <VRow v-else class="ma-0" density="comfortable">
+          <VCol v-for="trip in detail.recentTrips" :key="trip.id" cols="12" :sm="page ? 6 : 12" :lg="page ? 4 : 12" class="d-flex">
+            <VCard class="recent-trip" variant="flat">
+              <VImg v-if="trip.coverUrl" class="trip-cover" :aspect-ratio="16 / 9" :src="trip.coverUrl" :alt="`Photo du voyage ${trip.title}`" cover />
+              <div v-else class="trip-cover trip-cover-empty"><VIcon icon="mdi-image-outline" aria-hidden="true" /></div>
+              <div class="trip-copy">
+                <strong>{{ trip.title }}</strong>
+                <span>par {{ trip.user.username }}</span>
+                <span>{{ formatTripPeriod(trip.startDate, trip.endDate) }}</span>
+                <span v-if="trip.rating !== null" class="trip-rating" :aria-label="`Note ${trip.rating} sur 5`">{{ '★'.repeat(Math.round(trip.rating)) }}</span>
+                <p v-if="trip.review">{{ trip.review }}</p>
+              </div>
+            </VCard>
+          </VCol>
+        </VRow>
       </section>
 
       <template v-if="detail.memory">
@@ -131,14 +135,14 @@ const averageRating = computed(() => {
 .section-heading { display: grid; justify-items: start; gap: 5px; }
 .section-heading h3 { margin: 0; color: #182C40; font: 600 19px/1.25 Georgia, serif; }
 .recent-trips { display: grid; gap: 10px; }
-.recent-trip { display: grid; grid-template-columns: 94px minmax(0, 1fr); min-height: 92px; overflow: hidden; border: 1px solid #182c4015; border-radius: 10px; background: #FFFEFA; }
-.trip-cover { width: 94px; height: 100%; min-height: 92px; }
+.recent-trip { display: flex; width: 100%; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid #182c4015; border-radius: 12px; background: #FFFEFA; }
+.trip-cover { flex: none; aspect-ratio: 16 / 9; }
 .trip-cover-empty { display: grid; place-items: center; background: #FAF3E3; color: #596B74; }
-.trip-copy { display: grid; align-content: center; gap: 3px; min-width: 0; padding: 9px 11px; }
-.trip-copy strong { overflow: hidden; color: #182C40; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.trip-copy { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 14px 16px; overflow-wrap: anywhere; }
+.trip-copy strong { color: #182C40; font-size: 17px; line-height: 1.25; }
 .trip-copy span, .trip-copy p, .community-memory p, .empty-copy { margin: 0; color: #596B74; font-size: 11px; line-height: 1.4; }
 .trip-copy .trip-rating { color: #9A6A16; letter-spacing: 1px; }
-.trip-copy p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.trip-copy strong, .trip-copy p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .community-memory { display: grid; gap: 9px; }
 .community-memory .section-heading { display: grid; gap: 8px; }
 .memory-image { max-height: 190px; border-radius: 11px; }
