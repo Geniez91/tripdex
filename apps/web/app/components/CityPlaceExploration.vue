@@ -108,7 +108,7 @@ onBeforeUnmount(() => cityPlacesController?.abort());
 .city-place-image img,
 .city-place-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; }
 .city-place-image img { display: block; object-fit: cover; }
-.city-place-placeholder { display: grid; place-items: center; background: rgba(var(--v-theme-on-surface), 0.04); color: rgba(var(--v-theme-on-surface), 0.38); }
+.city-place-placeholder { display: grid; place-items: center; background: rgb(var(--v-theme-ocean)); color: rgba(var(--v-theme-on-surface), 0.38); }
 .city-place-copy { min-width: 0; overflow-wrap: anywhere; }
 .city-place-copy strong,
 .city-place-copy p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; }

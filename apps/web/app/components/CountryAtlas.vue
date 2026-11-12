@@ -150,7 +150,7 @@ async function openVisitedCity(cityId: string): Promise<void> {
             </VCol>
           </VRow>
         </template>
-        <p v-else class="muted">Aucune ville explicitement visitée n'est encore enregistrée pour ce pays.</p>
+        <p v-else class="muted country-exploration-empty">Aucune ville explicitement visitée n'est encore enregistrée pour ce pays.</p>
       </section>
       <section ref="cityExplorer" class="country-atlas-cities country-atlas-section mt-6 mt-md-10 pt-6 pt-md-8" aria-labelledby="country-atlas-cities-title">
         <h3 id="country-atlas-cities-title">Explorer les villes</h3>
@@ -190,7 +190,7 @@ async function openVisitedCity(cityId: string): Promise<void> {
   text-align: center;
 }
 .country-atlas-section {
-  border-top: 1px solid rgba(var(--v-theme-ink), 0.12);
+  border-top: 1px solid rgb(var(--v-theme-outline));
 }
 .country-atlas-personal h3,
 .country-atlas-cities h3 {
@@ -198,6 +198,7 @@ async function openVisitedCity(cityId: string): Promise<void> {
   font: 600 clamp(22px, 2.5vw, 28px)/1.2 Georgia, serif;
 }
 .country-atlas-cities .muted { margin: 8px 0 12px; }
+.country-exploration-empty { margin: 0; padding: 12px 16px; border-inline-start: 2px solid rgb(var(--v-theme-outline)); background: rgb(var(--v-theme-surface)); }
 .country-city-selector { max-width: 420px; }
 .visited-city-count { margin: 0 0 12px; color: rgb(var(--v-theme-muted)); font-size: 14px; }
 .visited-city-list { list-style: none; }
@@ -211,7 +212,7 @@ async function openVisitedCity(cityId: string): Promise<void> {
   border: 1px solid rgba(var(--v-theme-ink), 0.12);
   border-radius: 12px;
   background: rgb(var(--v-theme-surface));
-  box-shadow: 0 2px 5px rgba(var(--v-theme-ink), 0.06);
+
 }
 .visited-city-action {
   display: block;

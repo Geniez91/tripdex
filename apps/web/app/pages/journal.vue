@@ -20,7 +20,7 @@ const tripYears = computed<(number | null)[]>(() => journalYears(trips.value));
       </div>
       <VBtn
         to="/"
-        color="primary"
+        color="travel-action"
         size="large"
         prepend-icon="mdi-book-plus-outline"
         >Ajouter au journal</VBtn
@@ -39,15 +39,15 @@ const tripYears = computed<(number | null)[]>(() => journalYears(trips.value));
     </div>
     <VSheet
       v-else-if="!trips.length"
-      class="journal-empty"
+      class="journal-empty" color="surface"
       border
       rounded="lg"
       role="status"
     >
-      <VIcon icon="mdi-notebook-heart-outline" size="56" color="primary" />
+      <VIcon icon="mdi-notebook-heart-outline" size="56" color="travel-action" />
       <h2>Ton carnet attend sa première aventure.</h2>
       <p>Enregistre un voyage pour commencer ta collection de souvenirs.</p>
-      <VBtn to="/" color="primary" prepend-icon="mdi-plus"
+      <VBtn to="/" color="travel-action" prepend-icon="mdi-plus"
         >Enregistrer un premier voyage</VBtn
       >
     </VSheet>

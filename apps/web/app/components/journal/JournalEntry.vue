@@ -100,7 +100,7 @@ const dateLabel = computed<string>(() =>
 .journal-entry-card:hover,
 .journal-entry-card:focus-within {
   transform: translateY(-2px);
-  box-shadow: 0 5px 16px rgba(var(--v-theme-on-surface), 0.1);
+  box-shadow: 0 2px 8px rgba(var(--v-theme-ink), 0.06);
 }
 .journal-entry-link {
   display: grid;
@@ -116,7 +116,7 @@ const dateLabel = computed<string>(() =>
 .journal-photo {
   position: relative;
   min-height: 290px;
-  background: rgba(var(--v-theme-primary), 0.08);
+  background: rgb(var(--v-theme-ocean));
   overflow: hidden;
 }
 .journal-photo :deep(img) {

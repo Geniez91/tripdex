@@ -51,6 +51,9 @@ test("TripDex text, actions and map boundaries meet contrast thresholds", () => 
     ["muted", "background", 4.5],
     ["muted", "surface", 4.5],
     ["muted", "ocean", 4.5],
+    ["primary", "ocean", 4.5],
+    ["ink", "ocean", 4.5],
+    ["on-travel-action", "ink", 4.5],
     ["ink", "surface", 4.5],
     ["map-border", "map-land", 3],
     ["map-visited", "map-land", 3],
@@ -58,6 +61,16 @@ test("TripDex text, actions and map boundaries meet contrast thresholds", () => 
   ];
 
   // Act
+  for (const role of ["error", "success"]) {
+    const foreground = colors[role].slice(1).match(/../g);
+    const surface = colors.surface.slice(1).match(/../g);
+    const tint = "#" + surface.map((channel, index) =>
+      Math.round(parseInt(channel, 16) * 0.93 + parseInt(foreground[index], 16) * 0.07)
+        .toString(16).padStart(2, "0"),
+    ).join("");
+    const ratio = (luminance(tint) + 0.05) / (luminance(colors[role]) + 0.05);
+    assert.ok(ratio >= 4.5, `${role} on tinted surface: ${ratio.toFixed(2)}`);
+  }
   const contrasts = pairs.map(([foreground, background, minimum]) => {
     const values = [
       luminance(colors[foreground]),

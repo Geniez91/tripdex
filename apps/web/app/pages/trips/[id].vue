@@ -229,7 +229,7 @@ async function changeCover(remove = false): Promise<void> {
         <span class="section-kicker">LES LIEUX DU VOYAGE</span>
         <div class="places-heading">
           <h2 id="places-title">Lieux enregistrés</h2>
-          <VBtn color="primary" @click="addPlaceDialog = true">Ajouter un lieu</VBtn>
+          <VBtn color="travel-action" @click="addPlaceDialog = true">Ajouter un lieu</VBtn>
         </div>
         <p v-if="!trip.places?.length" class="places-empty" role="status">
           Aucun lieu enregistré pour le moment.
@@ -399,7 +399,7 @@ async function changeCover(remove = false): Promise<void> {
   padding: 24px;
   border: 1px solid rgba(var(--v-theme-primary), 0.16);
   border-radius: 12px;
-  background: rgba(var(--v-theme-surface), 0.65);
+  background: rgb(var(--v-theme-surface));
   transition:
     box-shadow 180ms ease,
     transform 180ms ease;
@@ -446,7 +446,7 @@ async function changeCover(remove = false): Promise<void> {
   padding: 14px 16px;
   border: 1px solid rgba(var(--v-theme-primary), 0.16);
   border-radius: 10px;
-  background: rgba(var(--v-theme-surface), 0.65);
+  background: rgb(var(--v-theme-surface));
 }
 .place-media {
   display: flex;

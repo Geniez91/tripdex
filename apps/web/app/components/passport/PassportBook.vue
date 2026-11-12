@@ -127,7 +127,7 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
   padding: 16px 22px 22px;
   border: 1px solid #9b8962;
   border-radius: 26px;
-  background: #182c40;
+  background: rgb(var(--v-theme-ink));
   box-shadow:
     inset 0 0 0 5px #20374b,
     inset 0 0 0 6px #b6a17855,
@@ -167,7 +167,7 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
 .collection-leaf {
   min-width: 0;
   color: #33483e;
-  background-color: #f7f2e5;
+  background-color: rgb(var(--v-theme-surface));
   background-image: repeating-linear-gradient(
     28deg,
     transparent 0 48px,

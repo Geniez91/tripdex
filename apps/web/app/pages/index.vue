@@ -301,6 +301,7 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
   overflow: hidden;
 }
 .explorer-log-dialog-heading {
+  background: rgb(var(--v-theme-background));
   display: flex;
   align-items: center;
   justify-content: space-between;

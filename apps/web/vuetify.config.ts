@@ -56,6 +56,6 @@ export default defineVuetifyConfiguration({
       color: "primary",
       density: "comfortable",
     },
-    VChip: { color: "secondary", rounded: "lg", size: "small" },
+    VChip: { color: "ink", variant: "tonal", rounded: "lg", size: "small" },
   },
 });
