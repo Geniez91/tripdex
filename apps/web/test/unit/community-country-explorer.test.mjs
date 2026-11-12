@@ -144,6 +144,17 @@ test('country panel renders real stats, PUBLIC trip data, signed covers, winner 
   assert.doesNotMatch(html, /À propos|completion|review score/i);
 });
 
+test('country summary renders zero presence and keeps the neutral hero without a photo', async () => {
+  const html = await render('components/community/CommunityCountryPanelContent.vue', {
+    page: true, loading: false, failed: false,
+    detail: { ...detail, memory: null, recentTrips: [], stats: { ...detail.stats, travelersNow: 0 } },
+  });
+  assert.match(html, /class="country-hero"[^>]*>.*mdi-earth/s);
+  assert.doesNotMatch(html, /hero-caption|>JPN</);
+  assert.match(html, /cols="6" sm="4" class="country-stat"><strong>0<\/strong><span>actuellement sur place/);
+  assert.match(html, /cols="12" sm="4" class="country-stat".*4,6.*8 notes publiques/s);
+});
+
 test('recent trip cards use page columns and keep trips without covers or ratings', async () => {
   const panel = 'components/community/CommunityCountryPanelContent.vue';
   const props = {

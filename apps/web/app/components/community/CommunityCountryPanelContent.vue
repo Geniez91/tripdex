@@ -52,32 +52,32 @@ const averageRating = computed(() => {
       <div class="country-hero" :class="{ 'hero-with-image': heroUrl }">
         <VImg v-if="heroUrl" :src="heroUrl" :alt="heroAlt" cover />
         <VIcon v-else icon="mdi-earth" size="42" aria-hidden="true" />
-        <span class="hero-caption">{{ detail.country.iso3 }}</span>
       </div>
 
-      <section class="country-stats" aria-label="Statistiques communautaires">
-        <div class="stat-primary">
-          <strong>{{ detail.stats.travelers.toLocaleString('fr-FR') }}</strong>
-          <span>voyageurs TripDex</span>
-        </div>
-        <div class="stat-secondary">
-          <div>
+      <section class="country-stats py-2 py-sm-3" aria-label="Statistiques communautaires">
+        <VRow class="ma-0" density="comfortable">
+          <VCol cols="6" sm="4" class="country-stat">
+            <strong>{{ detail.stats.travelers.toLocaleString('fr-FR') }}</strong>
+            <span>voyageurs TripDex</span>
+          </VCol>
+          <VCol cols="6" sm="4" class="country-stat">
             <strong>{{ detail.stats.travelersNow.toLocaleString('fr-FR') }}</strong>
             <span>actuellement sur place</span>
-          </div>
-          <VDivider vertical />
-          <div v-if="averageRating !== null && detail.stats.ratingCount > 0">
-            <strong><VIcon icon="mdi-star" size="17" color="sun" aria-hidden="true" /> {{ averageRating }}</strong>
-            <span>{{ detail.stats.ratingCount.toLocaleString('fr-FR') }} {{ detail.stats.ratingCount === 1 ? 'note publique' : 'notes publiques' }}</span>
-          </div>
-          <div v-else>
-            <strong>—</strong>
-            <span>Aucune note publique</span>
-          </div>
-        </div>
+          </VCol>
+          <VCol cols="12" sm="4" class="country-stat">
+            <template v-if="averageRating !== null && detail.stats.ratingCount > 0">
+              <strong><VIcon icon="mdi-star" size="17" color="sun" aria-hidden="true" /> {{ averageRating }}</strong>
+              <span>{{ detail.stats.ratingCount.toLocaleString('fr-FR') }} {{ detail.stats.ratingCount === 1 ? 'note publique' : 'notes publiques' }}</span>
+            </template>
+            <template v-else>
+              <strong>—</strong>
+              <span>Aucune note publique</span>
+            </template>
+          </VCol>
+        </VRow>
       </section>
 
-      <VDivider class="section-divider" />
+      <VDivider class="section-divider mb-1 mb-sm-3" />
       <section class="recent-trips" aria-labelledby="recent-trips-title">
         <div class="section-heading">
           <span class="eyebrow">DANS LE CARNET COMMUN</span>
@@ -124,13 +124,11 @@ const averageRating = computed(() => {
 .eyebrow { color: #596B74; font-size: 10px; font-weight: 700; letter-spacing: 1.3px; }
 .country-hero { position: relative; display: grid; min-height: 148px; place-items: center; overflow: hidden; border-radius: 12px; background: #FAF3E3; color: #27677C; }
 .country-hero :deep(.v-img) { position: absolute; inset: 0; height: 100%; }
-.hero-caption { position: absolute; right: 10px; bottom: 10px; padding: 4px 7px; border-radius: 5px; background: #182c40d9; color: #FFFEFA; font-size: 10px; letter-spacing: 1px; }
-.country-stats { display: grid; gap: 13px; }
-.stat-primary, .stat-secondary > div { display: grid; gap: 2px; }
-.stat-primary strong { color: #27677C; font: 600 36px/1 Georgia, serif; }
-.stat-primary span, .stat-secondary span { color: #596B74; font-size: 12px; }
-.stat-secondary { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
-.stat-secondary strong { display: flex; align-items: center; gap: 4px; font-size: 18px; }
+.hero-with-image { aspect-ratio: 3 / 1; min-height: 10rem; max-height: 20rem; }
+.country-stats { width: 100%; max-width: 48rem; }
+.country-stat { display: grid; align-content: start; gap: 4px; overflow-wrap: anywhere; }
+.country-stat strong { display: flex; align-items: center; gap: 6px; color: #27677C; font: 600 clamp(24px, 3vw, 32px)/1.1 Georgia, serif; }
+.country-stat span { color: #596B74; font-size: 12px; line-height: 1.4; }
 .section-divider { border-color: #27677c30; }
 .section-heading { display: grid; justify-items: start; gap: 5px; }
 .section-heading h3 { margin: 0; color: #182C40; font: 600 19px/1.25 Georgia, serif; }
