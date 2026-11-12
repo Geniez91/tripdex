@@ -3,7 +3,7 @@ import type { ICountryHistory, ICountryHistoryCity } from "~/types/interfaces/co
 import { getCountryHistory } from "~/services/api/trips";
 import { formatTripPeriod } from "~/utils/dates";
 
-const props = defineProps<{ countryId: string; countryName: string }>();
+const props = defineProps<{ countryId: string }>();
 const api = useTripdexApi();
 const history = shallowRef<ICountryHistory | null>(null);
 const failed = ref(false);
@@ -52,7 +52,7 @@ onBeforeUnmount(() => controller?.abort());
 
 <template>
   <section class="country-history mt-6 pt-4" aria-labelledby="country-history-title">
-    <h4 id="country-history-title">Mes voyages · {{ countryName }}</h4>
+    <h4 id="country-history-title">Mes voyages</h4>
     <p v-if="loading" class="muted mt-2" role="status">Chargement de votre historique…</p>
     <p v-else-if="failed" class="muted mt-2" role="alert">
       Votre historique est momentanément indisponible.
@@ -83,13 +83,28 @@ onBeforeUnmount(() => controller?.abort());
       </p>
       <ul class="country-history-trips mt-3">
         <li v-for="trip in visibleTrips" :key="trip.id">
-          <NuxtLink :to="{ path: '/trips/' + encodeURIComponent(trip.id) }" class="country-history-link py-3">
-            <strong>{{ trip.title }}</strong>
-            <span>
-              {{ formatTripPeriod(trip.startDate, trip.endDate) }}
-              <template v-if="trip.rating !== null"> · {{ trip.rating }}/5</template>
-            </span>
-          </NuxtLink>
+          <article class="country-history-entry py-4">
+            <div class="country-history-copy">
+              <h5>{{ trip.title }}</h5>
+              <p v-if="trip.cities.length" class="country-history-cities">
+                {{ trip.cities.map((city) => city.name).join(" · ") }}
+              </p>
+            </div>
+            <p class="country-history-dates">{{ formatTripPeriod(trip.startDate, trip.endDate) }}</p>
+            <div class="country-history-actions">
+              <span v-if="trip.rating !== null" class="country-history-rating" :aria-label="`Note : ${trip.rating} sur 5`">
+                <VIcon icon="mdi-star-outline" size="16" aria-hidden="true" />
+                {{ trip.rating }}/5
+              </span>
+              <NuxtLink
+                :to="{ path: '/trips/' + encodeURIComponent(trip.id) }"
+                :aria-label="`Voir le voyage : ${trip.title}`"
+                class="country-history-link"
+              >
+                Voir le voyage <span aria-hidden="true">→</span>
+              </NuxtLink>
+            </div>
+          </article>
         </li>
       </ul>
     </template>
@@ -102,7 +117,43 @@ onBeforeUnmount(() => controller?.abort());
 .country-history-filter :deep(.v-field input) { border: 0; background: transparent; padding: 0; }
 .country-history-trips { list-style: none; padding: 0; }
 .country-history-trips li + li { border-top: 1px solid rgb(var(--v-theme-outline)); }
-.country-history-link { display: grid; gap: 4px; color: rgb(var(--v-theme-primary)); overflow-wrap: anywhere; text-decoration: none; }
-.country-history-link strong { text-decoration: underline; }
-.country-history-link span { color: rgb(var(--v-theme-muted)); font-size: 13px; }
+.country-history-entry {
+  display: grid;
+  gap: 4px 24px;
+}
+.country-history-copy { min-width: 0; overflow-wrap: anywhere; }
+.country-history-copy h5 {
+  margin: 0;
+  color: rgb(var(--v-theme-ink));
+  font: 600 18px/1.35 Georgia, serif;
+}
+.country-history-cities,
+.country-history-dates { margin: 4px 0 0; color: rgb(var(--v-theme-muted)); font-size: 13px; }
+.country-history-cities { color: rgb(var(--v-theme-ink)); }
+.country-history-actions { display: grid; justify-items: start; align-content: start; }
+.country-history-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgb(var(--v-theme-muted));
+  font-size: 13px;
+}
+.country-history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: rgb(var(--v-theme-primary));
+  font-size: 13px;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+.country-history-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (min-width: 600px) {
+  .country-history-filter { max-width: 22rem; }
+}
+@media (min-width: 960px) {
+  .country-history-entry { grid-template-columns: minmax(0, 1fr) max-content auto; }
+  .country-history-actions { justify-items: end; }
+}
 </style>

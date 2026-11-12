@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { renderToString } from "vue/server-renderer";
 import * as Vue from "vue";
 import { compileScript, parse } from "@vue/compiler-sfc";
 
@@ -449,4 +450,42 @@ test("Country history filters repeat visits while retaining country-only Trips i
   assert.equal(state.visibleTrips.value.length, 3);
   dispose();
   assert.equal(requestSignal.aborted, true);
+});
+
+test("Country history renders factual counts, optional metadata and named Trip links", async () => {
+  const source = readApp("components/CountryPersonalHistory.vue")
+    .replace("shallowRef<ICountryHistory | null>(null)", "shallowRef(fixture)")
+    .replace("const loading = ref(true)", "const loading = ref(false)");
+  const { descriptor } = parse(source);
+  const script = compileScript(descriptor, { id: "history-presentation", inlineTemplate: true });
+  const module = { exports: {} };
+  const fixture = {
+    visitedCityCount: 2,
+    savedPlaceCount: 7,
+    trips: [
+      { id: "trip/one", title: "A long trip", startDate: "2026-01-01", endDate: null, rating: 4.5,
+        cities: [{ id: "tokyo", name: "Tokyo" }, { id: "kyoto", name: "Kyoto" }] },
+      { id: "old", title: "Old trip", startDate: "2025-01-01", endDate: null, rating: null, cities: [] },
+    ],
+  };
+  vm.runInNewContext(ts.transpileModule(script.content, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, {
+    ...Vue, module, exports: module.exports, fixture, useTripdexApi: () => ({}),
+    require: (id) => id === "vue" ? Vue : id === "~/utils/dates"
+      ? loadModule("utils/dates.ts") : {},
+  });
+  const app = Vue.createSSRApp(module.exports.default, { countryId: "jp" });
+  app.component("VSelect", { render: () => null });
+  app.component("VIcon", { render: () => null });
+  app.component("NuxtLink", {
+    props: ["to"],
+    setup: (props, { slots }) => () => Vue.h("a", { href: props.to.path }, slots.default()),
+  });
+  const html = await renderToString(app);
+  for (const value of ["Mes voyages</h4>", "2 voyages", "2 villes visitées", "7 lieux enregistrés",
+    "A long trip", "Tokyo · Kyoto", "1 janvier 2026", "4.5/5", "Voir le voyage : A long trip",
+    "/trips/trip%2Fone", "Old trip", "/trips/old"]) assert.ok(html.includes(value), value);
+  assert.equal(html.split('class="country-history-rating"').length - 1, 1);
+  assert.equal(html.split('class="country-history-cities"').length - 1, 1);
 });

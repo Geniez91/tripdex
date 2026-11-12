@@ -156,7 +156,6 @@ async function openVisitedCity(cityId: string): Promise<void> {
           v-if="auth.profile.value && countryId"
           :key="auth.profile.value.id + ':' + countryId"
           :country-id="countryId"
-          :country-name="country.name"
         />
       </section>
       <section ref="cityExplorer" class="country-atlas-cities country-atlas-section mt-6 mt-md-10 pt-6 pt-md-8" aria-labelledby="country-atlas-cities-title">
