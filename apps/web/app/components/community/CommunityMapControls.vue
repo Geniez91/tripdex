@@ -150,8 +150,8 @@ input:focus-visible {
 }
 @media (max-width: 600px) {
   .community-controls {
-    padding: 18px 16px 12px;
-    gap: 14px;
+    padding: 12px 16px 8px;
+    gap: 8px;
   }
   .community-modes {
     width: 100%;
@@ -164,6 +164,13 @@ input:focus-visible {
   .community-year {
     width: 100%;
     justify-content: center;
+    gap: 6px;
+  }
+  .community-year button {
+    min-height: 40px;
+  }
+  .community-year button[type="button"] {
+    min-width: 40px;
   }
 }
 </style>

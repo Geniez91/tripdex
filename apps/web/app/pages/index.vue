@@ -350,7 +350,8 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
 }
 @media (max-width: 600px) {
   .explorer-hero {
-    padding: 28px 0;
+    padding: 20px 0;
+    gap: 16px;
   }
   .explorer-signature {
     display: none;
@@ -363,7 +364,7 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
     font-size: 14px;
   }
   .map-heading {
-    padding: 20px 18px 0;
+    padding: 16px 18px 0;
   }
   .map-footer {
     flex-wrap: wrap;

@@ -388,10 +388,10 @@ function setHoveredCountry(
 }
 @media (max-width: 600px) {
   .community-context {
-    padding: 0 16px 12px;
+    padding: 0 16px 6px;
     flex-direction: column;
     align-items: stretch;
-    gap: 14px;
+    gap: 8px;
   }
   .community-context :deep(.v-input) {
     max-width: none;
@@ -402,10 +402,12 @@ function setHoveredCountry(
   .city-explorer-heading {
     align-items: flex-start;
     flex-direction: column;
-    padding-inline: 16px;
+    padding: 8px 16px;
+    gap: 6px;
   }
-  .city-explorer-heading p {
-    margin-top: 0;
+  .community-explorer :deep(.maplibregl-ctrl-group button) {
+    width: 42px;
+    height: 42px;
   }
   .community-city-places { margin-inline: 16px; }
   .methodology-trigger {
