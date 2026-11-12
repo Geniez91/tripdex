@@ -55,7 +55,7 @@ function mount(component) {
   const root = node("root");
   const city = Vue.ref(null);
   const app = renderer.createApp({ render: () => Vue.h(component, { city: city.value }) });
-  for (const name of ["VRow", "VCol"]) {
+  for (const name of ["VRow", "VCol", "VIcon"]) {
     app.component(name, { setup: (_, { slots }) => () => Vue.h("div", slots.default?.()) });
   }
   app.mount(root);
@@ -99,13 +99,19 @@ test("selected canonical city discovers and renders compact read-only Place card
     const media = exploration.all().filter(item => item.props.class === "city-place-image");
     assert.equal(media.length, 2);
     assert.ok(media.every(item => item.props.cols === "12" && item.props.sm === "5"));
+    const copy = exploration.all().filter(item => item.props.class?.split(" ").includes("city-place-copy"));
+    assert.deepEqual(copy.map(item => item.children.find(child => child.tag === "strong")?.text), ["Tour Eiffel", "Arc de triomphe"]);
+    assert.ok(copy.every(item => item.props.cols === "12" && item.props.sm === "7"));
     assert.equal(exploration.all().filter(item => item.tag === "img").length, 1);
     assert.equal(exploration.all().filter(item => item.props.class === "city-place-placeholder").length, 1);
     assert.match(exploration.text(), /Wikimedia Commons/);
     assert.ok(exploration.all().some(item => item.tag === "a" && item.props.href === "https://commons.wikimedia.org/wiki/File:Eiffel.jpg"));
     exploration.all().find(item => item.tag === "img").props.onError();
     await Vue.nextTick();
-    assert.equal(exploration.all().filter(item => item.props.class === "city-place-placeholder").length, 2);
+    const fallbacks = exploration.all().filter(item => item.props.class === "city-place-placeholder");
+    assert.equal(fallbacks.length, 2);
+    assert.ok(fallbacks.every(item => item.props["aria-hidden"] === "true" && media.includes(item.parent)));
+    assert.match(exploration.text(), /Tour Eiffel.*Monument de Paris.*Arc de triomphe/s);
     assert.doesNotMatch(exploration.text(), /Wikimedia Commons/);
   } finally { exploration.app.unmount(); }
 });

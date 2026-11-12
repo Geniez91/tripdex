@@ -75,9 +75,11 @@ onBeforeUnmount(() => cityPlacesController?.abort());
             <VRow class="ma-0" no-gutters>
               <VCol cols="12" sm="5" class="city-place-image">
                 <img v-if="place.image && !failedPlaceImages[place.externalId]" :src="place.image.thumbnailUrl" :alt="place.name" loading="lazy" @error="markPlaceImageFailed(place.externalId)">
-                <div v-else class="city-place-placeholder" aria-hidden="true"></div>
+                <div v-else class="city-place-placeholder" aria-hidden="true">
+                  <VIcon icon="mdi-image-outline" size="24" />
+                </div>
               </VCol>
-              <VCol cols="12" sm="7" class="city-place-copy">
+              <VCol cols="12" sm="7" class="city-place-copy pa-4 px-md-5">
                 <strong :title="place.name">{{ place.name }}</strong>
                 <p v-if="place.description" :title="place.description">{{ place.description }}</p>
                 <a v-if="place.image && !failedPlaceImages[place.externalId]" class="city-place-attribution" :href="place.image.attributionUrl" :title="place.image.attributionText" target="_blank" rel="noreferrer">{{ place.image.attributionText }}</a>
@@ -106,8 +108,8 @@ onBeforeUnmount(() => cityPlacesController?.abort());
 .city-place-image img,
 .city-place-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; }
 .city-place-image img { display: block; object-fit: cover; }
-.city-place-placeholder { background: rgba(var(--v-theme-on-surface), 0.08); }
-.city-place-copy { min-width: 0; padding: 12px 14px; overflow-wrap: anywhere; }
+.city-place-placeholder { display: grid; place-items: center; background: rgba(var(--v-theme-on-surface), 0.04); color: rgba(var(--v-theme-on-surface), 0.38); }
+.city-place-copy { min-width: 0; overflow-wrap: anywhere; }
 .city-place-copy strong,
 .city-place-copy p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; }
 .city-place-copy strong { color: rgb(var(--v-theme-ink)); font-size: 17px; line-height: 1.3; -webkit-line-clamp: 2; }
