@@ -149,7 +149,8 @@ Backend runtime logger contexts are centralized in `apps/api/src/logger.constant
 - Reuse existing frontend patterns before adding abstractions.
 - Do not access Supabase directly from frontend business features when the Nest API owns that business logic.
 - Prefer Vuetify's responsive layout primitives (`v-row`, `v-col`, breakpoint props, and display and spacing utilities) for page layouts, grids, and collections. Use them in place of custom media queries when they provide an equivalent solution.
-- Use the available container width so collections do not leave undersized cards surrounded by unused space on wide screens. Design for different viewport sizes and item counts. Use fixed dimensions where appropriate for small internal elements, constrained visuals, or explicit design requirements.
+- Inspect the component and its container before choosing responsive column spans. Base them on viewport size, item count, information density, and visual hierarchy. Prefer breakpoint-based sizing over arbitrary fixed card widths. Use the available space without leaving undersized cards in large gaps or stretching sparse cards across the full width by default. Check how the collection behaves with one, a few, and many items.
+- Adapt media, text, spacing, and metadata hierarchy to the space each card receives. Keep fixed dimensions where they serve a purpose, such as icons, badges, avatars, small controls, constrained media, or explicit design requirements.
 
 ## Clean Code
 
