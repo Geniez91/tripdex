@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatTripPeriod } from "~/utils/dates";
+import { formatTripPeriod, hasTripStarted } from "~/utils/dates";
 import type { JournalTrip } from "~/types/tripdex";
 import TripCover from "~/components/TripCover.vue";
 import TravelStamp from "~/components/journal/TravelStamp.vue";
@@ -18,9 +18,10 @@ const duration = computed<string | null>(() => {
   );
   return `${Math.max(1, days)} ${days > 1 ? "jours" : "jour"}`;
 });
-const singleCountry = computed(() =>
-  props.trip.countries.length === 1 ? props.trip.countries[0] : undefined,
-);
+const stampCountry = computed(() => {
+  if (!hasTripStarted(props.trip.startDate) || props.trip.countries.length !== 1) return;
+  return props.trip.countries[0];
+});
 </script>
 
 <template>
@@ -44,7 +45,7 @@ const singleCountry = computed(() =>
     <div class="trip-hero-overlay">
       <div class="trip-hero-copy">
         <span class="trip-hero-kicker">{{
-          singleCountry?.isRevisit ? "VOYAGE RETROUVÉ" : "CARNET DE VOYAGE"
+          stampCountry?.isRevisit ? "VOYAGE RETROUVÉ" : "CARNET DE VOYAGE"
         }}</span>
         <h1 id="trip-title">{{ trip.title }}</h1>
         <p class="trip-hero-destination">
@@ -67,16 +68,16 @@ const singleCountry = computed(() =>
         </p>
       </div>
       <RevisitStamp
-        v-if="singleCountry?.isRevisit"
-        :destination="singleCountry.country.name"
-        :country="singleCountry.country.iso2"
+        v-if="stampCountry?.isRevisit"
+        :destination="stampCountry.country.name"
+        :country="stampCountry.country.iso2"
         :date="trip.startDate"
         :seed="trip.id"
       />
       <TravelStamp
-        v-else-if="singleCountry"
-        :destination="singleCountry.country.name"
-        :country="singleCountry.country.iso2"
+        v-else-if="stampCountry"
+        :destination="stampCountry.country.name"
+        :country="stampCountry.country.iso2"
         :date="trip.startDate"
         :seed="trip.id"
       />

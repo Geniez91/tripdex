@@ -51,6 +51,8 @@ const trip = {
   containsRevisit: false,
 };
 function load(path, data = trip, harness = {}) {
+  const dates = loadDateUtility();
+  const now = new Date("2026-03-29T23:59:59.999Z");
   const filename = new URL("../../app/" + path, import.meta.url);
   const source = readFileSync(filename, "utf8");
   const { descriptor } = parse(harness.expose
@@ -73,7 +75,7 @@ function load(path, data = trip, harness = {}) {
       exports: module.exports,
       require: (id) =>
         id === "~/utils/dates"
-          ? loadDateUtility()
+          ? { ...dates, hasTripStarted: (startDate) => dates.hasTripStarted(startDate, now) }
           : id.endsWith(".json")
             ? { default: require(id) }
             : id.startsWith("~/")
@@ -131,6 +133,7 @@ async function render(path, data = trip, props = { trip: data }, harness = {}) {
     setup: (props) => () => Vue.h("i", { "data-icon": props.icon }),
   });
   app.component("VDialog", { setup: () => () => null });
+  app.component("TripCover", load("components/TripCover.vue", data));
   app.component("CoverPicker", { setup: () => () => null });
   return renderToString(app);
 }
@@ -421,4 +424,32 @@ test("Trip detail preserves a failed City selection, guards confirmation and upd
   assert.equal(state.cityDialog.value, false);
   assert.deepEqual(Array.from(placeTrip.cities, item => item.id), [city.id]);
   assert.equal(state.availableCities.value.length, 0);
+});
+
+test("Journal and Trip detail keep future Trips visible without factual stamps", async () => {
+  for (const component of ["journal/JournalEntry", "trips/TripHero"]) {
+    for (const [startDate, isRevisit, expectedStamp] of [
+      ["2026-03-30T00:00:00.000Z", false, null],
+      ["2026-03-30", true, null],
+      ["2026-03-29", false, "travel-stamp"],
+      ["2026-03-29T00:00:00.000Z", true, "revisit-stamp"],
+      ["2026-03-28", false, "travel-stamp"],
+      ["2026-03-28", true, "revisit-stamp"],
+    ]) {
+      const data = {
+        ...trip,
+        startDate,
+        endDate: null,
+        coverUrl: null,
+        countries: [{ ...trip.countries[0], isRevisit }],
+      };
+      const html = await render("components/" + component + ".vue", data);
+      assert.ok(html.includes(data.title), component);
+      if (component === "journal/JournalEntry") assert.ok(html.includes("/trips/" + data.id));
+      assert.equal(html.includes('class="travel-stamp"'), expectedStamp === "travel-stamp");
+      assert.equal(html.includes('class="revisit-stamp"'), expectedStamp === "revisit-stamp");
+      assert.equal(html.includes("EXPLORÉ"), expectedStamp === "travel-stamp");
+      if (!expectedStamp) assert.ok(!html.includes("VOYAGE RETROUVÉ"));
+    }
+  }
 });

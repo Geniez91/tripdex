@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDate, formatTripPeriod } from "~/utils/dates";
+import { formatDate, formatTripPeriod, hasTripStarted } from "~/utils/dates";
 import type { JournalTrip } from "~/types/tripdex";
 import TravelStamp from "~/components/journal/TravelStamp.vue";
 import RevisitStamp from "~/components/journal/RevisitStamp.vue";
@@ -7,6 +7,9 @@ import RevisitStamp from "~/components/journal/RevisitStamp.vue";
 const props = defineProps<{ trip: JournalTrip }>();
 const singleCountry = computed(() =>
   props.trip.countries.length === 1 ? props.trip.countries[0] : undefined,
+);
+const stampCountry = computed(() =>
+  hasTripStarted(props.trip.startDate) ? singleCountry.value : undefined,
 );
 const countries = computed<string>(() =>
   props.trip.countries.map(({ country }) => country.name).join(" · "),
@@ -49,16 +52,16 @@ const dateLabel = computed<string>(() =>
         <div class="journal-entry-topline">
           <span class="journal-kicker">CARNET DE VOYAGE</span>
           <RevisitStamp
-            v-if="singleCountry?.isRevisit"
-            :destination="singleCountry.country.name"
-            :country="singleCountry.country.iso2"
+            v-if="stampCountry?.isRevisit"
+            :destination="stampCountry.country.name"
+            :country="stampCountry.country.iso2"
             :date="trip.startDate"
             :seed="trip.id"
           />
           <TravelStamp
-            v-else-if="singleCountry"
-            :destination="singleCountry.country.name"
-            :country="singleCountry.country.iso2"
+            v-else-if="stampCountry"
+            :destination="stampCountry.country.name"
+            :country="stampCountry.country.iso2"
             :date="trip.startDate"
             :seed="trip.id"
           />

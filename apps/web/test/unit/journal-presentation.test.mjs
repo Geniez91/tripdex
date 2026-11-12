@@ -32,7 +32,7 @@ test("JournalEntry uses backend revisit state and links to the trip", () => {
   // Arrange
   const source = entry;
   // Act
-  const hasBackendFlag = source.includes('v-if="singleCountry?.isRevisit"');
+  const hasBackendFlag = source.includes('v-if="stampCountry?.isRevisit"');
   const hasTripLink = source.includes(':to="`/trips/${trip.id}`"');
   // Assert
   assert.equal(hasBackendFlag, true);
