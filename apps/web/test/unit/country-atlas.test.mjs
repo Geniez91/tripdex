@@ -347,8 +347,10 @@ test("Country Atlas components compile with full-width MapLibre composition", ()
   assert.match(atlas, /\.visited-city-check[^}]+top: 8px/);
   assert.match(atlas, /city\.name \?\? "Ville visitée"/);
   assert.match(atlas, /@click="openVisitedCity\(city\.id\)"/);
-  const card = atlas.match(/<li v-for="city in visitedCityCards"[^>]*>[\s\S]*?<\/li>/)?.[0];
+  const card = atlas.match(/<VCol v-for="city in visitedCityCards"[^>]*>[\s\S]*?<\/VCol>/)?.[0];
   assert.ok(card);
+  assert.match(atlas, /<VRow tag="ul"/);
+  assert.match(card, /tag="li" cols="12" sm="6" lg="4"/);
   assert.match(card, /class="visited-city-status">Visitée</);
   assert.match(card, /<button\b[^>]*@click="openVisitedCity\(city\.id\)"[\s\S]*?<\/button>\s*<a\b[^>]*target="_blank"/);
   assert.equal(card.match(/@click=/g)?.length, 1);
