@@ -45,6 +45,7 @@ describe('TripsService places', () => {
     findRevisitedCountryIds: jest.fn(),
     findCityIds: jest.fn(),
     findPlaceIds: jest.fn(),
+    listByUser: jest.fn<TripRepository['listByUser']>(),
     findOwned: jest.fn(),
     findVisitedCities: jest.fn<TripRepository['findVisitedCities']>(),
     countryHistory: jest.fn<TripRepository['countryHistory']>(),
@@ -207,6 +208,19 @@ describe('TripsService places', () => {
     const unavailable = await service.visitedCities('owner', country.id);
     expect(unavailable.visitedCities).toHaveLength(1);
     expect(unavailable.visitedCities[0]).not.toHaveProperty('image');
+  });
+
+  it('keeps a future Trip in the Journal without marking it a revisit', async () => {
+    const future = {
+      id: 'future', title: 'Future', startDate: '2026-11-13', endDate: null,
+      rating: null, review: null, coverStoragePath: null, visibility: 'private' as const,
+    };
+    trips.listByUser.mockResolvedValue([future]);
+    const journal = await service.journal('owner', '2026-11-12');
+    expect(journal).toEqual([expect.objectContaining({
+      id: 'future', visibility: 'private', containsRevisit: false,
+    })]);
+    expect(trips.findRevisitedCountryIds).not.toHaveBeenCalled();
   });
 
   it('records a canonical Place without inferring a TripCity and returns it to the owner', async () => {

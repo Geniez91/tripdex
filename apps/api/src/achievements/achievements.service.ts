@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { hasTripStarted, utcToday } from '../trips/travel-date.js';
 import { calculateProgression } from '../trips/progression/progression-calculations.js';
 import type { IProgressionSnapshot } from '../trips/progression/progression-records.js';
 import { calculateAchievements } from './achievement-calculations.js';
@@ -13,10 +14,10 @@ import type {
 import type { IAchievementsResponseDto } from './dto/achievement-response.dto.js';
 import { AchievementsRepository } from './achievements.repository.js';
 
-function factsFrom(snapshot: IProgressionSnapshot, community: ICommunityAchievementCounts): IAchievementFacts {
-  const progression = calculateProgression(snapshot, new Date().getUTCFullYear());
+function factsFrom(snapshot: IProgressionSnapshot, community: ICommunityAchievementCounts, today: string): IAchievementFacts {
+  const progression = calculateProgression(snapshot, today);
   return {
-    tripCount: new Set(snapshot.tripCountries.map((row) => row.tripId)).size,
+    tripCount: new Set(snapshot.tripCountries.filter((row) => hasTripStarted(row.startDate, today)).map((row) => row.tripId)).size,
     visitedCountryCount: progression.summary.visitedCountries,
     exploredContinentCodes: new Set(
       progression.continents
@@ -38,17 +39,18 @@ function factsFrom(snapshot: IProgressionSnapshot, community: ICommunityAchievem
 export class AchievementsService {
   constructor(private readonly achievements: AchievementsRepository) {}
 
-  async forUser(userId: string): Promise<IAchievementsResponseDto> {
+  async forUser(userId: string, today = utcToday()): Promise<IAchievementsResponseDto> {
     const [snapshot, community, stats] = await Promise.all([
       this.achievements.snapshot(userId),
       this.achievements.communityCounts(userId),
-      this.achievements.communityStats(),
+      this.achievements.communityStats(today),
     ]);
     return {
       achievements: withCommunityStats(
-        calculateAchievements(achievementDefinitions, factsFrom(snapshot, community)),
+        calculateAchievements(achievementDefinitions, factsFrom(snapshot, community, today)),
         stats.holderCounts,
         stats.eligibleUserCount,
+        stats.contestEligibleUserCount,
       ),
     };
   }

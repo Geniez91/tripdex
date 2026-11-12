@@ -37,7 +37,7 @@ const { data: communityDetail, status: communityStatus } = await useAsyncData(
       />
       <details class="community-methodology">
         <summary>How are these data calculated?</summary>
-        <p>A traveler counts once per country and year, including planned trips. Current presence relies on stay dates with an end date. Origins use the recorded country of residence.</p>
+        <p>The total counts distinct travelers on trips that have already started. Current presence relies on stay dates with an end date.</p>
       </details>
     </section>
   </section>

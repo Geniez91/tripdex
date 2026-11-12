@@ -18,6 +18,7 @@ import type {
 } from './dto/trip-response.dto.js';
 import type { IVisitedCitiesResponseDto, IVisitedCityResponseDto } from './dto/visited-city-response.dto.js';
 import { CityMapper } from '../cities/mappers/city.mapper.js';
+import { hasTripStarted, utcToday } from './travel-date.js';
 import { TripMapper } from './mappers/trip.mapper.js';
 import { TripRepository } from './repositories/trip.repository.js';
 import type { IPlaceRecord, ITripRecord } from './types/trip-records.js';
@@ -49,8 +50,8 @@ export class TripsService {
     const placeCityIds = places.flatMap((place) =>
       place.cityId ? [place.cityId] : [],
     );
-    const cityIds = [...new Set([...input.cityIds, ...placeCityIds])];
-    const cities = await this.trips.findCities(cityIds);
+    // Look up canonical Place cities for validation only. The repository writes only input.cityIds.
+    const cities = await this.trips.findCities([...new Set([...input.cityIds, ...placeCityIds])]);
     const citiesById = new Map(cities.map((city) => [city.id, city]));
     if (input.cityIds.some((cityId) => !citiesById.has(cityId))) {
       throw new BadRequestException('One or more cities do not exist.');
@@ -84,10 +85,10 @@ export class TripsService {
     return this.toResponse(userId, trip, true);
   }
 
-  async journal(userId: string): Promise<ITripResponseDto[]> {
+  async journal(userId: string, today = utcToday()): Promise<ITripResponseDto[]> {
     const trips = await this.trips.listByUser(userId);
     return Promise.all(
-      trips.map((trip) => this.toResponse(userId, trip, false)),
+      trips.map((trip) => this.toResponse(userId, trip, false, today)),
     );
   }
 
@@ -213,6 +214,7 @@ export class TripsService {
     userId: string,
     trip: ITripRecord,
     includeCities: boolean,
+    today = utcToday(),
   ): Promise<ITripResponseDto> {
     const countryLinks = await this.trips.findCountryLinks(trip.id);
     const countryIds = countryLinks.map((link) => link.countryId);
@@ -221,11 +223,9 @@ export class TripsService {
       countries.map((country) => [country.id, country]),
     );
     const revisitedCountryIds = new Set(
-      await this.trips.findRevisitedCountryIds(
-        userId,
-        trip.startDate,
-        countryIds,
-      ),
+      hasTripStarted(trip.startDate, today)
+        ? await this.trips.findRevisitedCountryIds(userId, trip.startDate, countryIds)
+        : [],
     );
     const tripCountries = countryLinks.map((link) => {
       const country = countriesById.get(link.countryId);

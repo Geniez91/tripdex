@@ -1,3 +1,4 @@
+import { hasTripStarted } from '../travel-date.js';
 import { TripMapper } from '../mappers/trip.mapper.js';
 import type { ICountryRecord } from '../types/trip-records.js';
 import type {
@@ -72,11 +73,11 @@ function countryEntryDateFromArrivalOrTripStart(
   return civilDate(row.arrivalDate ?? row.startDate);
 }
 
-function tripPeriod(row: IProgressionTripCountryRow): ITripPeriod | null {
+function tripPeriod(row: IProgressionTripCountryRow, today: ICivilDate): ITripPeriod | null {
   const start = civilDate(row.startDate);
   const end = civilDate(row.endDate ?? row.startDate);
   if (!start || !end || end.day < start.day) return null;
-  return { startDay: start.day, endDay: end.day };
+  return { startDay: start.day, endDay: Math.min(end.day, today.day) };
 }
 
 function completionPercentage(visited: number, total: number): number {
@@ -283,10 +284,11 @@ function continentProgress(
 
 function travelDaysByYearForTrips(
   rows: IProgressionTripCountryRow[],
+  today: ICivilDate,
 ): Map<number, number> {
   return mergedTravelDaysByYear(
     [...uniqueTripsById(rows).values()].flatMap((row) => {
-      const period = tripPeriod(row);
+      const period = tripPeriod(row, today);
       return period ? [period] : [];
     }),
   );
@@ -387,21 +389,24 @@ function progressionSummary(
 
 export function calculateProgression(
   snapshot: IProgressionSnapshot,
-  asOfYear: number,
+  today: string,
 ): IProgressionResponseDto {
+  const asOf = civilDate(today);
+  if (!asOf) throw new RangeError('Invalid UTC travel date.');
+  const factualRows = snapshot.tripCountries.filter((row) => hasTripStarted(row.startDate, today));
   const countriesByCountryId = countriesById(snapshot.countries);
   const countryTrips = countryTripsById(
-    snapshot.tripCountries,
+    factualRows,
     new Set(countriesByCountryId.keys()),
   );
   const visitedCountryIds = new Set(countryTrips.keys());
-  const travelDaysByYear = travelDaysByYearForTrips(snapshot.tripCountries);
+  const travelDaysByYear = travelDaysByYearForTrips(factualRows, asOf);
   const { revisits, totalRevisits } = revisitProgress(
     countryTrips,
     countriesByCountryId,
   );
   const continents = continentProgress(snapshot.countries, visitedCountryIds);
-  const range = timelineRange(countryTrips, travelDaysByYear, asOfYear);
+  const range = timelineRange(countryTrips, travelDaysByYear, asOf.year);
 
   return {
     summary: progressionSummary(

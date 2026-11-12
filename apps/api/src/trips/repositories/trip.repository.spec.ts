@@ -16,6 +16,7 @@ describe('TripRepository visited cities', () => {
       expect(statement).toContain('COUNT(DISTINCT trip.id)');
       expect(statement).toContain('public."tripCity"');
       expect(statement).toContain('trip."userId"');
+      expect(statement).toContain('trip."startDate" <');
       expect(statement).toContain('city."countryId"');
       expect(statement).toContain('city."wikidataId"');
       expect(statement).toContain('GROUP BY city."id"');
@@ -35,10 +36,10 @@ describe('TripRepository visited cities', () => {
     }).compile();
     const repository = module.get(TripRepository);
 
-    await expect(repository.findVisitedCities('owner', 'country-jp')).resolves.toEqual([
+    await expect(repository.findVisitedCities('owner', 'country-jp', '2026-11-12')).resolves.toEqual([
       { cityId: 'city-tokyo', visitCount: 2 },
     ]);
-    expect(values).toEqual(['owner', 'country-jp']);
+    expect(values).toEqual(['owner', 'country-jp', '2026-11-13T00:00:00.000Z']);
     expect(query).toHaveBeenCalledTimes(1);
   });
 
@@ -134,21 +135,24 @@ describe('TripRepository Country history', () => {
       CREATE TABLE public."tripCountry" ("tripId" TEXT, "countryId" TEXT);
       CREATE TABLE public."tripCity" ("tripId" TEXT, "cityId" TEXT);
       CREATE TABLE public."tripPlace" ("tripId" TEXT, "placeId" TEXT);
-      CREATE TABLE public.city (id TEXT, name TEXT, "countryId" TEXT);
+      CREATE TABLE public.city (id TEXT, name TEXT, "countryId" TEXT, slug TEXT, latitude REAL, longitude REAL, "wikidataId" TEXT);
       CREATE TABLE public.place (id TEXT, "countryId" TEXT, "cityId" TEXT);
       INSERT INTO public.trip VALUES
         ('new','owner','New','2026-01-01',NULL,4.5,'private'),
         ('repeat','owner','Repeat','2025-01-01',NULL,NULL,'public'),
         ('old','owner','Old','2024-01-01',NULL,NULL,'private'),
-        ('other','other-user','Other','2026-03-01',NULL,NULL,'public');
+        ('other','other-user','Other','2026-03-01',NULL,NULL,'public'),
+        ('future','owner','Future','2026-11-13',NULL,5,'public'),
+        ('today','owner','Today','2026-11-12',NULL,NULL,'private');
+      UPDATE public.trip SET "startDate" = "startDate" || 'T00:00:00.000Z';
       INSERT INTO public."tripCountry" VALUES
-        ('new','jp'),('new','kr'),('repeat','jp'),('old','jp'),('other','jp');
-      INSERT INTO public.city VALUES ('tokyo','Tokyo','jp'),('seoul','Seoul','kr');
-      INSERT INTO public."tripCity" VALUES ('new','tokyo'),('repeat','tokyo'),('new','seoul'),('other','tokyo');
+        ('new','jp'),('new','kr'),('repeat','jp'),('old','jp'),('other','jp'),('future','jp'),('today','jp');
+      INSERT INTO public.city (id,name,"countryId") VALUES ('tokyo','Tokyo','jp'),('seoul','Seoul','kr');
+      INSERT INTO public."tripCity" VALUES ('new','tokyo'),('repeat','tokyo'),('new','seoul'),('other','tokyo'),('future','tokyo');
       INSERT INTO public.place VALUES
         ('no-city','jp',NULL),('korea','kr','seoul'),('other-place','jp','tokyo');
       INSERT INTO public."tripPlace" VALUES
-        ('new','no-city'),('repeat','no-city'),('new','korea'),('other','other-place');
+        ('new','no-city'),('repeat','no-city'),('new','korea'),('other','other-place'),('future','other-place');
     `);
     const sql = (parts: TemplateStringsArray, ...values: string[]) => ({
       returnsRow: () => ({ build: () => db.prepare(parts.join('?')).all(...values) }),
@@ -161,17 +165,61 @@ describe('TripRepository Country history', () => {
     }).compile();
     const repository = module.get(TripRepository);
     try {
-      const japan = await repository.countryHistory('owner', 'jp');
+      const japan = await repository.countryHistory('owner', 'jp', '2026-11-12');
       expect(japan.map(({ tripId, cityId, savedPlaceCount }) => [tripId, cityId, savedPlaceCount])).toEqual([
-        ['new', 'tokyo', 1], ['repeat', 'tokyo', 1], ['old', null, 1],
+        ['today', null, 1], ['new', 'tokyo', 1], ['repeat', 'tokyo', 1], ['old', null, 1],
       ]);
-      expect(japan[0]?.rating).toBe(4.5);
-      const korea = await repository.countryHistory('owner', 'kr');
+      expect(japan[1]?.rating).toBe(4.5);
+      const cities = await repository.findVisitedCities('owner', 'jp', '2026-11-12');
+      expect(cities).toEqual([expect.objectContaining({ cityId: 'tokyo', visitCount: 2 })]);
+      const korea = await repository.countryHistory('owner', 'kr', '2026-11-12');
       expect(korea).toEqual([expect.objectContaining({ tripId: 'new', cityId: 'seoul', savedPlaceCount: 1 })]);
-      await expect(repository.countryHistory('owner', 'unvisited')).resolves.toEqual([]);
+      await expect(repository.countryHistory('owner', 'unvisited', '2026-11-12')).resolves.toEqual([]);
     } finally {
       db.close();
       await module.close();
     }
   });
+});
+
+describe('TripRepository explicit City selection on creation', () => {
+  it.each([[], ['canonical-city']].map((cityIds) => ({ cityIds })))(
+    'writes the Place and only the selected City IDs: $cityIds',
+    async ({ cityIds }) => {
+      const trip = {
+        id: 'new-trip', title: 'Trip', startDate: '2026-01-01', endDate: null,
+        rating: null, review: null, coverStoragePath: null, visibility: 'private',
+      };
+      const addCity = jest.fn(async (_link: { tripId: string; cityId: string }) => undefined);
+      const execute = jest.fn(async (_links: object[]) => 1);
+      const tx = {
+        execute,
+        orm: { public: {
+          Trip: { create: async () => trip },
+          TripCountry: { create: async () => undefined },
+          TripCity: { create: addCity },
+        } },
+      };
+      const sql = (parts: TemplateStringsArray, links: string) => {
+        expect(parts.join('')).toContain('INSERT INTO "tripPlace"');
+        return { affectedCount: () => ({ build: () => JSON.parse(links) }) };
+      };
+      const module = await Test.createTestingModule({
+        providers: [TripRepository, {
+          provide: DatabaseService,
+          useValue: { client: { raw: { sql }, transaction: (run: (context: typeof tx) => unknown) => run(tx) } },
+        }],
+      }).compile();
+      try {
+        await module.get(TripRepository).create('owner', {
+          title: trip.title, startDate: trip.startDate, endDate: null, rating: null, review: null,
+          visibility: 'private', countryIds: ['country'], cityIds, placeIds: ['canonical-place'],
+        });
+        expect(execute).toHaveBeenCalledWith([{ tripId: trip.id, placeId: 'canonical-place' }]);
+        expect(addCity.mock.calls.flat()).toEqual(cityIds.map((cityId) => ({ tripId: trip.id, cityId })));
+      } finally {
+        await module.close();
+      }
+    },
+  );
 });

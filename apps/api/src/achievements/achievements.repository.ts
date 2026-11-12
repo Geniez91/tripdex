@@ -1,3 +1,4 @@
+import { nextUtcDayStart, utcToday } from '../trips/travel-date.js';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../prisma/database.service.js';
 import { ProgressionRepository } from '../trips/progression/progression.repository.js';
@@ -33,15 +34,21 @@ export class AchievementsRepository {
     return { voteCount: 0, winCount: 0 };
   }
 
-   private buildCommunityStatsPlan() {
+   private buildCommunityStatsPlan(today: string) {
     return this.database.client.raw.sql`
-      WITH trip_facts AS (
-        SELECT "userId", COUNT(*) AS "tripCount"
+      WITH factual_trips AS (
+        SELECT id, "userId", "startDate", "endDate"
         FROM public.trip
+        WHERE "startDate" < ${nextUtcDayStart(today)}
+      ), trip_owners AS (
+        SELECT DISTINCT "userId" FROM public.trip
+      ), trip_facts AS (
+        SELECT "userId", COUNT(*) AS "tripCount"
+        FROM factual_trips
         GROUP BY "userId"
       ), country_trips AS (
         SELECT t."userId", tc."countryId", COUNT(*) AS "tripCount"
-        FROM public.trip t
+        FROM factual_trips t
         JOIN public."tripCountry" tc ON tc."tripId" = t.id
         GROUP BY t."userId", tc."countryId"
       ), country_facts AS (
@@ -61,15 +68,16 @@ export class AchievementsRepository {
         FROM country_trips
         JOIN public.country c ON c.id = country_trips."countryId"
         GROUP BY country_trips."userId"
+      ), trip_days AS (
+        SELECT "userId", id, ("startDate" AT TIME ZONE 'UTC')::date AS "startDay",
+          LEAST((COALESCE("endDate", "startDate") AT TIME ZONE 'UTC')::date, ${today}::date) AS "endDay"
+        FROM factual_trips
       ), ordered_periods AS (
-        SELECT t."userId", t.id, t."startDate"::date AS "startDay",
-          COALESCE(t."endDate", t."startDate")::date AS "endDay",
-          MAX(COALESCE(t."endDate", t."startDate")::date) OVER (
-            PARTITION BY t."userId" ORDER BY t."startDate"::date,
-              COALESCE(t."endDate", t."startDate")::date, t.id
+        SELECT *, MAX("endDay") OVER (
+            PARTITION BY "userId" ORDER BY "startDay", "endDay", id
             ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
           ) AS "previousEndDay"
-        FROM public.trip t
+        FROM trip_days
       ), period_groups AS (
         SELECT *, SUM(CASE WHEN "previousEndDay" IS NULL OR "startDay" > "previousEndDay" + 1
           THEN 1 ELSE 0 END) OVER (
@@ -93,7 +101,7 @@ export class AchievementsRepository {
         WHERE contest.status = 'CLOSED'
         GROUP BY submission."userId"
       ), facts AS (
-        SELECT trip_facts."userId", trip_facts."tripCount",
+        SELECT trip_owners."userId", COALESCE(trip_facts."tripCount", 0) AS "tripCount",
           COALESCE(country_facts."visitedCountryCount", 0) AS "visitedCountryCount",
           COALESCE(country_facts."totalRevisits", 0) AS "totalRevisits",
           COALESCE(country_facts."maxTripsInSameCountry", 0) AS "maxTripsInSameCountry",
@@ -104,14 +112,16 @@ export class AchievementsRepository {
           COALESCE(continent_facts.an, 0) AS an,
           COALESCE(travel_days."totalTravelDays", 0) AS "totalTravelDays",
           COALESCE(voters."voteCount", 0) AS "voteCount", COALESCE(winners."winCount", 0) AS "winCount"
-        FROM trip_facts
-        LEFT JOIN country_facts ON country_facts."userId" = trip_facts."userId"
-        LEFT JOIN continent_facts ON continent_facts."userId" = trip_facts."userId"
-        LEFT JOIN travel_days ON travel_days."userId" = trip_facts."userId"
-        LEFT JOIN voters ON voters."userId" = trip_facts."userId"
-        LEFT JOIN winners ON winners."userId" = trip_facts."userId"
+        FROM trip_owners
+        LEFT JOIN trip_facts ON trip_facts."userId" = trip_owners."userId"
+        LEFT JOIN country_facts ON country_facts."userId" = trip_owners."userId"
+        LEFT JOIN continent_facts ON continent_facts."userId" = trip_owners."userId"
+        LEFT JOIN travel_days ON travel_days."userId" = trip_owners."userId"
+        LEFT JOIN voters ON voters."userId" = trip_owners."userId"
+        LEFT JOIN winners ON winners."userId" = trip_owners."userId"
       )
-      SELECT COUNT(*) AS "eligibleUserCount",
+      SELECT COUNT(*) FILTER (WHERE "tripCount" >= 1) AS "eligibleUserCount",
+        COUNT(*) AS "contestEligibleUserCount",
         COUNT(*) FILTER (WHERE "tripCount" >= 1) AS "premierVoyage",
         COUNT(*) FILTER (WHERE "visitedCountryCount" >= 1) AS "premierPas",
         COUNT(*) FILTER (WHERE "visitedCountryCount" >= 10) AS "globeTrotter",
@@ -131,7 +141,7 @@ export class AchievementsRepository {
       FROM facts
     `
       .returnsRow({
-        eligibleUserCount: 'pg/int8number@1', premierVoyage: 'pg/int8number@1', premierPas: 'pg/int8number@1',
+        eligibleUserCount: 'pg/int8number@1', contestEligibleUserCount: 'pg/int8number@1', premierVoyage: 'pg/int8number@1', premierPas: 'pg/int8number@1',
         globeTrotter: 'pg/int8number@1', grandExplorateur: 'pg/int8number@1', premiersPasEurope: 'pg/int8number@1',
         premiersPasAfrique: 'pg/int8number@1', premiersPasAsie: 'pg/int8number@1', premiersPasAmeriqueNord: 'pg/int8number@1',
         premiersPasAmeriqueSud: 'pg/int8number@1', premiersPasOceanie: 'pg/int8number@1', premiersPasAntarctique: 'pg/int8number@1',
@@ -142,12 +152,13 @@ export class AchievementsRepository {
       .build();
   }
 
-  async communityStats(): Promise<ICommunityAchievementStats> {
-    const plan = this.buildCommunityStatsPlan();
+  async communityStats(today = utcToday()): Promise<ICommunityAchievementStats> {
+    const plan = this.buildCommunityStatsPlan(today);
     for await (const row of this.database.client.runtime().query(plan)) {
-      const { eligibleUserCount, ...holderCounts } = row;
+      const { eligibleUserCount, contestEligibleUserCount, ...holderCounts } = row;
       return {
         eligibleUserCount,
+        contestEligibleUserCount,
         holderCounts: {
           PREMIER_VOYAGE: holderCounts.premierVoyage,
           PREMIER_PAS: holderCounts.premierPas,
@@ -171,6 +182,6 @@ export class AchievementsRepository {
         },
       };
     }
-    return { eligibleUserCount: 0, holderCounts: {} };
+    return { eligibleUserCount: 0, contestEligibleUserCount: 0, holderCounts: {} };
   }
 }

@@ -1,3 +1,4 @@
+import { nextUtcDayStart } from '../../trips/travel-date.js';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
 import type { ICommunityCountryExplorerRecord } from '../types/community-country-explorer-record.js';
@@ -19,14 +20,14 @@ export class CommunityCountryExplorerRepository {
         SELECT
           COUNT(DISTINCT t."userId") AS travelers,
           COUNT(DISTINCT t."userId") FILTER (
-            WHERE t."startDate" <= ${`${today}T00:00:00.000Z`}::timestamptz
-              AND t."endDate" >= ${`${today}T00:00:00.000Z`}::timestamptz
+            WHERE t."endDate" >= ${`${today}T00:00:00.000Z`}::timestamptz
           ) AS "travelersNow",
           AVG(t.rating) FILTER (WHERE t.visibility = 'public') AS "averageRating",
           COUNT(t.rating) FILTER (WHERE t.visibility = 'public') AS "ratingCount"
         FROM target c
         LEFT JOIN public."tripCountry" tc ON tc."countryId" = c.id
         LEFT JOIN public.trip t ON t.id = tc."tripId"
+          AND t."startDate" < ${nextUtcDayStart(today)}
       ), recent AS (
         SELECT t.id, t.title, t."createdAt", t."startDate", t."endDate",
           t.rating, t.review, t."coverStoragePath", t."userId", u.username

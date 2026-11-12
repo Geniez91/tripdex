@@ -59,7 +59,7 @@ describe('calculateProgression', () => {
     const input = snapshot([], countries.slice(0, 3));
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary).toEqual({
@@ -80,7 +80,7 @@ describe('calculateProgression', () => {
     const input = snapshot([record('trip-1', '2026-04-01T00:00:00.000Z', null, 'jp')]);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.visitedCountries).toBe(1);
@@ -100,7 +100,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.visitedCountries).toBe(1);
@@ -120,7 +120,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.visitedCountries).toBe(2);
@@ -137,7 +137,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.visitedCountries).toBe(2);
@@ -156,7 +156,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2024);
+    const result = calculateProgression(input, '2024-12-31');
 
     // Assert
     expect(result.summary.revisitedCountries).toBe(0);
@@ -179,7 +179,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.revisitedCountries).toBe(2);
@@ -196,7 +196,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.revisits.map((revisit) => revisit.country.id)).toEqual(['fr', 'jp']);
@@ -207,7 +207,7 @@ describe('calculateProgression', () => {
     const input = snapshot([], countries);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.visitedCountries).toBe(0);
@@ -222,7 +222,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.exploredContinents).toBe(2);
@@ -241,11 +241,24 @@ describe('calculateProgression', () => {
     );
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.worldCompletionPercentage).toBe(33.3);
     expect(result.continents.find((item) => item.continentCode === 'EU')?.completionPercentage).toBe(50);
+  });
+
+  it('excludes future departures and caps ongoing travel at the inclusive UTC day', () => {
+    const input = snapshot([
+      record('past', '2026-11-01', '2026-11-02', 'fr'),
+      record('ongoing', '2026-11-10', '2026-11-20', 'fr'),
+      record('today', '2026-11-12', null, 'jp'),
+      record('future', '2026-11-13', '2027-01-10', 'it'),
+      record('future-revisit', '2026-11-14', null, 'fr'),
+    ]);
+    const result = calculateProgression(input, '2026-11-12');
+    expect(result.summary).toMatchObject({ visitedCountries: 2, totalTravelDays: 5, totalRevisits: 1 });
+    expect(result.timeline.travelDays).toEqual([{ year: 2026, travelDays: 5 }]);
   });
 
   it('counts both endpoints of a civil trip period', () => {
@@ -253,7 +266,7 @@ describe('calculateProgression', () => {
     const input = snapshot([record('trip', '2026-09-10T00:00:00.000Z', '2026-09-12T00:00:00.000Z', 'fr')]);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.totalTravelDays).toBe(3);
@@ -264,7 +277,7 @@ describe('calculateProgression', () => {
     const input = snapshot([record('trip', '2024-12-29T00:00:00.000Z', '2025-01-03T00:00:00.000Z', 'fr')]);
 
     // Act
-    const result = calculateProgression(input, 2025);
+    const result = calculateProgression(input, '2025-12-31');
 
     // Assert
     expect(result.summary.totalTravelDays).toBe(6);
@@ -282,7 +295,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2026);
+    const result = calculateProgression(input, '2026-12-31');
 
     // Assert
     expect(result.summary.totalTravelDays).toBe(8);
@@ -297,7 +310,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2023);
+    const result = calculateProgression(input, '2023-12-31');
 
     // Assert
     expect(result.timeline.countries).toEqual([
@@ -314,7 +327,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2025);
+    const result = calculateProgression(input, '2025-12-31');
 
     // Assert
     expect(result.timeline.countries).toEqual([
@@ -335,7 +348,7 @@ describe('calculateProgression', () => {
     ]);
 
     // Act
-    const result = calculateProgression(input, 2024);
+    const result = calculateProgression(input, '2024-12-31');
 
     // Assert
     expect(result.timeline.yearlyVisits).toEqual([

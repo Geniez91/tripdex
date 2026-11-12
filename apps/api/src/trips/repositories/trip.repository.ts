@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
 import type { ICountryHistoryRow } from '../types/country-history-record.js';
+import { nextUtcDayStart, utcToday } from '../travel-date.js';
 import type { ICreateTripDto } from '../dto/create-trip.dto.js';
 import type { IVisitedCityRecord } from '../types/visited-city-record.js';
 import type {
@@ -236,10 +237,10 @@ export class TripRepository {
     });
   }
 
-  async findVisitedCountries(userId: string): Promise<ICountryRecord[]> {
+  async findVisitedCountries(userId: string, today = utcToday()): Promise<ICountryRecord[]> {
     return this.database.client.orm.public.Country.where((country) =>
       country.tripCountries.some((link) =>
-        link.trip.some((trip) => trip.userId.eq(userId)),
+        link.trip.some({ userId, startDate: { lt: nextUtcDayStart(today) } }),
       ),
     )
       .select('id', 'iso2', 'iso3', 'name', 'slug', 'continentCode')
@@ -247,13 +248,14 @@ export class TripRepository {
       .all();
   }
 
-  async countryHistory(userId: string, countryId: string): Promise<ICountryHistoryRow[]> {
+  async countryHistory(userId: string, countryId: string, today = utcToday()): Promise<ICountryHistoryRow[]> {
     const plan = this.database.client.raw.sql`
       WITH owner_trips AS (
         SELECT trip.id, trip.title, trip."startDate", trip."endDate", trip.rating
         FROM public.trip trip
         JOIN public."tripCountry" tc ON tc."tripId" = trip.id
         WHERE trip."userId" = ${userId} AND tc."countryId" = ${countryId}
+          AND trip."startDate" < ${nextUtcDayStart(today)}
       ), saved_places AS (
         SELECT COUNT(DISTINCT place.id) AS total
         FROM owner_trips trip
@@ -294,6 +296,7 @@ export class TripRepository {
   async findVisitedCities(
     userId: string,
     countryId: string,
+    today = utcToday(),
   ): Promise<IVisitedCityRecord[]> {
     const plan = this.database.client.raw.sql`
       SELECT
@@ -311,6 +314,7 @@ export class TripRepository {
       INNER JOIN public.city city ON city.id = trip_city."cityId"
       WHERE trip."userId" = ${userId}
         AND city."countryId" = ${countryId}
+        AND trip."startDate" < ${nextUtcDayStart(today)}
       GROUP BY city."id"
       ORDER BY city."id" ASC
     `

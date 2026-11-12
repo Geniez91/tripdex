@@ -283,7 +283,7 @@ function setHoveredCountry(
       <template #activator="{ props: tooltipProps }">
         <VBtn v-bind="tooltipProps" class="methodology-trigger" icon="mdi-information-outline" variant="text" aria-label="Méthodologie des statistiques" />
       </template>
-      Un voyageur compte une fois par pays et par année, voyages prévus inclus. Les origines correspondent aux pays de résidence renseignés. La présence actuelle repose sur les dates de séjour, avec une date de fin.
+      Un voyageur compte une fois par pays et par année, pour les voyages déjà commencés. Les origines correspondent aux pays de résidence renseignés. La présence actuelle repose sur les dates de séjour, avec une date de fin.
     </VTooltip>
   </div>
 </template>
