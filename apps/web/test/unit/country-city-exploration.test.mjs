@@ -55,6 +55,9 @@ function mount(component) {
   const root = node("root");
   const city = Vue.ref(null);
   const app = renderer.createApp({ render: () => Vue.h(component, { city: city.value }) });
+  for (const name of ["VRow", "VCol"]) {
+    app.component(name, { setup: (_, { slots }) => () => Vue.h("div", slots.default?.()) });
+  }
   app.mount(root);
   const all = () => {
     const result = [];
@@ -92,7 +95,10 @@ test("selected canonical city discovers and renders compact read-only Place card
     assert.equal(requests[0].countryId, "france");
     assert.equal(requests[0].cityId, "paris");
     assert.match(exploration.text(), /Paris.*Sites & monuments.*Tour Eiffel.*Monument de Paris/s);
-    assert.match(exploration.text(), /Arc de triomphe/);
+    assert.match(exploration.text(), /Tour Eiffel.*Arc de triomphe/s);
+    const media = exploration.all().filter(item => item.props.class === "city-place-image");
+    assert.equal(media.length, 2);
+    assert.ok(media.every(item => item.props.cols === "12" && item.props.sm === "5"));
     assert.equal(exploration.all().filter(item => item.tag === "img").length, 1);
     assert.equal(exploration.all().filter(item => item.props.class === "city-place-placeholder").length, 1);
     assert.match(exploration.text(), /Wikimedia Commons/);

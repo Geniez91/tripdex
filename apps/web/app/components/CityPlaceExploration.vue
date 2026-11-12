@@ -72,17 +72,17 @@ onBeforeUnmount(() => cityPlacesController?.abort());
         <h3>{{ group.label }}</h3>
         <ul>
           <li v-for="place in placesForGroup(group.value)" :key="place.provider + place.externalId" class="city-place-card">
-            <div class="city-place-media">
-              <div class="city-place-image">
+            <VRow class="ma-0" no-gutters>
+              <VCol cols="12" sm="5" class="city-place-image">
                 <img v-if="place.image && !failedPlaceImages[place.externalId]" :src="place.image.thumbnailUrl" :alt="place.name" loading="lazy" @error="markPlaceImageFailed(place.externalId)">
                 <div v-else class="city-place-placeholder" aria-hidden="true"></div>
-              </div>
-              <div class="city-place-copy">
-                <strong>{{ place.name }}</strong>
-                <p v-if="place.description">{{ place.description }}</p>
-                <a v-if="place.image && !failedPlaceImages[place.externalId]" class="city-place-attribution" :href="place.image.attributionUrl" target="_blank" rel="noreferrer">{{ place.image.attributionText }}</a>
-              </div>
-            </div>
+              </VCol>
+              <VCol cols="12" sm="7" class="city-place-copy">
+                <strong :title="place.name">{{ place.name }}</strong>
+                <p v-if="place.description" :title="place.description">{{ place.description }}</p>
+                <a v-if="place.image && !failedPlaceImages[place.externalId]" class="city-place-attribution" :href="place.image.attributionUrl" :title="place.image.attributionText" target="_blank" rel="noreferrer">{{ place.image.attributionText }}</a>
+              </VCol>
+            </VRow>
           </li>
         </ul>
       </section>
@@ -101,19 +101,23 @@ onBeforeUnmount(() => cityPlacesController?.abort());
 .city-place-group h3 { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; color: rgb(var(--v-theme-ink)); font-size: 14px; font-weight: 650; }
 .city-place-group h3::after { content: ""; flex: 1; height: 1px; background: rgb(var(--v-theme-outline)); }
 .city-place-group ul { display: grid; gap: 8px; padding: 0; list-style: none; }
-.city-place-card { min-width: 0; padding: 12px; border: 1px solid rgb(var(--v-theme-outline)); border-radius: 10px; background: rgb(var(--v-theme-surface)); }
-.city-place-media { display: flex; align-items: flex-start; gap: 14px; }
-.city-place-image, .city-place-placeholder { width: 150px; height: 106px; flex: none; overflow: hidden; border-radius: 6px; background: rgba(var(--v-theme-on-surface), 0.08); }
-.city-place-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.city-place-copy { min-width: 0; }
-.city-place-copy strong { display: block; color: rgb(var(--v-theme-ink)); font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
-.city-place-copy p { margin: 6px 0 0; color: rgb(var(--v-theme-muted)); font-size: 13px; line-height: 1.5; }
-.city-place-attribution { display: block; margin-top: 5px; overflow: hidden; color: rgb(var(--v-theme-muted)); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.city-place-card { min-width: 0; overflow: hidden; border: 1px solid rgb(var(--v-theme-outline)); border-radius: 10px; background: rgb(var(--v-theme-surface)); }
+.city-place-image { position: relative; aspect-ratio: 16 / 10; }
+.city-place-image img,
+.city-place-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; }
+.city-place-image img { display: block; object-fit: cover; }
+.city-place-placeholder { background: rgba(var(--v-theme-on-surface), 0.08); }
+.city-place-copy { min-width: 0; padding: 12px 14px; overflow-wrap: anywhere; }
+.city-place-copy strong,
+.city-place-copy p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; }
+.city-place-copy strong { color: rgb(var(--v-theme-ink)); font-size: 17px; line-height: 1.3; -webkit-line-clamp: 2; }
+.city-place-copy p { margin: 6px 0 0; color: rgb(var(--v-theme-muted)); font-size: 13px; line-height: 1.5; -webkit-line-clamp: 3; }
+.city-place-attribution { display: block; margin-top: 8px; overflow: hidden; color: rgb(var(--v-theme-muted)); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.city-place-attribution:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 2px; }
 @media (max-width: 800px) {
   .city-place-groups { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
   .city-exploration-heading { align-items: flex-start; flex-direction: column; }
-  .city-place-image, .city-place-placeholder { width: 112px; height: 84px; }
 }
 </style>
