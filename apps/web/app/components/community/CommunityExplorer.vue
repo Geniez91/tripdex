@@ -316,6 +316,7 @@ function setHoveredCountry(
   padding: 0 20px 4px;
 }
 .country-context { display:flex; justify-content:space-between; align-items:start; gap:16px; margin:0 20px 12px; padding:14px 16px; border:1px solid rgb(var(--v-theme-outline)); border-radius:10px; background:rgb(var(--v-theme-surface)); }
+.country-context a { color: rgb(var(--v-theme-primary)); }
 .country-context strong { display:block; font-size:20px; margin-top:4px; }
 .country-context p { margin:4px 0 0; color:rgb(var(--v-theme-muted)); font-size:13px; }
 .community-context p {

@@ -240,7 +240,7 @@ async function openVisitedCity(cityId: string): Promise<void> {
   color: rgb(var(--v-theme-primary));
 }
 .visited-city-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.visited-city-check { position: absolute; z-index: 1; right: 8px; top: 8px; display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid rgb(var(--v-theme-surface)); border-radius: 50%; background: #6d9479; color: white; }
+.visited-city-check { position: absolute; z-index: 1; right: 8px; top: 8px; display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid rgb(var(--v-theme-surface)); border-radius: 50%; background: rgb(var(--v-theme-visited)); color: rgb(var(--v-theme-on-visited)); }
 .visited-city-details { display: grid; gap: 3px; padding: 10px 12px 8px; }
 .visited-city-name,
 .visited-city-credit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -81,7 +81,7 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
       </div>
       <VBtn
         class="explorer-log-action"
-        color="primary"
+        color="travel-action"
         prepend-icon="mdi-plus"
         @click="logDialog = true"
       >

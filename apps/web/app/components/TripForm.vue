@@ -285,7 +285,7 @@ async function submit(): Promise<void> {
           créer de doublon.
         </p>
         <button
-          class="primary-button"
+          class="primary-button travel-action-button"
           type="submit"
           :disabled="!countryIds.length"
           :aria-busy="submitting"
@@ -308,6 +308,7 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
+.primary-button.travel-action-button { background: rgb(var(--v-theme-travel-action)); color: rgb(var(--v-theme-on-travel-action)); }
 .trip-country-cities + .trip-country-cities {
   margin-top: 16px;
   padding-top: 16px;

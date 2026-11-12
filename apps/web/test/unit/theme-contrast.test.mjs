@@ -33,7 +33,18 @@ test("TripDex text, actions and map boundaries meet contrast thresholds", () => 
     require: () => ({ defineVuetifyConfiguration: (value) => value }),
   });
   const colors = module.exports.default.theme.themes.tripdex.colors;
+  for (const role of ["background", "surface", "primary", "secondary", "ink", "outline", "muted", "success", "warning", "error", "info", "sun", "travel-action", "visited"]) {
+    assert.match(colors[role], /^#[0-9a-f]{6}$/i, role);
+  }
+  assert.notEqual(colors.visited, colors.success);
   const pairs = [
+    ["on-travel-action", "travel-action", 4.5],
+    ["travel-action", "surface", 4.5],
+    ["on-visited", "visited", 3],
+    ["visited", "surface", 3],
+    ["primary", "background", 4.5],
+    ["primary", "surface", 4.5],
+    ["ink", "background", 4.5],
     ["on-primary", "primary", 4.5],
     ["on-background", "background", 4.5],
     ["on-surface", "surface", 4.5],
@@ -67,4 +78,16 @@ test("TripDex text, actions and map boundaries meet contrast thresholds", () => 
       `${foreground} on ${background}: ${ratio.toFixed(2)} < ${minimum}`,
     );
   }
+});
+
+test("TripDex navigation, logging and visited badges use their theme roles", () => {
+  const read = (path) => readFileSync(new URL(`../../app/${path}`, import.meta.url), "utf8");
+  const shell = read("assets/main.css");
+  const atlas = read("components/CountryAtlas.vue");
+  assert.match(shell, /\.main-nav a\.router-link-active\s*\{\s*color: rgb\(var\(--v-theme-primary\)\)/);
+  assert.doesNotMatch(shell, /#b66843|#fffdf7/i);
+  assert.match(read("pages/index.vue"), /class="explorer-log-action"\s+color="travel-action"/);
+  assert.match(read("components/TripForm.vue"), /class="primary-button travel-action-button"/);
+  assert.match(atlas, /\.visited-city-check[^}]*--v-theme-visited[^}]*--v-theme-on-visited/);
+  assert.doesNotMatch(atlas, /#6d9479/i);
 });

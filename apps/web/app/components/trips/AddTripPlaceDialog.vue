@@ -89,7 +89,7 @@ onBeforeUnmount(() => controller?.abort());
       </template>
     </VCard>
   </VDialog>
-  <VDialog v-model="confirmOpen" max-width="480" :persistent="!!addingKey"><VCard class="add-place-dialog"><h2>Ajouter ce lieu à ce voyage ?</h2><p v-if="candidate">{{ candidate.name }} sera ajouté à ce voyage.</p><p v-if="addError" class="feedback error" role="alert">{{ addError }}</p><div class="dialog-actions"><VBtn variant="text" :disabled="!!addingKey" @click="confirmOpen = false">Annuler</VBtn><VBtn color="primary" :loading="!!addingKey" :disabled="!candidate || !!addingKey" @click="confirm">Ajouter au voyage</VBtn></div></VCard></VDialog>
+  <VDialog v-model="confirmOpen" max-width="480" :persistent="!!addingKey"><VCard class="add-place-dialog"><h2>Ajouter ce lieu à ce voyage ?</h2><p v-if="candidate">{{ candidate.name }} sera ajouté à ce voyage.</p><p v-if="addError" class="feedback error" role="alert">{{ addError }}</p><div class="dialog-actions"><VBtn variant="text" :disabled="!!addingKey" @click="confirmOpen = false">Annuler</VBtn><VBtn color="travel-action" :loading="!!addingKey" :disabled="!candidate || !!addingKey" @click="confirm">Ajouter au voyage</VBtn></div></VCard></VDialog>
 </template>
 
 <style scoped>

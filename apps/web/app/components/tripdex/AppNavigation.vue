@@ -105,7 +105,7 @@ const active = computed<NavigationId | null>(() =>
   opacity: 0.35;
 }
 .navigation-link.is-active {
-  color: rgb(var(--v-theme-ink));
+  color: rgb(var(--v-theme-primary));
   font-weight: 650;
 }
 .navigation-link:focus-visible {
