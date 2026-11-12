@@ -65,13 +65,28 @@ function countryIdForIso3(iso3: unknown): string | null {
     : null;
 }
 
-function resolveColor(color: string): string {
+function resolveColor(color: string): string | undefined {
+  const container = element.value;
+  if (!container) return;
+
+  // Read theme variables inside Vuetify's theme scope. An invalid value stays transparent.
   const sample = document.createElement("span");
-  sample.style.color = color;
-  document.body.appendChild(sample);
-  const resolved = getComputedStyle(sample).color;
+  sample.style.backgroundColor = color;
+  container.appendChild(sample);
+  const resolved = getComputedStyle(sample).backgroundColor;
   sample.remove();
-  return resolved;
+
+  // CSS color-mix() computes to color(srgb ...), which MapLibre cannot parse.
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.fillStyle = "transparent";
+  context.fillStyle = resolved;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+  if (alpha === 0) return;
+  return "rgba(" + [red, green, blue, alpha / 255].join(", ") + ")";
 }
 
 function mapCountryData(world: FeatureCollection<Geometry, MapProperties>): FeatureCollection<Geometry, MapProperties> {
@@ -194,7 +209,7 @@ onMounted(async () => {
   map.addControl(new maplibre.NavigationControl(), "top-right");
   map.on("load", () => {
     map?.addSource("countries", { type: "geojson", data: mapCountryData(props.world) });
-    map?.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": ["coalesce", ["get", "mapFill"], MAP_COLORS.land], "fill-opacity": 1 } });
+    map?.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": ["to-color", ["get", "mapFill"], MAP_COLORS.land], "fill-opacity": 1 } });
     map?.addLayer({ id: "country-outline", type: "line", source: "countries", paint: { "line-color": MAP_COLORS.outline, "line-width": .8 } });
     map?.addLayer({ id: "selected-country", type: "line", source: "countries", filter: ["==", ["get", "iso3"], ""], paint: { "line-color": MAP_COLORS.selected, "line-width": 2.4 } });
     map?.addSource("cities", { type: "geojson", data: toCityMapGeoJson(props.cities) });

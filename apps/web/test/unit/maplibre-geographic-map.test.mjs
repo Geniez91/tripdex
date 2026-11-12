@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { parse } from '@vue/compiler-sfc';
 import * as Vue from 'vue';
+import { Color, createExpression, latest } from '@maplibre/maplibre-gl-style-spec';
 
 const france = { id: 'fra-id', iso3: 'FRA' };
 const japan = { id: 'jpn-id', iso3: 'JPN' };
@@ -16,13 +17,13 @@ const world = {
   ],
 };
 
-function createHarness(selectedCountryId = null, mapContext = 'country-atlas') {
+function createHarness(selectedCountryId = null, mapContext = 'country-atlas', browser = {}) {
   const source = readFileSync(new URL('../../app/components/maps/MapLibreGeographicMap.vue', import.meta.url), 'utf8');
   const { descriptor, errors } = parse(source);
   assert.deepEqual(errors, []);
   const script = descriptor.scriptSetup.content
     .replace(/import[\s\S]*?from\s+["'][^"']+["'];/g, '')
-    .replace('const element = ref<HTMLElement | null>(null);', 'const element = ref({});')
+    .replace('const element = ref<HTMLElement | null>(null);', 'const element = ref(mapContainer);')
     .replace(/  maplibre\.setWorkerUrl\([\s\S]*?\);/, '');
   const exposed = ts.transpileModule(`(async () => { ${script}\n return {}; })()`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -50,8 +51,10 @@ function createHarness(selectedCountryId = null, mapContext = 'country-atlas') {
   const scope = Vue.effectScope();
   const state = scope.run(() => vm.runInNewContext(exposed, {
     ...Vue,
-    document: { createElement: () => ({ style: {}, remove() {} }), body: { appendChild() {} } },
-    getComputedStyle: () => ({ color: '#000000' }),
+    document: { createElement: () => ({ style: {}, remove() {}, getContext: () => null }) },
+    getComputedStyle: () => ({ backgroundColor: 'transparent' }),
+    mapContainer: { appendChild() {} },
+    ...browser,
     defineProps: () => props,
     defineEmits: () => () => {},
     EGeographicMapContext: { WorldExplorer: 'world-explorer', CountryAtlas: 'country-atlas' },
@@ -162,5 +165,38 @@ test('World Explorer keeps every City layer hidden after country selection', asy
     assert.equal(h.map.layouts.get('community-memories:visibility'), 'visible');
   } finally {
     h.dispose();
+  }
+});
+
+test('Explorer converts browser color-mix output to MapLibre color and falls back for missing fills', async () => {
+  const sample = { style: {}, remove() {} };
+  let canvasColor;
+  const context = {
+    set fillStyle(value) { canvasColor = value; },
+    fillRect() {},
+    getImageData() { return { data: [100, 120, 140, 255] }; },
+  };
+  const harness = createHarness(null, 'world-explorer', {
+    mapContainer: { appendChild(element) { assert.equal(element, sample); } },
+    document: {
+      createElement: tag => tag === 'span' ? sample : { getContext: () => context },
+    },
+    getComputedStyle: () => ({ backgroundColor: 'color(srgb 0.392 0.471 0.549)' }),
+  });
+  try {
+    harness.props.countryAppearances = { FRA: { fill: 'color-mix(in srgb, red, blue)' } };
+    await harness.load();
+    assert.equal(canvasColor, 'color(srgb 0.392 0.471 0.549)');
+    const layer = harness.map.layers.find(({ id }) => id === 'countries');
+    const expression = createExpression(layer.paint['fill-color'], latest.paint_fill['fill-color']);
+    assert.equal(expression.result, 'success');
+    const [active, neutral] = harness.map.sources.get('countries').data.features;
+    assert.deepEqual(expression.value.evaluate({}, active), Color.parse('rgb(100, 120, 140)'));
+    const fallback = expression.value.evaluate({}, neutral);
+    assert.ok(fallback instanceof Color);
+    assert.ok(fallback.r > 0.8 && fallback.g > 0.8 && fallback.b > 0.8);
+    assert.deepEqual(expression.value.evaluate({}, { properties: { mapFill: 'invalid' } }), fallback);
+  } finally {
+    harness.dispose();
   }
 });

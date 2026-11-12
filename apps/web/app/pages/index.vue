@@ -263,7 +263,6 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
   border-color: rgb(var(--v-theme-outline));
   background: rgb(var(--v-theme-surface));
   border-radius: var(--tripdex-radius-lg);
-  box-shadow: 0 12px 30px rgba(var(--v-theme-ink), 0.055);
 }
 .map-heading {
   padding: 24px 28px 0;
