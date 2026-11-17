@@ -23,7 +23,7 @@ const visibleRows = computed(() => {
     (entries?.[kind] ?? []).filter(entry => preferences.flags(kind, entry.entityId)[field.value]),
   ])) as Record<TPreferenceKind, NonNullable<typeof entries>[TPreferenceKind]>;
 });
-const visibleKinds = computed(() => wantToGo.value
+const visibleKinds = computed<TPreferenceKind[]>(() => wantToGo.value
   ? [category.value]
   : kinds.filter(kind => visibleRows.value[kind].length > 0));
 const activeView = computed(() => props.view + ":" + category.value);
