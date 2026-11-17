@@ -1,4 +1,5 @@
 import { WikimediaPhotoResolver } from '../src/places/wikimedia-photo.resolver.js';
+import { PreferencesRepository } from '../src/preferences/preferences.repository.js';
 import { DexRepository } from '../src/dex/dex.repository.js';
 import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
@@ -20,6 +21,8 @@ describe('Milestone HTTP contract', () => {
   const dexForOwner = jest.fn<DexRepository['forOwner']>();
   const dexPhotoIdentities = jest.fn<DexRepository['photoIdentities']>();
   const resolvePhotos = jest.fn<WikimediaPhotoResolver['resolve']>();
+  const patchPreference = jest.fn<PreferencesRepository['patch']>();
+  const preferencesForOwner = jest.fn<PreferencesRepository['forOwner']>();
   const country = {
     id: 'japan',
     iso2: 'JP',
@@ -63,6 +66,8 @@ describe('Milestone HTTP contract', () => {
           username: 'test-user',
         }),
       })
+      .overrideProvider(PreferencesRepository)
+      .useValue({ patch: patchPreference, forOwner: preferencesForOwner })
       .overrideProvider(DexRepository)
       .useValue({ forOwner: dexForOwner, photoIdentities: dexPhotoIdentities })
       .overrideProvider(WikimediaPhotoResolver)
@@ -79,6 +84,48 @@ describe('Milestone HTTP contract', () => {
     app = module.createNestApplication();
     await app.init();
   });
+  it('serves private preferences and validates owner-authenticated partial mutations', async () => {
+    const endpoint = '/me/preferences';
+    const target = endpoint + '/places/park';
+    const authorization = 'Bearer test-token';
+    userId.mockResolvedValue('current-user');
+    const entries = { countries: [], cities: [], places: [{
+      entityId: 'park', name: 'Park', countrySlug: 'japan', countryIso2: 'JP', city: null,
+      favorite: false, wantToGo: true,
+    }] };
+    preferencesForOwner.mockResolvedValue(entries);
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer()).patch(target).send({ wantToGo: true }).expect(401);
+    await request(app.getHttpServer()).get(endpoint + '?userId=another')
+      .set('Authorization', authorization).expect(200)
+      .expect('Cache-Control', 'private, no-store').expect(entries);
+    expect(preferencesForOwner.mock.calls).toEqual([['current-user']]);
+
+    for (const payload of [{}, { favorite: null }, { userId: 'another', wantToGo: true }]) {
+      await request(app.getHttpServer()).patch(target)
+        .set('Authorization', authorization).send(payload).expect(400);
+    }
+    await request(app.getHttpServer()).patch(endpoint + '/regions/park')
+      .set('Authorization', authorization).send({ wantToGo: true }).expect(400);
+    await request(app.getHttpServer()).patch(endpoint + '/places/bad%20id')
+      .set('Authorization', authorization).send({ wantToGo: true }).expect(400);
+    expect(patchPreference).not.toHaveBeenCalled();
+
+    patchPreference.mockResolvedValueOnce('missing').mockResolvedValueOnce('visit-required')
+      .mockResolvedValue({ favorite: false, wantToGo: true });
+    await request(app.getHttpServer()).patch(target)
+      .set('Authorization', authorization).send({ wantToGo: true }).expect(404);
+    const denied = await request(app.getHttpServer()).patch(target)
+      .set('Authorization', authorization).send({ favorite: true }).expect(422);
+    expect(denied.body.code).toBe('FAVORITE_REQUIRES_VISIT');
+    for (const attempt of [1, 2]) {
+      await request(app.getHttpServer()).patch(target + '?userId=another')
+        .set('Authorization', authorization).send({ wantToGo: true }).expect(200)
+        .expect({ kind: 'places', entityId: 'park', favorite: false, wantToGo: true });
+      expect(patchPreference).toHaveBeenNthCalledWith(attempt + 2, 'current-user', 'places', 'park', { wantToGo: true });
+    }
+  });
+
   it('serves Dex privately for the authenticated owner', async () => {
     const collection = {
       id: 'collection', slug: 'universal-theme-parks', name: 'Universal Theme Parks',

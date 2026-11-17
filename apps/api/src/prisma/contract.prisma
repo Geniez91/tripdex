@@ -10,6 +10,9 @@ model User {
   residenceCountry Country? @relation(fields: [residenceCountryId], references: [id], onDelete: SetNull)
 
   trips Trip[]
+  countryPreferences UserCountryPreference[]
+  cityPreferences UserCityPreference[]
+  placePreferences UserPlacePreference[]
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
@@ -28,6 +31,7 @@ model Country {
   cities        City[]
   places        Place[] @relation("PlaceCountry")
   tripCountries TripCountry[]
+  userPreferences UserCountryPreference[]
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
@@ -45,6 +49,7 @@ model City {
 
   country   Country    @relation(fields: [countryId], references: [id])
   tripCities TripCity[]
+  userPreferences UserCityPreference[]
   places     Place[] @relation("PlaceCity")
 
   createdAt TimestamptzString @default(now())
@@ -70,6 +75,7 @@ model Place {
   providerMappings PlaceProviderMapping[]
   tripPlaces       TripPlace[]
   collectionMemberships CollectionMember[]
+  userPreferences UserPlacePreference[]
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
@@ -233,4 +239,45 @@ model CollectionMember {
   @@id([collectionId, placeId])
   @@unique([collectionId, position])
   @@index([placeId])
+}
+model UserCountryPreference {
+  userId String
+  countryId String
+  favorite Boolean
+  wantToGo Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  country Country @relation(fields: [countryId], references: [id], onDelete: Restrict)
+
+  @@id([userId, countryId])
+  @@index([countryId])
+  @@check(expression: "favorite OR \"wantToGo\"", name: "user_country_preference_enabled")
+}
+
+model UserCityPreference {
+  userId String
+  cityId String
+  favorite Boolean
+  wantToGo Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city City @relation(fields: [cityId], references: [id], onDelete: Restrict)
+
+  @@id([userId, cityId])
+  @@index([cityId])
+  @@check(expression: "favorite OR \"wantToGo\"", name: "user_city_preference_enabled")
+}
+
+model UserPlacePreference {
+  userId String
+  placeId String
+  favorite Boolean
+  wantToGo Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  place Place @relation(fields: [placeId], references: [id], onDelete: Restrict)
+
+  @@id([userId, placeId])
+  @@index([placeId])
+  @@check(expression: "favorite OR \"wantToGo\"", name: "user_place_preference_enabled")
 }
