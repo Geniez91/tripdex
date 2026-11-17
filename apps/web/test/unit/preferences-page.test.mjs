@@ -42,8 +42,8 @@ async function render(view, overrides = {}, category) {
     }),
   });
   const app = Vue.createSSRApp(module.exports.default, { view });
-  for (const name of ["VBtn", "VRow", "VCol", "NuxtLink"]) {
-    app.component(name, { props: ["tag"], render() { return Vue.h(this.tag || "span", this.$slots.default()); } });
+  for (const name of ["VBtn", "VRow", "VCol", "NuxtLink", "VIcon"]) {
+    app.component(name, { props: ["tag"], render() { return Vue.h(this.tag || "span", this.$slots.default?.()); } });
   }
   return renderToString(app);
 }

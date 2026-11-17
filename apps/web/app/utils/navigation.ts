@@ -15,7 +15,7 @@ export const navigationItems: readonly NavigationItem[] = [
   },
   { id: "map", label: "Ma carte", to: "/profile/map", icon: "mdi-map-outline" },
   { id: "dex", label: "Dex", to: "/dex", icon: "mdi-bookshelf" },
-  { id: "profile", label: "Profil", to: "/profile", icon: "mdi-passport" },
+  { id: "lists", label: "Mes listes", to: "/lists", icon: "mdi-bookmark-multiple-outline" },
 ];
 
 export function activeNavigation(path: string): NavigationId | null {
@@ -24,6 +24,6 @@ export function activeNavigation(path: string): NavigationId | null {
   if (within("/journal") || within("/trips")) return "journal";
   if (within("/profile/map")) return "map";
   if (within("/dex")) return "dex";
-  if (within("/profile")) return "profile";
+  if (within("/lists")) return "lists";
   return null;
 }

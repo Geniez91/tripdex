@@ -33,13 +33,9 @@ async function logout() {
         <span class="eyebrow">LES VOYAGES QUI TE RESSEMBLENT</span>
         <h1>Mon passeport</h1>
       </div>
-      <nav class="d-flex flex-wrap align-center ga-4" aria-label="Espace personnel">
-        <NuxtLink to="/profile/preferences?view=favorites">Favoris</NuxtLink>
-        <NuxtLink to="/profile/preferences?view=want-to-go">À faire</NuxtLink>
       <NuxtLink to="/profile/map"
         >Voir ma carte <VIcon icon="mdi-arrow-top-right" size="16"
       /></NuxtLink>
-      </nav>
     </header>
     <p v-if="auth.error.value" class="feedback error" role="alert">
       Déconnexion ou session indisponible. Réessayez.

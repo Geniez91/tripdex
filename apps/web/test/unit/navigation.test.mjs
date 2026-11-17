@@ -28,7 +28,10 @@ test("navigation keeps parent sections active across nested routes", () => {
     ["/trips/trip-a", "journal"],
     ["/profile/map", "map"],
     ["/profile/map/overview", "map"],
-    ["/profile", "profile"],
+    ["/profile", null],
+    ["/lists", "lists"],
+    ["/lists/want-to-go", "lists"],
+    ["/lists/favorites", "lists"],
   ]);
 
   // Act / Assert
@@ -61,7 +64,7 @@ function navComponent(route) {
 async function mountNavigation(path = '/journal') {
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/', component: {} }, { path: '/journal', component: {} },
-    { path: '/profile/map', component: {} }, { path: '/profile', component: {} },
+    { path: '/profile/map', component: {} }, { path: '/dex', component: {} }, { path: '/lists', component: {} },
   ] });
   await router.push(path); await router.isReady();
   const node = tag => ({ tag, children: [] });
@@ -99,7 +102,7 @@ test('global action is icon-only with an accessible name and the existing form t
     assert.equal(action['aria-label'], 'Logger un voyage');
     assert.equal(action.children.some(child => child.tag === 'i'), true);
     assert.equal(action.children.some(child => child.text === 'Logger un voyage'), false);
-    assert.equal(h.find('a').length, 5);
+    assert.equal(h.find('a').length, 6);
   } finally { h.dispose(); }
 });
 for (const interaction of ['desktop click', 'mobile tap']) {
@@ -127,8 +130,8 @@ for (const event of ['onFocus', 'onMouseenter']) {
 test('existing destination links and contextual CTAs are preserved', async () => {
   const h = await mountNavigation();
   try {
-    assert.deepEqual(h.find('a').slice(0, 4).map(a => a.href), ['/', '/journal', '/profile/map', '/profile']);
-    for (const link of h.find('a').slice(0, 4)) {
+    assert.deepEqual(h.find('a').slice(0, 5).map(a => a.href), ['/', '/journal', '/profile/map', '/dex', '/lists']);
+    for (const link of h.find('a').slice(0, 5)) {
       await click(link); await Vue.nextTick();
       assert.equal(h.router.currentRoute.value.path, link.href);
     }
@@ -136,13 +139,21 @@ test('existing destination links and contextual CTAs are preserved', async () =>
     const explorer = readFileSync(new URL('../../app/pages/index.vue', import.meta.url), 'utf8');
     assert.match(journal, /Ajouter au journal/);
     assert.match(journal, /Enregistrer un premier voyage/);
-    assert.match(explorer, /href="#trip-form-title"[\s\S]*?Logger un voyage/);
+    assert.match(explorer, /@click="logDialog = true"[\s\S]*?Logger un voyage/);
   } finally { h.dispose(); }
 });
 test('mobile keeps the existing bottom bar and allocates a comfortable action target', () => {
   const css = descriptor.styles[0].content;
   assert.match(css, /width: 44px/); assert.match(css, /height: 44px/);
   assert.match(css, /@media \(max-width: 959px\)/);
-  assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) 52px/);
+  assert.match(css, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\) 52px/);
   assert.match(css, /safe-area-inset-bottom/);
+});
+
+test("the header exposes Profile directly while guests keep sign-in and registration", () => {
+  const shell = readFileSync(new URL("../../app/components/tripdex/AppShell.vue", import.meta.url), "utf8");
+  assert.match(shell, /v-if="authenticated" to="\/profile".*aria-label="Profil"/);
+  assert.match(shell, /v-else class="account-actions"[\s\S]*?to="\/login"[\s\S]*?to="\/register"/);
+  assert.match(shell, /min-height: 44px/);
+  assert.match(shell, /profile-account:focus-visible/);
 });

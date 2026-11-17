@@ -1,5 +1,5 @@
 export interface NavigationItem {
-  id: "explorer" | "journal" | "map" | "dex" | "profile";
+  id: "explorer" | "journal" | "map" | "dex" | "lists";
   label: string;
   to: string;
   icon: string;
