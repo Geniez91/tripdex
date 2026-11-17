@@ -81,15 +81,19 @@ async function openVisitedCity(cityId: string): Promise<void> {
     <p v-if="!country" class="muted">Choisissez un pays pour explorer ses villes.</p>
     <template v-else>
       <ClientOnly>
-        <MapLibreGeographicMap
-          v-if="world"
-          :map-context="EGeographicMapContext.CountryAtlas"
-          :cities="mapCities"
-          :countries="[country]"
-          :world="world"
-          :selected-country-id="country.id"
-          @select-city="selectCity($event.id)"
-        />
+        <Suspense v-if="world">
+          <MapLibreGeographicMap
+            :map-context="EGeographicMapContext.CountryAtlas"
+            :cities="mapCities"
+            :countries="[country]"
+            :world="world"
+            :selected-country-id="country.id"
+            @select-city="selectCity($event.id)"
+          />
+          <template #fallback>
+            <div class="country-atlas-map-state" role="status">La carte prend forme…</div>
+          </template>
+        </Suspense>
         <div v-else class="country-atlas-map-state" :role="worldError ? 'alert' : 'status'">
           <template v-if="worldError">
             Impossible de charger la carte.
