@@ -41,6 +41,7 @@ const {
   failed: ownerFailed,
   reload: reloadOwnerVisits,
 } = useCountryAtlasOwnerVisits(countryId, ownerId, api);
+const mapModuleReady = ref(false);
 const selectedCityId = ref<string | null>(null);
 const selectedCity = computed(() => catalogCities.value.find((city) => city.id === selectedCityId.value) ?? null);
 const visitedCityCards = computed(() => visitedCountryCityCards(ownerVisits.value, catalogCities.value));
@@ -81,7 +82,7 @@ async function openVisitedCity(cityId: string): Promise<void> {
     <p v-if="!country" class="muted">Choisissez un pays pour explorer ses villes.</p>
     <template v-else>
       <ClientOnly>
-        <Suspense v-if="world">
+        <Suspense v-if="world" @resolve="mapModuleReady = true">
           <MapLibreGeographicMap
             :map-context="EGeographicMapContext.CountryAtlas"
             :cities="mapCities"
@@ -90,11 +91,8 @@ async function openVisitedCity(cityId: string): Promise<void> {
             :selected-country-id="country.id"
             @select-city="selectCity($event.id)"
           />
-          <template #fallback>
-            <div class="country-atlas-map-state" role="status">La carte prend forme…</div>
-          </template>
         </Suspense>
-        <div v-else class="country-atlas-map-state" :role="worldError ? 'alert' : 'status'">
+        <div v-if="!world || !mapModuleReady" class="country-atlas-map-state" :role="worldError ? 'alert' : 'status'">
           <template v-if="worldError">
             Impossible de charger la carte.
             <button class="text-button" type="button" @click="refreshWorld()">Réessayer</button>
@@ -198,6 +196,9 @@ async function openVisitedCity(cityId: string): Promise<void> {
 .country-atlas-map-state {
   display: grid;
   min-height: clamp(400px, 48vh, 480px);
+  background: rgba(var(--v-theme-outline), 0.16);
+  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-outline));
+  color: rgb(var(--v-theme-muted));
   place-items: center;
   padding: 24px;
   text-align: center;
