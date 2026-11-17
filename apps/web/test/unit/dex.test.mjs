@@ -7,7 +7,7 @@ import * as Vue from "vue";
 import ts from "typescript";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const source = read("../../app/pages/dex.vue");
+const source = read("../../app/pages/map/dex.vue");
 const script = compileScript(parse(source).descriptor, { id: "dex", inlineTemplate: true });
 const js = ts.transpileModule(script.content.replaceAll("import.meta.client", "true"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },

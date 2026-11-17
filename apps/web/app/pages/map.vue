@@ -1,7 +1,37 @@
-﻿<script setup lang="ts">
-import ExplorerPage from "./index.vue";
-</script>
-
 <template>
-  <ExplorerPage personal-map />
+  <main class="map-space py-6 py-md-10">
+    <header class="mb-6">
+      <h1>Ma carte</h1>
+      <p>Ton monde, voyage après voyage.</p>
+      <nav class="map-space-nav mt-4" aria-label="Ma carte">
+        <NuxtLink to="/map" exact-active-class="is-current">Atlas</NuxtLink>
+        <NuxtLink to="/map/dex" exact-active-class="is-current">Dex</NuxtLink>
+        <NuxtLink to="/map/achievements" exact-active-class="is-current">Succès</NuxtLink>
+      </nav>
+    </header>
+    <NuxtPage />
+  </main>
 </template>
+
+<style scoped>
+.map-space h1 { font: 600 clamp(2rem, 4vw, 2.75rem)/1.15 Georgia, serif; }
+.map-space header p { margin-top: 0.4rem; color: rgb(var(--v-theme-muted)); }
+.map-space-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  border-bottom: 1px solid rgb(var(--v-theme-outline));
+}
+.map-space-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0.5rem;
+  border-bottom: 2px solid transparent;
+  color: rgb(var(--v-theme-muted));
+  text-decoration: none;
+}
+.map-space-nav a:hover, .map-space-nav a.is-current { color: rgb(var(--v-theme-primary)); }
+.map-space-nav a.is-current { border-color: currentColor; font-weight: 650; }
+.map-space-nav a:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: -2px; }
+</style>

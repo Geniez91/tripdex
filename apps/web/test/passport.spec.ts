@@ -242,3 +242,82 @@ test("shared stamp remains coherent in journal and trip detail; revisits stay se
     });
   }
 });
+
+for (const width of [1440, 390]) {
+  test(`Ma carte unifies Atlas, Dex and Succès at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    const usa = countries.find((country: { iso3: string }) => country.iso3 === "USA");
+    await page.route("**/test-api/me/visited-countries", route => route.fulfill({ json: [usa] }));
+    await page.route("**/test-api/me/progression", route => route.fulfill({ json: {
+      summary: { visitedCountries: 1, totalCountries: 249, worldCompletionPercentage: 0.4,
+        exploredContinents: 1, revisitedCountries: 0, totalRevisits: 0, totalTravelDays: 5 },
+      continents: [], revisits: [], timeline: { countries: [], travelDays: [], yearlyVisits: [] },
+    } }));
+    const requests: string[] = [];
+    await page.route("**/test-api/me/dex**", route => {
+      const pathname = new URL(route.request().url()).pathname;
+      requests.push(pathname);
+      const collection = (slug: string, name: string, park: string, visited: boolean) => ({
+        slug, name, inclusionRule: "Parcs ouverts au public.", totalCount: 1,
+        visitedCount: Number(visited), completed: visited,
+        members: [{ placeId: slug + "-park", name: park, country: "United States", countryIso2: "US", city: "Orlando", visited }],
+      });
+      return route.fulfill({ json: pathname.endsWith("/photos") ? {} : { collections: [
+        collection("universal-theme-parks", "Universal Theme Parks", "Universal Studios Florida", true),
+        collection("disney-parks", "Disney Parks", "Magic Kingdom", false),
+      ] } });
+    });
+    await page.route("**/test-api/me/achievements", route => {
+      requests.push("achievements");
+      return route.fulfill({ json: { achievements: [{
+        code: "FIRST_TRIP", name: "Premier voyage", description: "Un voyage dans ton journal.",
+        category: "JOURNAL", unlocked: true, current: 1, target: 1, community: { percentage: 50, rarity: "COMMON" },
+      }] } });
+    });
+
+    await page.goto("/profile/map?view=atlas#atlas-passport-title");
+    await expect(page).toHaveURL(/\/map\?view=atlas#atlas-passport-title$/);
+    await page.reload();
+    const subnav = page.getByRole("navigation", { name: "Ma carte", exact: true });
+    const primary = page.getByRole("navigation", { name: "Navigation principale" });
+    await expect(page.getByRole("heading", { name: "Ma carte", exact: true })).toBeVisible();
+    await expect(subnav.getByRole("link", { name: "Atlas" })).toHaveAttribute("aria-current", "page");
+    await expect(primary.getByRole("link", { name: "Ma carte" })).toHaveAttribute("aria-current", "page");
+    await expect(primary.getByRole("link", { name: "Dex" })).toHaveCount(0);
+    await expect(primary.getByRole("link", { name: "Mes listes" })).toBeVisible();
+    await expect(primary.getByRole("link", { name: "Logger un voyage" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Mon passeport" })).toBeVisible();
+    expect(requests).toEqual([]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: test.info().outputPath("atlas.png") });
+
+    await page.getByRole("heading", { name: "Mon passeport" }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("passport.png") });
+
+    const dex = subnav.getByRole("link", { name: "Dex" });
+    await dex.focus();
+    await page.keyboard.press("Enter");
+    await expect(dex).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "Universal Studios Florida" })).toBeVisible();
+    await page.getByRole("button", { name: /Disney Parks/ }).click();
+    await expect(page.getByRole("heading", { name: "Magic Kingdom" })).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("dex.png") });
+
+    await subnav.getByRole("link", { name: "Succès" }).click();
+    await expect(page).toHaveURL(/\/map\/achievements$/);
+    await expect(page.getByText("Premier voyage", { exact: true })).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("achievements.png") });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/map\/dex$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/map\?view=atlas#atlas-passport-title$/);
+    await page.getByRole("link", { name: /Voir mon exploration : United States/ }).click();
+    await expect(page.getByRole("heading", { name: /United States/, level: 1 })).toBeVisible();
+
+    await page.goto("/dex?from=bookmark#dex-collections");
+    await expect(page).toHaveURL(/\/map\/dex\?from=bookmark#dex-collections$/);
+    await expect(page.getByRole("heading", { name: "Universal Studios Florida" })).toBeVisible();
+  });
+}

@@ -4,10 +4,8 @@ import { getVisitedCountries } from "~/services/api/profile";
 import CommunityExplorer from "~/components/community/CommunityExplorer.vue";
 import CommunityActivityFeed from "~/components/community/CommunityActivityFeed.vue";
 import { getCountries } from "~/services/api/countries";
-import ProgressionDashboard from "~/components/progression/ProgressionDashboard.vue";
 
 const config = useRuntimeConfig();
-const { personalMap = false } = defineProps<{ personalMap?: boolean }>();
 const {
   data: countries,
   status: countriesStatus,
@@ -22,7 +20,6 @@ const auth = useAuth();
 const api = useTripdexApi();
 await auth.initialize();
 const {
-  data: visited,
   status: visitedStatus,
   error: visitedError,
   refresh: refreshVisited,
@@ -38,9 +35,6 @@ const savedTrip = ref<CreatedTrip | null>(null);
 const logDialog = ref(false);
 const communityRevision = ref(0);
 const selectedCountryIso3 = ref<string | null>(null);
-const visitedIso3 = computed<string[]>(() =>
-  visited.value.map((country) => country.iso3),
-);
 async function onCreated(trip: CreatedTrip): Promise<void> {
   savedTrip.value = trip;
   if (auth.status.value === "authenticated") await refreshVisited();
@@ -53,25 +47,9 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
   <main class="explorer-page">
     <section class="explorer-hero" aria-labelledby="page-title">
       <div>
-        <span class="eyebrow"
-          ><span class="tiny-dot" />{{
-            personalMap ? "MA PROGRESSION" : "EXPLORER LE MONDE"
-          }}</span
-        >
-        <h1 id="page-title">
-          {{
-            personalMap
-              ? "Ton monde, voyage après voyage."
-              : "Chaque pays cache une histoire."
-          }}
-        </h1>
-        <p>
-          {{
-            personalMap
-              ? "Un atlas personnel, construit au fil de tes voyages."
-              : "Voir où voyage la communauté TripDex."
-          }}
-        </p>
+        <span class="eyebrow"><span class="tiny-dot" />EXPLORER LE MONDE</span>
+        <h1 id="page-title">Chaque pays cache une histoire.</h1>
+        <p>Voir où voyage la communauté TripDex.</p>
       </div>
       <div class="explorer-signature" aria-hidden="true">
         <VIcon icon="mdi-compass-outline" size="38" /><span
@@ -136,41 +114,15 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
             : "Votre carte est à jour."
       }}
     </div>
-    <div class="explorer-layout" :class="{ 'is-personal': personalMap }">
-      <ProgressionDashboard
-        v-if="personalMap"
-        :countries="countries"
-        :visited-iso3="visitedIso3"
-        :map-loading="visitedStatus === 'pending' || visitedStatus === 'idle'"
-        :map-available="visitedStatus === 'success'"
-        :map-error="
-          visitedError ? 'Impossible de récupérer vos pays visités.' : null
-        "
-        @retry-map="refreshVisited()"
-      />
-      <section v-if="!personalMap" class="map-panel" aria-labelledby="map-title">
+    <div class="explorer-layout">
+      <section class="map-panel" aria-labelledby="map-title">
         <div class="map-heading">
           <div>
-            <span class="eyebrow">{{
-              personalMap ? "VOTRE MONDE" : "L’ATLAS TRIPDEX"
-            }}</span>
-            <h2 id="map-title">
-              {{
-                personalMap
-                  ? "Les traces de vos voyages"
-                  : "Le monde au rythme de la communauté"
-              }}
-            </h2>
-          </div>
-          <div v-if="personalMap" class="visited-count">
-            <strong>{{
-              visitedStatus === "success" ? visited.length : "—"
-            }}</strong
-            ><span>pays {{ visited.length > 1 ? "visités" : "visité" }}</span>
+            <span class="eyebrow">L’ATLAS TRIPDEX</span>
+            <h2 id="map-title">Le monde au rythme de la communauté</h2>
           </div>
         </div>
         <CommunityExplorer
-          v-if="!personalMap"
           v-model:selected-country-iso3="selectedCountryIso3"
           :countries="countries"
           :revision="communityRevision"
@@ -199,7 +151,7 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
           </template>
         </div>
       </section>
-      <CommunityActivityFeed v-if="!personalMap" />
+      <CommunityActivityFeed />
     </div>
   </main>
 </template>
@@ -254,10 +206,6 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
   display: grid;
   gap: 48px;
 }
-.explorer-layout.is-personal {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-}
 .map-panel {
   border-color: rgb(var(--v-theme-outline));
   background: rgb(var(--v-theme-surface));
@@ -275,8 +223,7 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
   border-color: rgb(var(--v-theme-outline));
   min-height: 92px;
 }
-.map-footer p,
-.visited-count span {
+.map-footer p {
   color: rgb(var(--v-theme-muted));
 }
 .footer-symbol {

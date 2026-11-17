@@ -7,6 +7,7 @@ const props = defineProps<{
   countries: Country[];
   loading?: boolean;
   failed?: boolean;
+  hideAccountActions?: boolean;
 }>();
 defineEmits<{ retry: []; logout: [] }>();
 const initials = computed<string | undefined>(() =>
@@ -46,7 +47,7 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
       <p class="identity-note">
         Le monde pour horizon.<br />Tes souvenirs pour bagage.
       </p>
-      <button class="passport-logout" type="button" @click="$emit('logout')">
+      <button v-if="!hideAccountActions" class="passport-logout" type="button" @click="$emit('logout')">
         Se déconnecter
       </button>
     </section>

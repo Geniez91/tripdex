@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -50,7 +50,10 @@ test('personal map compiles and community remains separate', () => {
   assert.doesNotThrow(() => compileScript(page, { id: 'page', inlineTemplate: true }));
   const dashboard = parse(readFileSync(new URL('../../app/components/progression/ProgressionDashboard.vue', import.meta.url), 'utf8')).descriptor;
   assert.doesNotThrow(() => compileScript(dashboard, { id: 'progression', inlineTemplate: true }));
-  assert.match(page.template.content, /<ProgressionDashboard\s+v-if="personalMap"/);
+  const atlas = parse(readFileSync(new URL('../../app/pages/map/index.vue', import.meta.url), 'utf8')).descriptor;
+  assert.doesNotMatch(page.template.content, /<ProgressionDashboard/);
+  assert.match(atlas.template.content, /<ProgressionDashboard/);
+  assert.match(atlas.template.content, /<PassportBook/);
   assert.match(dashboard.template.content, /<PersonalMap/);
   assert.match(descriptor.template.content, /:visited-iso3="visitedIso3"/);
 });
