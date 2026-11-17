@@ -1,3 +1,4 @@
+import { WikimediaPhotoResolver } from '../src/places/wikimedia-photo.resolver.js';
 import { DexRepository } from '../src/dex/dex.repository.js';
 import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
@@ -17,6 +18,8 @@ import { achievementDefinitions } from '../src/achievements/achievement-definiti
 describe('Milestone HTTP contract', () => {
   let app: INestApplication<App>;
   const dexForOwner = jest.fn<DexRepository['forOwner']>();
+  const dexPhotoIdentities = jest.fn<DexRepository['photoIdentities']>();
+  const resolvePhotos = jest.fn<WikimediaPhotoResolver['resolve']>();
   const country = {
     id: 'japan',
     iso2: 'JP',
@@ -61,7 +64,9 @@ describe('Milestone HTTP contract', () => {
         }),
       })
       .overrideProvider(DexRepository)
-      .useValue({ forOwner: dexForOwner })
+      .useValue({ forOwner: dexForOwner, photoIdentities: dexPhotoIdentities })
+      .overrideProvider(WikimediaPhotoResolver)
+      .useValue({ resolve: resolvePhotos })
       .overrideProvider(CountriesService)
       .useValue({ list: () => [country] })
       .overrideProvider(TripsService)
@@ -87,6 +92,36 @@ describe('Milestone HTTP contract', () => {
       .set('Authorization', 'Bearer test-token').expect(200)
       .expect('Cache-Control', 'private, no-store').expect(collection);
     expect(dexForOwner.mock.calls).toEqual([['current-user']]);
+  });
+
+  it('serves Dex photos privately and omits unresolved images and provider identities', async () => {
+    const url = '/me/dex/photos';
+    const image = {
+      thumbnailUrl: 'https://example.invalid/park.jpg',
+      attributionUrl: 'https://example.invalid/credit',
+      attributionText: 'Photographer - CC BY',
+    };
+    userId.mockResolvedValue('current-user');
+    dexPhotoIdentities.mockResolvedValue(new Map([
+      ['park-with-image', 'Q1880820'],
+      ['park-without-image', 'Q2583112'],
+    ]));
+    resolvePhotos.mockResolvedValue(new Map([['Q1880820', image]]));
+
+    await request(app.getHttpServer()).get(url).expect(401);
+    expect(dexPhotoIdentities).not.toHaveBeenCalled();
+    expect(resolvePhotos).not.toHaveBeenCalled();
+
+    await request(app.getHttpServer()).get(url)
+      .set('Authorization', 'Bearer test-token').expect(200)
+      .expect('Cache-Control', 'private, no-store')
+      .expect({ 'park-with-image': image });
+    expect(resolvePhotos.mock.calls).toEqual([[['Q1880820', 'Q2583112']]]);
+
+    resolvePhotos.mockResolvedValueOnce(new Map());
+    await request(app.getHttpServer()).get(url)
+      .set('Authorization', 'Bearer test-token').expect(200)
+      .expect('Cache-Control', 'private, no-store').expect({});
   });
 
   it('keeps country history private and passes the owner and country to the read model', async () => {
