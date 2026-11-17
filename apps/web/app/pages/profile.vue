@@ -4,9 +4,9 @@
       <h1>Profil</h1>
       <p>Tes repères et tes envies de voyage.</p>
       <nav class="profile-space-nav mt-4" aria-label="Profil">
-        <NuxtLink to="/profile" exact-active-class="is-current">Aperçu</NuxtLink>
-        <NuxtLink to="/profile/favorites" exact-active-class="is-current">Favoris</NuxtLink>
-        <NuxtLink to="/profile/want-to-go" exact-active-class="is-current">À faire</NuxtLink>
+        <NuxtLink to="/profile" exact-active-class="is-current"><VIcon icon="mdi-account-outline" size="18" aria-hidden="true" /> Aperçu</NuxtLink>
+        <NuxtLink to="/profile/favorites" exact-active-class="is-current"><VIcon icon="mdi-heart-outline" size="18" aria-hidden="true" /> Favoris</NuxtLink>
+        <NuxtLink to="/profile/want-to-go" exact-active-class="is-current"><VIcon icon="mdi-bookmark-outline" size="18" aria-hidden="true" /> À faire</NuxtLink>
       </nav>
     </header>
     <NuxtPage />
@@ -25,6 +25,7 @@
 .profile-space-nav a {
   display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
   min-height: 44px;
   padding-inline: 0.5rem;
   border-bottom: 2px solid transparent;

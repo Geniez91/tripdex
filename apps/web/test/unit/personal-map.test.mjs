@@ -53,7 +53,8 @@ test('personal map compiles and community remains separate', () => {
   const atlas = parse(readFileSync(new URL('../../app/pages/map/index.vue', import.meta.url), 'utf8')).descriptor;
   assert.doesNotMatch(page.template.content, /<ProgressionDashboard/);
   assert.match(atlas.template.content, /<ProgressionDashboard/);
-  assert.match(atlas.template.content, /<PassportBook/);
+  assert.doesNotMatch(atlas.template.content, /<PassportBook/);
+  assert.match(atlas.template.content, /to="\/map\/passport"/);
   assert.match(dashboard.template.content, /<PersonalMap/);
   assert.match(descriptor.template.content, /:visited-iso3="visitedIso3"/);
 });

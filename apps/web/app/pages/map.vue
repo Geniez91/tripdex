@@ -1,12 +1,18 @@
+<script setup lang="ts">
+const route = useRoute();
+const passportOpen = computed(() => route.name === "map-passport");
+</script>
+
 <template>
   <main class="map-space py-6 py-md-10">
     <header class="mb-6">
       <h1>Ma carte</h1>
       <p>Ton monde, voyage après voyage.</p>
       <nav class="map-space-nav mt-4" aria-label="Ma carte">
-        <NuxtLink to="/map" exact-active-class="is-current">Atlas</NuxtLink>
-        <NuxtLink to="/map/dex" exact-active-class="is-current">Dex</NuxtLink>
-        <NuxtLink to="/map/achievements" exact-active-class="is-current">Succès</NuxtLink>
+        <NuxtLink to="/map" exact-active-class="is-current" :class="{ 'is-current': passportOpen }"
+          :aria-current="passportOpen ? 'location' : route.name === 'map' ? 'page' : undefined"><VIcon icon="mdi-compass-outline" size="18" aria-hidden="true" /> Atlas</NuxtLink>
+        <NuxtLink to="/map/dex" exact-active-class="is-current"><VIcon icon="mdi-bookshelf" size="18" aria-hidden="true" /> Dex</NuxtLink>
+        <NuxtLink to="/map/achievements" exact-active-class="is-current"><VIcon icon="mdi-medal-outline" size="18" aria-hidden="true" /> Succès</NuxtLink>
       </nav>
     </header>
     <NuxtPage />
@@ -25,6 +31,7 @@
 .map-space-nav a {
   display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
   min-height: 44px;
   padding-inline: 0.5rem;
   border-bottom: 2px solid transparent;

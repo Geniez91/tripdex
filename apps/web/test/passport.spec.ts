@@ -55,7 +55,14 @@ for (const count of [0, 1, 7]) {
         );
         return route.fulfill({ json: countries.slice(0, count) });
       });
-      await page.goto("/map");
+      if (count === 0) {
+        await page.goto("/map");
+        await expect(page.getByText("Ton passeport attend son premier voyage.")).toBeVisible();
+        await expect(page.locator(".passport-book")).toHaveCount(0);
+        await page.getByRole("link", { name: "Ouvrir mon passeport" }).click();
+      } else {
+        await page.goto("/map/passport");
+      }
       await page.addStyleTag({
         content:
           "nuxt-devtools-frame, #nuxt-devtools-container { display: none !important; }",
@@ -164,7 +171,7 @@ test("loading and API failure never masquerade as an empty passport; retry recov
       fail ? { status: 503, json: {} } : { json: countries.slice(0, 1) },
     );
   });
-  await page.goto("/map");
+  await page.goto("/map/passport");
   await expect(page.getByText("Ouverture de ton passeport…")).toBeVisible();
   await expect(page.locator(".empty-stamp")).toHaveCount(0);
   release!();
@@ -281,6 +288,7 @@ for (const width of [1440, 390]) {
     await page.reload();
     const subnav = page.getByRole("navigation", { name: "Ma carte", exact: true });
     const primary = page.getByRole("navigation", { name: "Navigation principale" });
+    await expect(subnav.locator("a [aria-hidden=true]")).toHaveCount(3);
     await expect(page.getByRole("heading", { name: "Ma carte", exact: true })).toBeVisible();
     await expect(subnav.getByRole("link", { name: "Atlas" })).toHaveAttribute("aria-current", "page");
     await expect(primary.getByRole("link", { name: "Ma carte" })).toHaveAttribute("aria-current", "page");
@@ -292,8 +300,10 @@ for (const width of [1440, 390]) {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: test.info().outputPath("atlas.png") });
 
+    await expect(page.locator(".passport-book")).toHaveCount(0);
+    await expect(page.getByText("1 tampon collecté")).toBeVisible();
     await page.getByRole("heading", { name: "Mon passeport" }).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: test.info().outputPath("passport.png") });
+    await page.screenshot({ path: test.info().outputPath("passport-preview.png") });
 
     const dex = subnav.getByRole("link", { name: "Dex" });
     await dex.focus();
@@ -313,9 +323,21 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/\/map\/dex$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/map\?view=atlas#atlas-passport-title$/);
+    await page.getByRole("link", { name: "Ouvrir mon passeport" }).click();
+    await expect(page).toHaveURL(/\/map\/passport$/);
+    await expect(subnav.getByRole("link", { name: "Atlas" })).toHaveAttribute("aria-current", "location");
+    await expect(subnav.getByRole("link")).toHaveCount(3);
+    await expect(page.getByRole("link", { name: /Retour à l.Atlas/ })).toHaveAttribute("href", "/map");
+    await page.reload();
+    await expect(page.locator(".passport-book")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("passport.png") });
     await page.getByRole("link", { name: /Voir mon exploration : United States/ }).click();
     await expect(page.getByRole("heading", { name: /United States/, level: 1 })).toBeVisible();
 
+    await page.goBack();
+    await expect(page).toHaveURL(/\/map\/passport$/);
+    await page.getByRole("link", { name: /Retour à l.Atlas/ }).click();
+    await expect(page).toHaveURL(/\/map$/);
     await page.goto("/dex?from=bookmark#dex-collections");
     await expect(page).toHaveURL(/\/map\/dex\?from=bookmark#dex-collections$/);
     await expect(page.getByRole("heading", { name: "Universal Studios Florida" })).toBeVisible();
@@ -354,12 +376,26 @@ for (const width of [1440, 390]) {
     await nav.getByRole("link", { name: "Ma carte" }).click();
     await expect(page).toHaveURL(/\/map$/);
     await nav.getByRole("link", { name: "Profil" }).click();
-    await expect(page.getByRole("heading", { name: "Aperçu" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "@validation_passport" })).toBeVisible();
+    await expect(profileNav.locator("a [aria-hidden=true]")).toHaveCount(3);
     await expect(page.getByText("@validation_passport")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Pays de résidence" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Se déconnecter" })).toBeVisible();
     await expect(page.locator(".passport-book")).toHaveCount(0);
     expect(preferenceReads).toBe(0);
+    const france = countries.find((country: { iso3: string }) => country.iso3 === "FRA");
+    await page.route("**/test-api/me/residence", route => {
+      if (route.request().method() === "GET") return route.fallback();
+      expect(route.request().method()).toBe("PUT");
+      expect(route.request().postDataJSON()).toEqual({ residenceCountryId: france.id });
+      return route.fulfill({ json: { residenceCountry: france } });
+    });
+    const residence = page.getByRole("textbox", { name: /Pays de résidence/i });
+    await residence.click();
+    await residence.pressSequentially("France");
+    await page.locator(".v-overlay--active .v-list-item").filter({ hasText: /^France$/ }).click();
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Pays de résidence enregistré.")).toBeVisible();
     expect(await nav.getByRole("link").allTextContents()).toEqual(["Explorer", "Journal", "Ma carte", "Profil", ""]);
     await page.screenshot({ path: test.info().outputPath("overview.png") });
 
