@@ -303,7 +303,7 @@ async function changeCover(remove = false): Promise<void> {
               <div class="place-copy">
                 <span class="place-name">{{ place.name }}</span>
                 <a v-if="place.image && !placeImageFailed[place.id]" class="place-attribution" :href="place.image.attributionUrl" target="_blank" rel="noreferrer">{{ place.image.attributionText }}</a>
-                <PreferenceActions kind="places" :entity-id="place.id"
+                <TripdexPreferenceActions kind="places" :entity-id="place.id"
                   :eligibility="hasTripStarted(trip.startDate) ? 'visited' : 'verify-on-save'" />
               </div>
             </div>

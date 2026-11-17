@@ -128,6 +128,7 @@ async function render(path, data = trip, props = { trip: data }, harness = {}) {
         () =>
           Vue.h("div", slots.default?.()),
     });
+  app.component("TripdexPreferenceActions", { render: () => null });
   app.component("VIcon", {
     props: ["icon"],
     setup: (props) => () => Vue.h("i", { "data-icon": props.icon }),

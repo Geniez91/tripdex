@@ -29,6 +29,7 @@ async function render(status, collection, images = {}, failedIds = []) {
   for (const component of ["VRow", "VCol"]) {
     app.component(component, { props: ["tag"], render() { return Vue.h(this.tag || "div", this.$slots.default()); } });
   }
+  app.component("TripdexPreferenceActions", { render: () => null });
   app.component("VIcon", { props: ["icon"], render() { return Vue.h("i", { "data-icon": this.icon }); } });
   app.component("VBtn", { render() { return Vue.h("button", this.$slots.default()); } });
   return renderToString(app);

@@ -33,7 +33,7 @@ const { data: communityDetail, status: communityStatus } = await useAsyncData(
         {{ country.name }}
       </h2>
       <p>Découvrez les villes et les lieux de ce pays.</p>
-      <PreferenceActions :key="country.id" kind="countries" :entity-id="country.id"
+      <TripdexPreferenceActions :key="country.id" kind="countries" :entity-id="country.id"
         :eligibility="visitStatus !== 'success' ? 'unknown' : visited?.some(item => item.id === country.id) ? 'visited' : 'unvisited'" />
     </header>
     <CountryAtlas :country="country" />
