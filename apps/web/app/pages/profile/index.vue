@@ -33,7 +33,7 @@ async function logout() {
         <span class="eyebrow">LES VOYAGES QUI TE RESSEMBLENT</span>
         <h1>Mon passeport</h1>
       </div>
-      <NuxtLink to="/profile/map"
+      <NuxtLink to="/map"
         >Voir ma carte <VIcon icon="mdi-arrow-top-right" size="16"
       /></NuxtLink>
     </header>

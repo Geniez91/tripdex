@@ -28,7 +28,12 @@ test("navigation keeps parent sections active across nested routes", () => {
     ["/trips/trip-a", "journal"],
     ["/profile/map", "map"],
     ["/profile/map/overview", "map"],
-    ["/profile", null],
+    ["/map", "map"],
+    ["/map/dex", "map"],
+    ["/map/achievements", "map"],
+    ["/profile", "profile"],
+    ["/profile/favorites", "profile"],
+    ["/profile/want-to-go", "profile"],
     ["/lists", "lists"],
     ["/lists/want-to-go", "lists"],
     ["/lists/favorites", "lists"],
@@ -64,7 +69,7 @@ function navComponent(route) {
 async function mountNavigation(path = '/journal') {
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/', component: {} }, { path: '/journal', component: {} },
-    { path: '/profile/map', component: {} }, { path: '/dex', component: {} }, { path: '/lists', component: {} },
+    { path: '/map', component: {} }, { path: '/dex', component: {} }, { path: '/lists', component: {} },
   ] });
   await router.push(path); await router.isReady();
   const node = tag => ({ tag, children: [] });
@@ -130,7 +135,7 @@ for (const event of ['onFocus', 'onMouseenter']) {
 test('existing destination links and contextual CTAs are preserved', async () => {
   const h = await mountNavigation();
   try {
-    assert.deepEqual(h.find('a').slice(0, 5).map(a => a.href), ['/', '/journal', '/profile/map', '/dex', '/lists']);
+    assert.deepEqual(h.find('a').slice(0, 5).map(a => a.href), ['/', '/journal', '/map', '/dex', '/lists']);
     for (const link of h.find('a').slice(0, 5)) {
       await click(link); await Vue.nextTick();
       assert.equal(h.router.currentRoute.value.path, link.href);

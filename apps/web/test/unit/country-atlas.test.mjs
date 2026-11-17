@@ -392,7 +392,7 @@ test("World Explorer keeps distinct globe and Country Atlas camera semantics", (
   assert.doesNotMatch(explorer, /CountryAtlasExperience/);
   assert.doesNotMatch(explorer, /SupportedCitiesBrowser/);
   assert.doesNotMatch(community, /country-focus/);
-  assert.match(community, /NuxtLink :to="`\/countries\/\$\{selectedWorldCountry\.slug\}`"/);
+  assert.match(community, /<NuxtLink v-if="selectedWorldCountry"[^>]*selectedWorldCountry\.slug/);
   assert.doesNotMatch(community, /CommunityCountryPanel|panelIso3|countryDetails/);
   assert.match(map, /MAPLIBRE_WORLD_CIRCUMFERENCE = 512/);
   assert.match(map, /WORLD_GLOBE_OCCUPANCY = \.82/);

@@ -7,8 +7,7 @@ import { getCountries } from "~/services/api/countries";
 import ProgressionDashboard from "~/components/progression/ProgressionDashboard.vue";
 
 const config = useRuntimeConfig();
-const route = useRoute();
-const personalMap = computed<boolean>(() => route.path === "/profile/map");
+const { personalMap = false } = defineProps<{ personalMap?: boolean }>();
 const {
   data: countries,
   status: countriesStatus,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CountryFlag from "~/components/tripdex/CountryFlag.vue";
 import type { FeatureCollection, Geometry } from "geojson";
 import type { Country } from "~/types/tripdex";
 import type { ICityMapFeatureProperties, ICityMapResponse } from "~/types/interfaces/city-map";
@@ -184,6 +185,18 @@ function setHoveredCountry(
         @update:model-value="selectCountry"
       />
     </div>
+    <NuxtLink v-if="selectedWorldCountry" :to="'/countries/' + selectedWorldCountry.slug"
+      class="country-preview" :aria-label="'Explorer le pays : ' + selectedWorldCountry.name">
+      <span class="country-preview-copy">
+        <span class="eyebrow">À L’ÉCHELLE DU PAYS</span>
+        <strong>
+          <CountryFlag :iso2="selectedWorldCountry.iso2" aria-hidden="true" />
+          {{ selectedWorldCountry.name }}
+        </strong>
+        <span>Découvrez ses villes, ses lieux et les voyages de la communauté.</span>
+      </span>
+      <span class="country-preview-cta">Explorer le pays <VIcon icon="mdi-arrow-right" size="18" aria-hidden="true" /></span>
+    </NuxtLink>
     <div class="city-explorer-heading">
       <div>
         <span class="eyebrow">EXPLORATION</span>
@@ -191,15 +204,6 @@ function setHoveredCountry(
       </div>
       <p>Sélectionnez une ville sur la carte pour découvrir ses lieux.</p>
     </div>
-    <section v-if="selectedWorldCountry" class="country-context" aria-label="Country context">
-      <div>
-        <span class="eyebrow">COUNTRY</span>
-        <strong>{{ selectedWorldCountry.name }}</strong>
-        <p>Explore canonical cities and community travel information.</p>
-        <NuxtLink :to="`/countries/${selectedWorldCountry.slug}`">Explore {{ selectedWorldCountry.name }} →</NuxtLink>
-      </div>
-      <button type="button" class="text-button" @click="returnToWorld">Back to World</button>
-    </section>
     <div v-if="error" class="feedback error" role="alert">
       Les statistiques de la communauté sont indisponibles.
       <button class="text-button" @click="refresh()">Réessayer</button>
@@ -315,10 +319,26 @@ function setHoveredCountry(
   gap: 16px;
   padding: 0 20px 4px;
 }
-.country-context { display:flex; justify-content:space-between; align-items:start; gap:16px; margin:0 20px 12px; padding:14px 16px; border:1px solid rgb(var(--v-theme-outline)); border-radius:10px; background:rgb(var(--v-theme-surface)); }
-.country-context a { color: rgb(var(--v-theme-primary)); }
-.country-context strong { display:block; font-size:20px; margin-top:4px; }
-.country-context p { margin:4px 0 0; color:rgb(var(--v-theme-muted)); font-size:13px; }
+.country-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 0 20px 12px;
+  padding: 14px 18px;
+  border: 1px solid rgb(var(--v-theme-outline));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-ink));
+  text-decoration: none;
+}
+.country-preview:hover { border-color: rgb(var(--v-theme-primary)); }
+.country-preview:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 3px; }
+.country-preview-copy { display: grid; gap: 4px; min-width: 0; }
+.country-preview-copy strong { display: flex; align-items: center; gap: 8px; font: 600 1.5rem/1.2 Georgia, serif; }
+.country-preview-copy > span:last-child { font-size: 0.875rem; color: rgb(var(--v-theme-muted)); }
+.country-preview-cta { color: rgb(var(--v-theme-primary)); font-weight: 650; }
 .community-context p {
   flex: 1;
   font-size: 13px;

@@ -1,7 +1,6 @@
-<script setup lang="ts">
-import ExplorerPage from "../index.vue";
+﻿<script setup lang="ts">
+const { query, hash } = useRoute();
+await navigateTo({ path: "/map", query, hash }, { replace: true });
 </script>
 
-<template>
-  <ExplorerPage />
-</template>
+<template><div /></template>

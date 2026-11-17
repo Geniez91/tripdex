@@ -139,7 +139,7 @@ test("signed-in Explorer preserves visited data while Ma carte owns the personal
   await expect(page.locator(".visited-count")).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: "Ma carte", exact: true }),
-  ).toHaveAttribute("href", "/profile/map");
+  ).toHaveAttribute("href", "/map");
   await page.getByRole("link", { name: "Ma carte", exact: true }).click();
   await expect(page).toHaveURL(/\/profile\/map$/);
   await expect(page.locator(".visited-count strong")).toHaveText("1");
