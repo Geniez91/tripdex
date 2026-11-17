@@ -29,7 +29,7 @@ async function render(view, overrides = {}, category) {
     ...overrides,
   };
   const module = { exports: {} };
-  vm.runInNewContext(compile(view === "library" ? "pages/lists/index.vue" : "components/ListPreferenceDetail.vue"), {
+  vm.runInNewContext(compile("components/ListPreferenceDetail.vue"), {
     ...Vue, module, exports: module.exports,
     require: id => id === "vue" ? Vue : {
       __esModule: true, default: { props: ["iso2"], render() { return Vue.h("i", { "data-flag": this.iso2 }); } },
@@ -72,22 +72,8 @@ test("À faire restores the Lieux category from the URL and defaults unknown cat
   assert.match(await render("want-to-go", {}, "unknown"), /United States/);
 });
 
-test("the list detail routes select the shared view and the former route replaces navigation", () => {
+test("the Profile routes select the same list implementation", () => {
   for (const view of ["favorites", "want-to-go"]) {
-    assert.ok(read("pages/lists/" + view + ".vue").includes('view="' + view + '"'));
+    assert.ok(read("pages/profile/" + view + ".vue").includes('view="' + view + '"'));
   }
-  const redirect = read("pages/profile/preferences.vue");
-  assert.match(redirect, /query.view === "want-to-go" \? "\/lists\/want-to-go"/);
-  assert.match(redirect, /query.view === "favorites" \? "\/lists\/favorites" : "\/lists"/);
-  assert.match(redirect, /navigateTo\(target, \{ replace: true \}\)/);
-});
-
-test("Mes listes links both covers and counts only each relevant kind", async () => {
-  const html = await render("library");
-  assert.match(html, /Mes listes/);
-  assert.match(html, /to="\/lists\/want-to-go".*1 pays · 1 lieu/s);
-  assert.match(html, /to="\/lists\/favorites".*1 pays · 1 ville · 1 lieu/s);
-  const empty = await render("library", { countries: [], cities: [], places: [] });
-  assert.match(empty, /Aucun endroit enregistré/);
-  assert.match(empty, /Aucun favori/);
 });

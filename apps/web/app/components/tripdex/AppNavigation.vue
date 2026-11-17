@@ -29,7 +29,7 @@ const active = computed<NavigationId | null>(() =>
       <template #activator="{ props: tooltipProps }">
         <NuxtLink
           v-bind="tooltipProps"
-          to="/#trip-form-title"
+          to="/?log=trip"
           :prefetch="false"
           class="navigation-action"
           active-class=""

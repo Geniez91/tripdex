@@ -33,6 +33,16 @@ const {
 );
 const savedTrip = ref<CreatedTrip | null>(null);
 const logDialog = ref(false);
+const route = useRoute();
+const router = useRouter();
+onMounted(() => {
+  watch(() => route.query.log, (action) => {
+    if (action !== "trip") return;
+    logDialog.value = true;
+    const { log, ...query } = route.query;
+    void router.replace({ query, hash: route.hash });
+  }, { immediate: true });
+});
 const communityRevision = ref(0);
 const selectedCountryIso3 = ref<string | null>(null);
 async function onCreated(trip: CreatedTrip): Promise<void> {

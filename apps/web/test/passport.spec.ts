@@ -55,7 +55,7 @@ for (const count of [0, 1, 7]) {
         );
         return route.fulfill({ json: countries.slice(0, count) });
       });
-      await page.goto("/profile");
+      await page.goto("/map");
       await page.addStyleTag({
         content:
           "nuxt-devtools-frame, #nuxt-devtools-container { display: none !important; }",
@@ -164,7 +164,7 @@ test("loading and API failure never masquerade as an empty passport; retry recov
       fail ? { status: 503, json: {} } : { json: countries.slice(0, 1) },
     );
   });
-  await page.goto("/profile");
+  await page.goto("/map");
   await expect(page.getByText("Ouverture de ton passeport…")).toBeVisible();
   await expect(page.locator(".empty-stamp")).toHaveCount(0);
   release!();
@@ -285,7 +285,7 @@ for (const width of [1440, 390]) {
     await expect(subnav.getByRole("link", { name: "Atlas" })).toHaveAttribute("aria-current", "page");
     await expect(primary.getByRole("link", { name: "Ma carte" })).toHaveAttribute("aria-current", "page");
     await expect(primary.getByRole("link", { name: "Dex" })).toHaveCount(0);
-    await expect(primary.getByRole("link", { name: "Mes listes" })).toBeVisible();
+    await expect(primary.getByRole("link", { name: "Profil" })).toBeVisible();
     await expect(primary.getByRole("link", { name: "Logger un voyage" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Mon passeport" })).toBeVisible();
     expect(requests).toEqual([]);
@@ -319,5 +319,91 @@ for (const width of [1440, 390]) {
     await page.goto("/dex?from=bookmark#dex-collections");
     await expect(page).toHaveURL(/\/map\/dex\?from=bookmark#dex-collections$/);
     await expect(page.getByRole("heading", { name: "Universal Studios Florida" })).toBeVisible();
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`Profile completes the four-space navigation at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    const pref = (entityId: string, name: string, wantToGo: boolean) => ({
+      entityId, name, countryIso2: "US", countrySlug: "united-states", city: null,
+      favorite: true, wantToGo,
+    });
+    let preferenceReads = 0;
+    await page.route("**/test-api/me/preferences", route => {
+      preferenceReads++;
+      return route.fulfill({ json: {
+        countries: [pref("usa", "United States", true)],
+        cities: [pref("orl", "Orlando", false)],
+        places: [pref("epic", "Universal Epic Universe", true)],
+      } });
+    });
+    await page.route("**/test-api/me/preferences/places/epic", route => {
+      expect(route.request().method()).toBe("PATCH");
+      expect(route.request().postDataJSON()).toEqual({ wantToGo: false });
+      return route.fulfill({ json: { kind: "places", entityId: "epic", favorite: true, wantToGo: false } });
+    });
+    await page.route("**/test-api/me/dex", route => route.fulfill({ json: { collections: [] } }));
+    await page.route("**/test-api/me/visited-countries", route => route.fulfill({ json: [] }));
+    const nav = page.getByRole("navigation", { name: "Navigation principale" });
+    const profileNav = page.getByRole("navigation", { name: "Profil", exact: true });
+    await page.goto("/");
+    await nav.getByRole("link", { name: "Journal" }).click();
+    await expect(page).toHaveURL(/\/journal$/);
+    await nav.getByRole("link", { name: "Ma carte" }).click();
+    await expect(page).toHaveURL(/\/map$/);
+    await nav.getByRole("link", { name: "Profil" }).click();
+    await expect(page.getByRole("heading", { name: "Aperçu" })).toBeVisible();
+    await expect(page.getByText("@validation_passport")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pays de résidence" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Se déconnecter" })).toBeVisible();
+    await expect(page.locator(".passport-book")).toHaveCount(0);
+    expect(preferenceReads).toBe(0);
+    expect(await nav.getByRole("link").allTextContents()).toEqual(["Explorer", "Journal", "Ma carte", "Profil", ""]);
+    await page.screenshot({ path: test.info().outputPath("overview.png") });
+
+    await profileNav.getByRole("link", { name: "Favoris" }).click();
+    await expect(nav.getByRole("link", { name: "Profil" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("Orlando", { exact: true })).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("favorites.png") });
+    await profileNav.getByRole("link", { name: "À faire" }).click();
+    await expect(page.getByRole("heading", { name: "Villes" })).toHaveCount(0);
+    await page.getByRole("link", { name: /Lieux/ }).click();
+    await expect(page).toHaveURL(/\/profile\/want-to-go\?category=places$/);
+    await page.reload();
+    await expect(page.getByText("Universal Epic Universe")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("want-to-go.png") });
+    await page.getByRole("button", { name: /Retirer Universal Epic Universe/ }).click();
+    await expect(page.getByText("Aucun lieu à faire.")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/profile\/want-to-go$/);
+
+    await nav.getByRole("link", { name: "Ma carte" }).click();
+    await page.getByRole("navigation", { name: "Ma carte", exact: true }).getByRole("link", { name: "Dex" }).click();
+    await expect(page).toHaveURL(/\/map\/dex$/);
+    await nav.getByRole("link", { name: "Profil" }).click();
+    await profileNav.getByRole("link", { name: "Favoris" }).click();
+    await expect(page.getByRole("heading", { name: "Favoris" })).toBeVisible();
+
+    for (const [legacy, canonical] of [
+      ["/lists", "/profile/favorites"],
+      ["/lists/favorites", "/profile/favorites"],
+      ["/lists/want-to-go?category=places#preference-heading", "/profile/want-to-go?category=places#preference-heading"],
+      ["/profile/preferences?view=want-to-go&category=places", "/profile/want-to-go?category=places"],
+      ["/profile/preferences?view=favorites", "/profile/favorites"],
+    ]) {
+      await page.goto(legacy);
+      await expect(page).toHaveURL(new URL(canonical, page.url()).href);
+    }
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await nav.getByRole("link", { name: "Logger un voyage" }).click();
+    const dialog = page.getByRole("dialog", { name: "Logger un voyage" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await expect(dialog).toBeHidden();
+    await nav.getByRole("link", { name: "Logger un voyage" }).click();
+    await expect(dialog).toBeVisible();
   });
 }

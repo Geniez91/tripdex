@@ -53,3 +53,13 @@ test("an Auth outage does not redirect a private session to login", async () => 
   assert.equal(h.auth.status.value, "error");
   assert.equal(h.signouts, 0);
 });
+
+test("Profile lists preserve category and fragment in the login return path", async () => {
+  const h = harness(null);
+  const middleware = h.load("../app/middleware/auth.global.ts").default;
+  const path = "/profile/want-to-go";
+  const fullPath = path + "?category=places#preference-heading";
+  const result = await middleware({ path, fullPath });
+  assert.equal(result.redirect.path, "/login");
+  assert.equal(result.redirect.query.redirect, fullPath);
+});

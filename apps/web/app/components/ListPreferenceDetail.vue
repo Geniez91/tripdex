@@ -53,9 +53,8 @@ async function remove(kind: TPreferenceKind, id: string, index: number) {
 </script>
 
 <template>
-  <main ref="root" class="preferences-page mx-auto px-4 px-sm-8 py-8">
-    <NuxtLink to="/lists" class="d-inline-block mb-4">← Mes listes</NuxtLink>
-    <h1 ref="heading" tabindex="-1">{{ wantToGo ? "À faire" : "Favoris" }}</h1>
+  <section ref="root" class="preferences-page" aria-labelledby="preference-heading">
+    <h2 id="preference-heading" ref="heading" tabindex="-1">{{ wantToGo ? "À faire" : "Favoris" }}</h2>
     <p v-if="preferences.status.value === 'pending' || preferences.status.value === 'idle'" class="mt-4" role="status">
       Chargement des préférences…
     </p>
@@ -66,19 +65,19 @@ async function remove(kind: TPreferenceKind, id: string, index: number) {
     <template v-else>
       <div v-if="wantToGo" role="group" aria-label="Catégorie" class="d-flex flex-wrap ga-2 my-4">
         <VBtn v-for="kind in categories" :key="kind" :variant="category === kind ? 'outlined' : 'text'"
-          data-category :aria-current="category === kind ? 'page' : undefined" :to="{ path: '/lists/want-to-go', query: kind === 'places' ? { category: 'places' } : {} }">
+          data-category :aria-current="category === kind ? 'page' : undefined" :to="{ path: '/profile/want-to-go', query: kind === 'places' ? { category: 'places' } : {} }">
           {{ labels[kind] }} · {{ visibleRows[kind].length }}
         </VBtn>
       </div>
       <p v-if="error" class="my-3" role="alert">{{ error }}</p>
       <p v-if="!wantToGo && !visibleKinds.length" class="mt-4">Aucun favori enregistré.</p>
       <section v-for="kind in visibleKinds" :key="kind" class="mt-5" :aria-labelledby="'preference-' + kind">
-        <h2 :id="'preference-' + kind" class="mb-2">
+        <h3 :id="'preference-' + kind" class="mb-2">
           {{ labels[kind] }}<template v-if="!wantToGo"> · {{ visibleRows[kind].length }}</template>
-        </h2>
+        </h3>
         <template v-if="!visibleRows[kind].length">
           <p>{{ kind === "countries" ? "Aucun pays à faire." : "Aucun lieu à faire." }}</p>
-          <NuxtLink :to="kind === 'countries' ? '/' : '/dex'" class="d-inline-block mt-2">
+          <NuxtLink :to="kind === 'countries' ? '/' : '/map/dex'" class="d-inline-block mt-2">
             {{ kind === "countries" ? "Explorer les pays" : "Voir les lieux du Dex" }}
           </NuxtLink>
         </template>
@@ -109,12 +108,12 @@ async function remove(kind: TPreferenceKind, id: string, index: number) {
         </VRow>
       </section>
     </template>
-  </main>
+  </section>
 </template>
 
 <style scoped>
 .preferences-page { max-width: 72rem; color: rgb(var(--v-theme-ink)); }
-h1, h2 { font-family: Georgia, serif; }
+h2, h3 { font-family: Georgia, serif; }
 .preference-list { list-style: none; }
 .preference-row {
   display: grid;

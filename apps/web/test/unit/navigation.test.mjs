@@ -34,9 +34,9 @@ test("navigation keeps parent sections active across nested routes", () => {
     ["/profile", "profile"],
     ["/profile/favorites", "profile"],
     ["/profile/want-to-go", "profile"],
-    ["/lists", "lists"],
-    ["/lists/want-to-go", "lists"],
-    ["/lists/favorites", "lists"],
+    ["/lists", "profile"],
+    ["/lists/want-to-go", "profile"],
+    ["/lists/favorites", "profile"],
   ]);
 
   // Act / Assert
@@ -69,7 +69,7 @@ function navComponent(route) {
 async function mountNavigation(path = '/journal') {
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/', component: {} }, { path: '/journal', component: {} },
-    { path: '/map', component: {} }, { path: '/dex', component: {} }, { path: '/lists', component: {} },
+    { path: '/map', component: {} }, { path: '/dex', component: {} }, { path: '/profile', component: {} },
   ] });
   await router.push(path); await router.isReady();
   const node = tag => ({ tag, children: [] });
@@ -103,7 +103,7 @@ test('global action is icon-only with an accessible name and the existing form t
   const h = await mountNavigation();
   try {
     const action = h.find('a').find(a => a.class === 'navigation-action');
-    assert.equal(action.href, '/#trip-form-title');
+    assert.equal(action.href, '/?log=trip');
     assert.equal(action['aria-label'], 'Logger un voyage');
     assert.equal(action.children.some(child => child.tag === 'i'), true);
     assert.equal(action.children.some(child => child.text === 'Logger un voyage'), false);
@@ -116,7 +116,7 @@ for (const interaction of ['desktop click', 'mobile tap']) {
     try {
       const action = h.find('a').find(a => a.class === 'navigation-action');
       await click(action); await Vue.nextTick();
-      assert.equal(h.router.currentRoute.value.fullPath, '/#trip-form-title');
+      assert.equal(h.router.currentRoute.value.fullPath, '/?log=trip');
       assert.equal(action['aria-current'], 'false');
       assert.doesNotMatch(action.class, /is-active|router-link-active/);
       assert.equal(activeNavigation(h.router.currentRoute.value.path), 'explorer');
@@ -135,7 +135,7 @@ for (const event of ['onFocus', 'onMouseenter']) {
 test('existing destination links and contextual CTAs are preserved', async () => {
   const h = await mountNavigation();
   try {
-    assert.deepEqual(h.find('a').slice(0, 4).map(a => a.href), ['/', '/journal', '/map', '/lists']);
+    assert.deepEqual(h.find('a').slice(0, 4).map(a => a.href), ['/', '/journal', '/map', '/profile']);
     for (const link of h.find('a').slice(0, 4)) {
       await click(link); await Vue.nextTick();
       assert.equal(h.router.currentRoute.value.path, link.href);
@@ -155,10 +155,8 @@ test('mobile keeps the existing bottom bar and allocates a comfortable action ta
   assert.match(css, /safe-area-inset-bottom/);
 });
 
-test("the header exposes Profile directly while guests keep sign-in and registration", () => {
+test("Profile has one primary link while guests keep account actions", () => {
   const shell = readFileSync(new URL("../../app/components/tripdex/AppShell.vue", import.meta.url), "utf8");
-  assert.match(shell, /v-if="authenticated" to="\/profile".*aria-label="Profil"/);
-  assert.match(shell, /v-else class="account-actions"[\s\S]*?to="\/login"[\s\S]*?to="\/register"/);
-  assert.match(shell, /min-height: 44px/);
-  assert.match(shell, /profile-account:focus-visible/);
+  assert.doesNotMatch(shell, /to="\/profile"/);
+  assert.match(shell, /v-if="!authenticated" class="account-actions"[\s\S]*?to="\/login"[\s\S]*?to="\/register"/);
 });

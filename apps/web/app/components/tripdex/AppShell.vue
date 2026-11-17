@@ -17,17 +17,14 @@ defineProps<{ authenticated: boolean }>();
           Trip<span>Dex</span><span class="brand-dot">.</span>
         </NuxtLink>
         <TripdexAppNavigation />
-        <ClientOnly
-          ><NuxtLink v-if="authenticated" to="/profile" class="profile-account" aria-label="Profil">
-            <VIcon icon="mdi-account-circle-outline" size="24" aria-hidden="true" />
-          </NuxtLink>
-          <div v-else class="account-actions">
+        <ClientOnly>
+          <div v-if="!authenticated" class="account-actions">
             <VBtn to="/login" variant="text" size="small">Connexion</VBtn>
             <VBtn to="/register" color="primary" variant="outlined" size="small"
               >Inscription</VBtn
             >
-          </div></ClientOnly
-        >
+          </div>
+        </ClientOnly>
       </header>
       <div id="page-content" tabindex="-1" class="page-content">
         <slot />
@@ -78,15 +75,6 @@ defineProps<{ authenticated: boolean }>();
 .site-header {
   gap: 24px;
 }
-.profile-account {
-  display: grid;
-  place-items: center;
-  flex: 0 0 44px;
-  min-height: 44px;
-  color: rgb(var(--v-theme-primary));
-  border-radius: 8px;
-}
-.profile-account:focus-visible { outline: 2px solid currentColor; }
 .account-actions {
   display: flex;
   gap: 4px;
