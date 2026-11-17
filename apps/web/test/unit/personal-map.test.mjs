@@ -54,7 +54,7 @@ test('personal map compiles and community remains separate', () => {
   assert.doesNotMatch(page.template.content, /<ProgressionDashboard/);
   assert.match(atlas.template.content, /<ProgressionDashboard/);
   assert.doesNotMatch(atlas.template.content, /<PassportBook/);
-  assert.match(atlas.template.content, /to="\/map\/passport"/);
+  assert.doesNotMatch(atlas.template.content, /\/map\/passport|TravelStamp/);
   assert.match(dashboard.template.content, /<PersonalMap/);
   assert.match(descriptor.template.content, /:visited-iso3="visitedIso3"/);
 });

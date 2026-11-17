@@ -55,21 +55,12 @@ for (const count of [0, 1, 7]) {
         );
         return route.fulfill({ json: countries.slice(0, count) });
       });
-      if (count === 0) {
-        await page.goto("/map");
-        await expect(page.getByText("Ton passeport attend son premier voyage.")).toBeVisible();
-        await expect(page.locator(".passport-book")).toHaveCount(0);
-        await page.getByRole("link", { name: "Ouvrir mon passeport" }).click();
-      } else {
-        await page.goto("/map/passport");
-      }
+      await page.goto("/map/passport");
       await page.addStyleTag({
         content:
           "nuxt-devtools-frame, #nuxt-devtools-container { display: none !important; }",
       });
-      await expect(
-        page.getByRole("heading", { name: "Mon passeport" }),
-      ).toBeVisible();
+      await expect(page.getByRole("region", { name: "Passeport TripDex" })).toBeVisible();
       await expect(page.locator(".badge-earned")).toHaveCount(count);
       await expect(page.locator(".empty-stamp")).toHaveCount(4 - (count % 4));
       await expect(
@@ -283,27 +274,31 @@ for (const width of [1440, 390]) {
       }] } });
     });
 
-    await page.goto("/profile/map?view=atlas#atlas-passport-title");
-    await expect(page).toHaveURL(/\/map\?view=atlas#atlas-passport-title$/);
+    await page.goto("/profile/map?view=atlas#personal-map-title");
+    await expect(page).toHaveURL(/\/map\?view=atlas#personal-map-title$/);
     await page.reload();
     const subnav = page.getByRole("navigation", { name: "Ma carte", exact: true });
     const primary = page.getByRole("navigation", { name: "Navigation principale" });
-    await expect(subnav.locator("a [aria-hidden=true]")).toHaveCount(3);
+    await expect(subnav.locator("a [aria-hidden=true]")).toHaveCount(4);
     await expect(page.getByRole("heading", { name: "Ma carte", exact: true })).toBeVisible();
     await expect(subnav.getByRole("link", { name: "Atlas" })).toHaveAttribute("aria-current", "page");
     await expect(primary.getByRole("link", { name: "Ma carte" })).toHaveAttribute("aria-current", "page");
     await expect(primary.getByRole("link", { name: "Dex" })).toHaveCount(0);
     await expect(primary.getByRole("link", { name: "Profil" })).toBeVisible();
     await expect(primary.getByRole("link", { name: "Logger un voyage" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Mon passeport" })).toBeVisible();
     expect(requests).toEqual([]);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: test.info().outputPath("atlas.png") });
 
     await expect(page.locator(".passport-book")).toHaveCount(0);
-    await expect(page.getByText("1 tampon collecté")).toBeVisible();
-    await page.getByRole("heading", { name: "Mon passeport" }).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: test.info().outputPath("passport-preview.png") });
+    await expect(page.getByText("1 tampon collecté")).toHaveCount(0);
+    const passport = subnav.getByRole("link", { name: "Passeport" });
+    await passport.click();
+    await expect(passport).toHaveAttribute("aria-current", "page");
+    await expect(primary.getByRole("link", { name: "Ma carte" })).toHaveAttribute("aria-current", "page");
+    await expect(subnav.getByRole("link", { name: "Atlas" })).not.toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".badge-earned")).toHaveCount(1);
+    await page.screenshot({ path: test.info().outputPath("passport.png") });
 
     const dex = subnav.getByRole("link", { name: "Dex" });
     await dex.focus();
@@ -316,18 +311,22 @@ for (const width of [1440, 390]) {
 
     await subnav.getByRole("link", { name: "Succès" }).click();
     await expect(page).toHaveURL(/\/map\/achievements$/);
+    await expect(subnav.getByRole("link", { name: "Succès" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByText("Premier voyage", { exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("achievements.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.goBack();
     await expect(page).toHaveURL(/\/map\/dex$/);
     await page.goBack();
-    await expect(page).toHaveURL(/\/map\?view=atlas#atlas-passport-title$/);
-    await page.getByRole("link", { name: "Ouvrir mon passeport" }).click();
     await expect(page).toHaveURL(/\/map\/passport$/);
-    await expect(subnav.getByRole("link", { name: "Atlas" })).toHaveAttribute("aria-current", "location");
-    await expect(subnav.getByRole("link")).toHaveCount(3);
-    await expect(page.getByRole("link", { name: /Retour à l.Atlas/ })).toHaveAttribute("href", "/map");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/map\?view=atlas#personal-map-title$/);
+    await subnav.getByRole("link", { name: "Passeport" }).click();
+    await expect(page).toHaveURL(/\/map\/passport$/);
+    await expect(passport).toHaveAttribute("aria-current", "page");
+    await expect(primary.getByRole("link", { name: "Ma carte" })).toHaveAttribute("aria-current", "page");
+    await expect(subnav.getByRole("link")).toHaveCount(4);
+    await expect(page.getByRole("link", { name: /Retour à l.Atlas/ })).toHaveCount(0);
     await page.reload();
     await expect(page.locator(".passport-book")).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("passport.png") });
@@ -336,7 +335,7 @@ for (const width of [1440, 390]) {
 
     await page.goBack();
     await expect(page).toHaveURL(/\/map\/passport$/);
-    await page.getByRole("link", { name: /Retour à l.Atlas/ }).click();
+    await subnav.getByRole("link", { name: "Atlas" }).click();
     await expect(page).toHaveURL(/\/map$/);
     await page.goto("/dex?from=bookmark#dex-collections");
     await expect(page).toHaveURL(/\/map\/dex\?from=bookmark#dex-collections$/);
