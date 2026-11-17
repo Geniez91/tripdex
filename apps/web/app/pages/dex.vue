@@ -79,6 +79,8 @@ watch(() => collection.value?.id, async (id, _, onCleanup) => {
                 <a v-if="photos[member.placeId] && !failed.has(member.placeId)"
                   class="dex-credit" :href="photos[member.placeId]?.attributionUrl"
                   target="_blank" rel="noreferrer">{{ photos[member.placeId]?.attributionText }}</a>
+                <PreferenceActions kind="places" :entity-id="member.placeId"
+                  :eligibility="member.visited ? 'visited' : 'unvisited'" />
               </div>
             </div>
           </VCol>

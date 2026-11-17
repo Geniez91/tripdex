@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasTripStarted } from "~/utils/dates";
 import type { JournalTrip } from "~/types/tripdex";
 import TripHero from "~/components/trips/TripHero.vue";
 import TripMetadata from "~/components/trips/TripMetadata.vue";
@@ -302,6 +303,8 @@ async function changeCover(remove = false): Promise<void> {
               <div class="place-copy">
                 <span class="place-name">{{ place.name }}</span>
                 <a v-if="place.image && !placeImageFailed[place.id]" class="place-attribution" :href="place.image.attributionUrl" target="_blank" rel="noreferrer">{{ place.image.attributionText }}</a>
+                <PreferenceActions kind="places" :entity-id="place.id"
+                  :eligibility="hasTripStarted(trip.startDate) ? 'visited' : 'verify-on-save'" />
               </div>
             </div>
             <VBtn

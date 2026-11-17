@@ -181,6 +181,8 @@ async function openVisitedCity(cityId: string): Promise<void> {
           variant="outlined"
           class="country-city-selector"
         />
+        <PreferenceActions v-if="selectedCity" :key="selectedCity.id" kind="cities" :entity-id="selectedCity.id"
+          :eligibility="ownerLoading || ownerFailed ? 'unknown' : ownerVisits.some(city => city.id === selectedCity?.id) ? 'visited' : 'unvisited'" />
         <CityPlaceExploration :city="selectedCity" />
       </section>
     </template>

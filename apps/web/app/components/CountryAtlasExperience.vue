@@ -3,10 +3,19 @@ import type { Country } from "~/types/tripdex";
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
 import CountryAtlas from "~/components/CountryAtlas.vue";
 import CommunityCountryPanelContent from "~/components/community/CommunityCountryPanelContent.vue";
+import { getVisitedCountries } from "~/services/api/profile";
 import { getCommunityCountryExplorer } from "~/services/api/community";
 
 const props = defineProps<{ country: Country }>();
 const config = useRuntimeConfig();
+const auth = useAuth();
+const api = useTripdexApi();
+const owner = computed(() => auth.profile.value?.id);
+const { data: visited, status: visitStatus } = useAsyncData(
+  computed(() => "private-preference-country-visits:" + (owner.value ?? "anonymous")),
+  () => owner.value ? getVisitedCountries(api) : Promise.resolve([]),
+  { server: false },
+);
 const clientReady = ref(false);
 onMounted(() => { clientReady.value = true; });
 const { data: communityDetail, status: communityStatus } = await useAsyncData(
@@ -24,6 +33,8 @@ const { data: communityDetail, status: communityStatus } = await useAsyncData(
         {{ country.name }}
       </h2>
       <p>Découvrez les villes et les lieux de ce pays.</p>
+      <PreferenceActions :key="country.id" kind="countries" :entity-id="country.id"
+        :eligibility="visitStatus !== 'success' ? 'unknown' : visited?.some(item => item.id === country.id) ? 'visited' : 'unvisited'" />
     </header>
     <CountryAtlas :country="country" />
     <section class="country-atlas-community" aria-label="Community">
