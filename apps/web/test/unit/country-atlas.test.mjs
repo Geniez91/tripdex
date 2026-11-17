@@ -93,7 +93,7 @@ test("owner visit request keeps the latest country when an earlier response reso
       }),
   };
   const countryId = Vue.ref("country-a");
-  const authenticated = Vue.ref(true);
+  const ownerId = Vue.ref("owner-a");
   const scope = Vue.effectScope();
   const state = scope.run(() => {
     const module = { exports: {} };
@@ -117,7 +117,7 @@ test("owner visit request keeps the latest country when an earlier response reso
     );
     return module.exports.useCountryAtlasOwnerVisits(
       countryId,
-      authenticated,
+      ownerId,
       {},
     );
   });
@@ -144,7 +144,13 @@ test("owner visit request keeps the latest country when an earlier response reso
     ]);
     assert.equal(state.loading.value, false);
 
-    authenticated.value = false;
+    ownerId.value = "owner-b";
+    await Vue.nextTick();
+    assert.equal(requests[1].signal.aborted, true);
+    assert.equal(requests[2].countryId, "country-b");
+    assert.equal(state.visits.value, null);
+
+    ownerId.value = undefined;
     await Vue.nextTick();
     assert.equal(state.visits.value, null);
     assert.equal(state.loading.value, false);
@@ -156,7 +162,7 @@ test("owner visit request keeps the latest country when an earlier response reso
 test("owner visit request reports a recoverable error without classifying cities", async () => {
   let rejectRequest;
   const countryId = Vue.ref("country-a");
-  const authenticated = Vue.ref(true);
+  const ownerId = Vue.ref("owner-a");
   const scope = Vue.effectScope();
   const state = scope.run(() => {
     const module = { exports: {} };
@@ -187,7 +193,7 @@ test("owner visit request reports a recoverable error without classifying cities
     );
     return module.exports.useCountryAtlasOwnerVisits(
       countryId,
-      authenticated,
+      ownerId,
       {},
     );
   });
@@ -279,13 +285,14 @@ test("visited city card selects the existing Explorer city and scrolls to it", a
     ...Vue,
     module,
     exports: module.exports,
+    defineAsyncComponent: () => ({}),
     defineProps: () => ({ country: { id: "country-us" } }),
     useRuntimeConfig: () => ({ public: { apiBase: "" } }),
     useTripdexApi: () => ({}),
-    useAuth: () => ({ status: Vue.ref("authenticated") }),
+    useAuth: () => ({ status: Vue.ref("authenticated"), profile: Vue.ref(undefined) }),
     useCountryAtlasMapCities: () => ({ cities: Vue.ref([]), failed: Vue.ref(false) }),
     useCountryCities: () => ({ cities: catalogCities, loading: Vue.ref(false), failed: Vue.ref(false), reload: () => {} }),
-    useAsyncData: async () => ({ data: Vue.ref(null), error: Vue.ref(null), refresh: () => {} }),
+    useLazyAsyncData: () => ({ data: Vue.ref(null), error: Vue.ref(null), refresh: () => {} }),
     useCountryAtlasOwnerVisits: () => ({ visits: Vue.ref([]), loading: Vue.ref(false), failed: Vue.ref(false), reload: () => {} }),
     mergeCountryAtlasCities: () => [],
     reconcileCountryAtlasSelection: (cityId) => cityId,
@@ -504,4 +511,79 @@ test("Country history renders factual counts, optional metadata and named Trip l
   assert.doesNotMatch(oldTrip, /<img\b/);
   assert.equal(html.split('class="country-history-rating"').length - 1, 1);
   assert.equal(html.split('class="country-history-cities"').length - 1, 1);
+});
+
+function countryComponent(path, bindings, imports) {
+  const { descriptor } = parse(readApp(path));
+  const script = compileScript(descriptor, { id: path, inlineTemplate: true });
+  const module = { exports: {} };
+  vm.runInNewContext(ts.transpileModule(script.content, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, {
+    ...Vue, ...bindings, module, exports: module.exports,
+    require: id => id === "vue" ? Vue : { default: imports[id] },
+  });
+  return module.exports.default;
+}
+
+test("Country entry renders before the catalog, then resolves slugs without false 404s", async () => {
+  const countries = [{ id: "fr", iso3: "FRA", slug: "france", name: "France" },
+    { id: "jp", iso3: "JPN", slug: "japan", name: "Japon" }];
+  const errors = [];
+  async function render(slug, status, data, explorer) {
+    const page = countryComponent("pages/countries/[countrySlug].vue", {
+      useRoute: () => ({ params: { countrySlug: slug } }),
+      useRuntimeConfig: () => ({ public: { apiBase: "" } }),
+      useNuxtData: () => ({ data: Vue.ref(explorer) }),
+      useLazyAsyncData: () => Object.assign(new Promise(() => {}), {
+        data: Vue.ref(data), status: Vue.ref(status), refresh() {},
+      }),
+      showError: error => errors.push(error.statusCode),
+      createError: error => error,
+    }, {
+      "~/components/CountryAtlasExperience.vue": {
+        props: ["country"],
+        render() { return Vue.h("h1", this.country.name); },
+      },
+    });
+    const app = Vue.createSSRApp(page);
+    for (const tag of ["NuxtLink", "VSkeletonLoader", "VBtn"]) {
+      app.component(tag, { render() { return Vue.h("span", this.$slots.default?.()); } });
+    }
+    return renderToString(app);
+  }
+  assert.match(await render("france", "idle"), /Ouverture du pays/);
+  assert.match(await render("france", "pending"), /Ouverture du pays/);
+  assert.match(await render("france", "success", countries), /<h1>France<\/h1>/);
+  assert.match(await render("japan", "pending", undefined, countries), /<h1>Japon<\/h1>/);
+  assert.doesNotMatch(await render("usa", "pending"), /France|Japon/);
+  assert.match(await render("france", "error"), /Impossible de charger ce pays/);
+  assert.deepEqual(errors, []);
+  await render("unknown", "success", countries);
+  assert.deepEqual(errors, [404]);
+});
+
+test("Country identity and section entry points render while community and owner data are unresolved", async () => {
+  const unresolved = () => Object.assign(new Promise(() => {}), { data: Vue.ref(), status: Vue.ref("pending") });
+  const experience = countryComponent("components/CountryAtlasExperience.vue", {
+    useRuntimeConfig: () => ({ public: { apiBase: "" } }),
+    useAuth: () => ({ profile: Vue.ref({ id: "owner" }) }),
+    useTripdexApi: () => ({}),
+    useAsyncData: unresolved,
+    useLazyAsyncData: unresolved,
+  }, {
+    "~/components/CountryAtlas.vue": { render: () => Vue.h("p", "Atlas") },
+    "~/components/tripdex/CountryFlag.vue": { render: () => Vue.h("i") },
+    "~/components/community/CommunityCountryPanelContent.vue": { render: () => null },
+  });
+  const app = Vue.createSSRApp(experience, { country: { id: "jp", iso2: "JP", iso3: "JPN", name: "Japon" } });
+  app.component("TripdexPreferenceActions", {
+    props: ["eligibility"],
+    render() { return Vue.h("span", { "data-eligibility": this.eligibility }); },
+  });
+  const html = await renderToString(app);
+  assert.match(html, /<h1 id="country-atlas-title">.*Japon<\/h1>/);
+  assert.match(html, /data-eligibility="unknown"/);
+  assert.match(html, /<p>Atlas<\/p>/);
+  assert.match(html, /<h3>Community<\/h3>/);
 });

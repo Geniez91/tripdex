@@ -18,7 +18,7 @@ const { data: visited, status: visitStatus } = useAsyncData(
 );
 const clientReady = ref(false);
 onMounted(() => { clientReady.value = true; });
-const { data: communityDetail, status: communityStatus } = await useAsyncData(
+const { data: communityDetail, status: communityStatus } = useLazyAsyncData(
   `country-atlas-community-${props.country.iso3}`,
   () => getCommunityCountryExplorer(config.public.apiBase, props.country.iso3),
   { server: false },
@@ -28,10 +28,10 @@ const { data: communityDetail, status: communityStatus } = await useAsyncData(
 <template>
   <section class="country-atlas-experience" aria-labelledby="country-atlas-title">
     <header class="country-atlas-header">
-      <h2 id="country-atlas-title">
+      <h1 id="country-atlas-title">
         <CountryFlag :iso2="country.iso2" :name="country.name" />
         {{ country.name }}
-      </h2>
+      </h1>
       <p>Découvrez les villes et les lieux de ce pays.</p>
       <TripdexPreferenceActions :key="country.id" kind="countries" :entity-id="country.id"
         :eligibility="visitStatus !== 'success' ? 'unknown' : visited?.some(item => item.id === country.id) ? 'visited' : 'unvisited'" />
@@ -43,7 +43,7 @@ const { data: communityDetail, status: communityStatus } = await useAsyncData(
         page
         :country="country"
         :detail="communityDetail ?? null"
-        :loading="clientReady && communityStatus === 'pending'"
+        :loading="clientReady && (communityStatus === 'pending' || communityStatus === 'idle')"
         :failed="clientReady && communityStatus === 'error'"
       />
       <details class="community-methodology">
@@ -56,7 +56,7 @@ const { data: communityDetail, status: communityStatus } = await useAsyncData(
 
 <style scoped>
 .country-atlas-experience { margin: 24px 20px 48px; }
-.country-atlas-header h2 {
+.country-atlas-header h1 {
   display: flex;
   align-items: center;
   gap: 8px;

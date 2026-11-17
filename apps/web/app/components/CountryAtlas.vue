@@ -11,16 +11,17 @@ import {
   visitedCountryCityCards,
 } from "~/services/countryAtlasCities";
 import { getWorldGeometry } from "~/services/api/geography";
-import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
 import CountryPersonalHistory from "~/components/CountryPersonalHistory.vue";
 import CityPlaceExploration from "~/components/CityPlaceExploration.vue";
 
+const MapLibreGeographicMap = defineAsyncComponent(() => import("~/components/maps/MapLibreGeographicMap.vue"));
 const props = defineProps<{ country: Country | null }>();
 const config = useRuntimeConfig();
 const api = useTripdexApi();
 const auth = useAuth();
 const countryId = computed<string | null>(() => props.country?.id ?? null);
 const authenticated = computed(() => auth.status.value === "authenticated");
+const ownerId = computed(() => authenticated.value ? auth.profile.value?.id : undefined);
 const { cities: mapCatalogCities, failed: mapCitiesFailed } = useCountryAtlasMapCities(
   countryId,
   config.public.apiBase,
@@ -29,7 +30,7 @@ const { cities: catalogCities, loading, failed, reload } = useCountryCities(
   countryId,
   config.public.apiBase,
 );
-const { data: world, error: worldError, refresh: refreshWorld } = await useAsyncData<FeatureCollection<Geometry, MapProperties>>(
+const { data: world, error: worldError, refresh: refreshWorld } = useLazyAsyncData<FeatureCollection<Geometry, MapProperties>>(
   "country-atlas-world",
   (_nuxtApp, { signal }) => getWorldGeometry(signal),
   { server: false },
@@ -39,7 +40,7 @@ const {
   loading: ownerLoading,
   failed: ownerFailed,
   reload: reloadOwnerVisits,
-} = useCountryAtlasOwnerVisits(countryId, authenticated, api);
+} = useCountryAtlasOwnerVisits(countryId, ownerId, api);
 const selectedCityId = ref<string | null>(null);
 const selectedCity = computed(() => catalogCities.value.find((city) => city.id === selectedCityId.value) ?? null);
 const visitedCityCards = computed(() => visitedCountryCityCards(ownerVisits.value, catalogCities.value));

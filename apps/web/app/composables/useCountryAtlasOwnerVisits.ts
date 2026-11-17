@@ -5,7 +5,7 @@ import { getVisitedCities } from "~/services/api/city-exploration";
 
 export function useCountryAtlasOwnerVisits(
   countryId: Ref<string | null>,
-  authenticated: Ref<boolean>,
+  ownerId: Ref<string | undefined>,
   api: TripdexApi,
 ) {
   const visits = ref<IVisitedCityFact[] | null>(null);
@@ -20,7 +20,7 @@ export function useCountryAtlasOwnerVisits(
     controller?.abort();
     visits.value = null;
     failed.value = false;
-    if (!requestedCountryId || !authenticated.value) {
+    if (!requestedCountryId || !ownerId.value) {
       loading.value = false;
       return;
     }
@@ -52,7 +52,7 @@ export function useCountryAtlasOwnerVisits(
     }
   }
 
-  watch([countryId, authenticated], () => void load(), { immediate: true });
+  watch([countryId, ownerId], () => void load(), { immediate: true });
   onBeforeUnmount(() => controller?.abort());
 
   return { visits, loading, failed, reload: load };
