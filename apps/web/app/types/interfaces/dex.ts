@@ -2,6 +2,7 @@ export interface IDexMember {
   placeId: string;
   name: string;
   country: string;
+  countryIso2: string;
   city: string | null;
   visited: boolean;
 }

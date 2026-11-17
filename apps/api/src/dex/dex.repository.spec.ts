@@ -12,12 +12,12 @@ describe('DexRepository', () => {
       CREATE TABLE public.collection (id TEXT, slug TEXT, name TEXT, "inclusionRule" TEXT);
       CREATE TABLE public."collectionMember" ("collectionId" TEXT, "placeId" TEXT, position INT);
       CREATE TABLE public.place (id TEXT, name TEXT, "countryId" TEXT, "cityId" TEXT);
-      CREATE TABLE public.country (id TEXT, name TEXT);
+      CREATE TABLE public.country (id TEXT, name TEXT, iso2 TEXT);
       CREATE TABLE public.city (id TEXT, name TEXT);
       CREATE TABLE public.trip (id TEXT, "userId" TEXT, "startDate" TEXT, visibility TEXT);
       CREATE TABLE public."tripPlace" ("tripId" TEXT, "placeId" TEXT);
       INSERT INTO public.collection VALUES ('collection','universal-theme-parks','Universal Theme Parks','Rule');
-      INSERT INTO public.country VALUES ('us','United States');
+      INSERT INTO public.country VALUES ('us','United States','US');
       INSERT INTO public.place VALUES
         ('e7968c3d-1116-43c8-a139-d37a93cd0c88','Universal Studios Florida','us',NULL),
         ('today','Today park','us',NULL),('future','Future park','us',NULL),('unrelated','Unrelated park','us',NULL);
@@ -48,6 +48,7 @@ describe('DexRepository', () => {
       expect(result?.members.map((member) => [member.name, member.visited])).toEqual([
         ['Universal Studios Florida', true], ['Today park', true], ['Future park', false],
       ]);
+      expect(result?.members[0]).toMatchObject({ countryIso2: 'US', city: null });
       await expect(repository.forOwner('another', '2026-11-17')).resolves.toMatchObject({ visitedCount: 1 });
       await expect(repository.forOwner('owner', '2026-11-18')).resolves.toMatchObject({ visitedCount: 3, completed: true });
     } finally {

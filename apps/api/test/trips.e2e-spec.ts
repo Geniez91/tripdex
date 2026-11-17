@@ -78,7 +78,7 @@ describe('Milestone HTTP contract', () => {
     const collection = {
       id: 'collection', slug: 'universal-theme-parks', name: 'Universal Theme Parks',
       inclusionRule: 'Opened parks', visitedCount: 1, totalCount: 1, completed: true,
-      members: [{ placeId: 'park', name: 'Park', country: 'United States', city: null, visited: true }],
+      members: [{ placeId: 'park', name: 'Park', country: 'United States', countryIso2: 'US', city: null, visited: true }],
     };
     userId.mockResolvedValue('current-user');
     dexForOwner.mockResolvedValue(collection);
