@@ -133,16 +133,20 @@ describe('Milestone HTTP contract', () => {
       members: [{ placeId: 'park', name: 'Park', country: 'United States', countryIso2: 'US', city: null, visited: true }],
     };
     userId.mockResolvedValue('current-user');
-    dexForOwner.mockResolvedValue(collection);
+    const payload = { collections: [
+      { ...collection, id: 'disney', slug: 'disney-parks', name: 'Disney Parks', totalCount: 12, completed: false },
+      { ...collection, id: 'universal', slug: 'universal-theme-parks', name: 'Universal Theme Parks', totalCount: 9, completed: false },
+    ] };
+    dexForOwner.mockResolvedValue(payload);
     await request(app.getHttpServer()).get('/me/dex').expect(401);
     await request(app.getHttpServer()).get('/me/dex?userId=another')
       .set('Authorization', 'Bearer test-token').expect(200)
-      .expect('Cache-Control', 'private, no-store').expect(collection);
+      .expect('Cache-Control', 'private, no-store').expect(payload);
     expect(dexForOwner.mock.calls).toEqual([['current-user']]);
   });
 
   it('serves Dex photos privately and omits unresolved images and provider identities', async () => {
-    const url = '/me/dex/photos';
+    const url = '/me/dex/photos?collection=disney-parks';
     const image = {
       thumbnailUrl: 'https://example.invalid/park.jpg',
       attributionUrl: 'https://example.invalid/credit',
@@ -163,6 +167,7 @@ describe('Milestone HTTP contract', () => {
       .set('Authorization', 'Bearer test-token').expect(200)
       .expect('Cache-Control', 'private, no-store')
       .expect({ 'park-with-image': image });
+    expect(dexPhotoIdentities).toHaveBeenCalledWith('disney-parks');
     expect(resolvePhotos.mock.calls).toEqual([[['Q1880820', 'Q2583112']]]);
 
     resolvePhotos.mockResolvedValueOnce(new Map());

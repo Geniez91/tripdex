@@ -14,16 +14,20 @@ const js = ts.transpileModule(script.content, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
 } }).outputText;
 
-async function render(status, collection, images = {}, failedIds = []) {
+async function render(status, collection, images = {}, failedIds = [], response = null) {
   const module = { exports: {} };
+  let readCollection;
   vm.runInNewContext(js.replaceAll("import.meta.client", "false"), {
     module, exports: module.exports, require: (id) => id === "vue" ? Vue : id.endsWith("CountryFlag.vue") ? {
       __esModule: true, default: { props: ["iso2", "name"], render() { return Vue.h("span", { "data-flag": this.iso2 }, this.name); } },
-    } : {},
+    } : { getDex: async () => response },
     shallowRef: () => Vue.shallowRef(images), ref: () => Vue.ref(new Set(failedIds)), watch() {},
     computed: Vue.computed, useAuth: () => ({ profile: Vue.ref({ id: "owner" }) }),
     useTripdexApi: () => ({}),
-    useAsyncData: () => ({ data: Vue.ref(collection), status: Vue.ref(status), refresh() {} }),
+    useAsyncData: (_, load) => {
+      readCollection = load;
+      return { data: Vue.ref(collection), status: Vue.ref(status), refresh() {} };
+    },
   });
   const app = Vue.createSSRApp(module.exports.default);
   for (const component of ["VRow", "VCol"]) {
@@ -32,7 +36,8 @@ async function render(status, collection, images = {}, failedIds = []) {
   app.component("TripdexPreferenceActions", { render: () => null });
   app.component("VIcon", { props: ["icon"], render() { return Vue.h("i", { "data-icon": this.icon }); } });
   app.component("VBtn", { render() { return Vue.h("button", this.$slots.default()); } });
-  return renderToString(app);
+  const html = await renderToString(app);
+  return response ? (await readCollection()).collection : html;
 }
 
 test("Dex shows ordered parks and factual progress and has a private navigation entry", async () => {
@@ -69,4 +74,10 @@ test("Dex distinguishes loading, error and empty data", async () => {
   assert.match(await render("pending", null), /role="status".*Chargement/);
   assert.match(await render("error", null), /role="alert".*Réessayer/);
   assert.match(await render("success", null), /Aucune collection disponible/);
+});
+
+test("Dex keeps Universal visible as the compatibility default even when Disney comes first", async () => {
+  const universal = { slug: "universal-theme-parks", name: "Universal Theme Parks" };
+  const response = { collections: [{ slug: "disney-parks", name: "Disney Parks" }, universal] };
+  assert.equal(await render("pending", null, {}, [], response), universal);
 });

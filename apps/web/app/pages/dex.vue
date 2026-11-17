@@ -8,19 +8,22 @@ const owner = computed(() => auth.profile.value?.id);
 const key = computed(() => "private-dex:" + (owner.value ?? "anonymous"));
 const { data: collection, status, refresh } = useAsyncData(
   key,
-  async () => ({ collection: owner.value ? await getDex(api) : null }),
+  async () => {
+    const response = owner.value ? await getDex(api) : null;
+    return { collection: response?.collections.find(item => item.slug === "universal-theme-parks") ?? null };
+  },
   { server: false, transform: (response) => response.collection },
 );
 const photos = shallowRef<Awaited<ReturnType<typeof getDexPhotos>>>({});
 const failed = ref(new Set<string>());
-watch(() => collection.value?.id, async (id, _, onCleanup) => {
+watch(() => collection.value?.slug, async (slug, _, onCleanup) => {
   photos.value = {};
   failed.value = new Set();
-  if (!id || !import.meta.client) return;
+  if (!slug || !import.meta.client) return;
   let active = true;
   onCleanup(() => { active = false; });
   try {
-    const result = await getDexPhotos(api);
+    const result = await getDexPhotos(api, slug);
     if (active) photos.value = result;
   } catch {
     // The factual collection remains usable without images.
