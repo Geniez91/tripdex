@@ -2020,6 +2020,23 @@
     "namespaces": {
       "public": {
         "entries": {
+          "rls": {
+            "userCityPreference": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "userCityPreference"
+            },
+            "userCountryPreference": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "userCountryPreference"
+            },
+            "userPlacePreference": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "userPlacePreference"
+            }
+          },
           "table": {
             "city": {
               "checks": [
@@ -3710,7 +3727,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6c5f4b3bd814e8fff291b9d56373e7d2911a37d711e566ba98fc996dc7af8a12"
+    "storageHash": "113c1695fbf73cd02f5690ef45a8b58fbcafb32b3443df38af7a1bf3f89e8b46"
   },
   "execution": {
     "executionHash": "ac89194c409a74a84926578650953eb5eebf5d3b49e40622ff132d646f4b8da7",

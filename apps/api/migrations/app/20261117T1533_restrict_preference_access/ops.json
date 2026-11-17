@@ -1,0 +1,141 @@
+[
+  {
+    "id": "rowLevelSecurity.public.userCityPreference",
+    "label": "Enable row-level security on \"userCityPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "userCityPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"userCityPreference\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "userCityPreference"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"userCityPreference\"",
+        "sql": "ALTER TABLE \"public\".\"userCityPreference\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"userCityPreference\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "userCityPreference"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.userCountryPreference",
+    "label": "Enable row-level security on \"userCountryPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "userCountryPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"userCountryPreference\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "userCountryPreference"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"userCountryPreference\"",
+        "sql": "ALTER TABLE \"public\".\"userCountryPreference\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"userCountryPreference\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "userCountryPreference"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.userPlacePreference",
+    "label": "Enable row-level security on \"userPlacePreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "userPlacePreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"userPlacePreference\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "userPlacePreference"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"userPlacePreference\"",
+        "sql": "ALTER TABLE \"public\".\"userPlacePreference\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"userPlacePreference\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "userPlacePreference"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "revoke_preference_client_grants",
+    "label": "Revoke direct access to personal preferences",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "userCityPreference"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Revoke all table privileges from public and Supabase client roles",
+        "sql": "REVOKE ALL PRIVILEGES ON TABLE public.\"userCityPreference\", public.\"userCountryPreference\", public.\"userPlacePreference\" FROM PUBLIC, anon, authenticated",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  }
+]

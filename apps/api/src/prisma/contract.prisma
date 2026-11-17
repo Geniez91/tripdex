@@ -251,6 +251,7 @@ model UserCountryPreference {
 
   @@id([userId, countryId])
   @@index([countryId])
+  @@rls
   @@check(expression: "favorite OR \"wantToGo\"", name: "user_country_preference_enabled")
 }
 
@@ -265,6 +266,7 @@ model UserCityPreference {
 
   @@id([userId, cityId])
   @@index([cityId])
+  @@rls
   @@check(expression: "favorite OR \"wantToGo\"", name: "user_city_preference_enabled")
 }
 
@@ -279,5 +281,6 @@ model UserPlacePreference {
 
   @@id([userId, placeId])
   @@index([placeId])
+  @@rls
   @@check(expression: "favorite OR \"wantToGo\"", name: "user_place_preference_enabled")
 }

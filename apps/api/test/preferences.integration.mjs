@@ -1,3 +1,10 @@
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { DatabaseService } from '../dist/prisma/database.service.js';
+import { PreferencesModule } from '../dist/preferences/preferences.module.js';
+import { SupabaseAuthService } from '../dist/auth/supabase-auth.service.js';
+import { UsersService } from '../dist/users/users.service.js';
+
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
@@ -42,6 +49,32 @@ test('personal preferences enforce factual activation and preserve concurrent pa
       repo.patch(owner,'places',place,{favorite:true},today),
       repo.patch(owner,'places',place,{wantToGo:true},today),
     ]);
+    const nest = await Test.createTestingModule({ imports: [PreferencesModule] })
+      .overrideProvider(DatabaseService)
+      .useValue({ client: db })
+      .overrideProvider(SupabaseAuthService)
+      .useValue({ verifyAccessToken: async () => ({ supabaseAuthId: owner, email: owner + '@example.invalid' }) })
+      .overrideProvider(UsersService)
+      .useValue({ resolveOrCreateUser: async () => ({ id: owner }) })
+      .compile();
+    const app = nest.createNestApplication();
+    await app.init();
+    try {
+      const endpoint = '/me/preferences';
+      const http = request(app.getHttpServer());
+      await http.get(endpoint).expect(401);
+      await http.get(endpoint).set('Authorization', 'Bearer test-token')
+        .expect(200).expect('Cache-Control', 'private, no-store')
+        .expect(await repo.forOwner(owner));
+      await http.patch(endpoint + '/places/' + place).set('Authorization', 'Bearer test-token')
+        .send({ wantToGo: false }).expect(200)
+        .expect({ kind: 'places', entityId: place, favorite: true, wantToGo: false });
+      await http.patch(endpoint + '/places/' + place).set('Authorization', 'Bearer test-token')
+        .send({ wantToGo: true }).expect(200)
+        .expect({ kind: 'places', entityId: place, favorite: true, wantToGo: true });
+    } finally {
+      await app.close();
+    }
     const state = await repo.forOwner(owner);
     assert.ok(state.places.some((entry) => entry.entityId === place && entry.favorite && entry.wantToGo));
     assert.deepEqual(await repo.forOwner(other), {countries:[],cities:[],places:[]});
@@ -74,5 +107,38 @@ test('personal preferences enforce factual activation and preserve concurrent pa
     } finally {
       await Promise.all([sql.end(),db.close()]);
     }
+  }
+});
+
+test('Supabase client roles cannot directly read or mutate preference tables', async () => {
+  const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await sql.connect();
+  try {
+    for (const role of ['anon', 'authenticated']) {
+      for (const [table, entity] of [
+        ['userCountryPreference', 'countryId'],
+        ['userCityPreference', 'cityId'],
+        ['userPlacePreference', 'placeId'],
+      ]) {
+        const relation = 'public."' + table + '"';
+        for (const [operation, statement] of [
+          ['SELECT', 'SELECT * FROM ' + relation],
+          ['INSERT', 'INSERT INTO ' + relation + ' ("userId","' + entity + '",favorite,"wantToGo") VALUES (NULL,NULL,true,false)'],
+          ['UPDATE', 'UPDATE ' + relation + ' SET favorite=true'],
+          ['DELETE', 'DELETE FROM ' + relation],
+        ]) {
+          await sql.query('BEGIN');
+          try {
+            await sql.query('SET LOCAL ROLE ' + role);
+            await assert.rejects(sql.query('EXPLAIN ' + statement), { code: '42501' },
+              role + ' must be denied ' + operation + ' on ' + table);
+          } finally {
+            await sql.query('ROLLBACK');
+          }
+        }
+      }
+    }
+  } finally {
+    await sql.end();
   }
 });
