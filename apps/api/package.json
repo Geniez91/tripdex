@@ -23,6 +23,7 @@
     "test:db:users": "npm run build && node --test test/users.integration.mjs",
     "test:db:community": "npm run build && node --test test/community.integration.mjs",
     "test:storage": "npm run build && node --test test/covers.storage.integration.mjs",
+    "db:seed:universal": "npm run build && node dist/prisma/seed-universal-cli.js",
     "db:seed": "npm run build && node dist/prisma/seed.js",
     "db:verify": "prisma db verify",
     "postinstall": "prisma skills sync || exit 0",

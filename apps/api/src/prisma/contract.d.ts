@@ -33,9 +33,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'8389cf35be3192cdf30ed265fcd787ee6cd50584d8b09fe913536ede89cb9f65'>;
+  StorageHashBase<'722bff79f2123e7fee0f60dabf2b090ce083097993441dd90ce4433e47a3191b'>;
 export type ExecutionHash =
-  ExecutionHashBase<'0a8c8542e7586f87c44beef8e9428849b9d757aea41bf77b875df85725612170'>;
+  ExecutionHashBase<'ac89194c409a74a84926578650953eb5eebf5d3b49e40622ff132d646f4b8da7'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -252,6 +252,17 @@ export type FieldOutputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
     };
+    readonly Collection: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly slug: CodecTypes['pg/text@1']['output'];
+      readonly name: CodecTypes['pg/text@1']['output'];
+      readonly inclusionRule: CodecTypes['pg/text@1']['output'];
+    };
+    readonly CollectionMember: {
+      readonly collectionId: CodecTypes['pg/text@1']['output'];
+      readonly placeId: CodecTypes['pg/text@1']['output'];
+      readonly position: CodecTypes['pg/int4@1']['output'];
+    };
     readonly Country: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly iso2: CodecTypes['pg/text@1']['output'];
@@ -358,6 +369,17 @@ export type FieldInputTypes = {
       readonly wikidataId: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
+    };
+    readonly Collection: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly slug: CodecTypes['pg/text@1']['input'];
+      readonly name: CodecTypes['pg/text@1']['input'];
+      readonly inclusionRule: CodecTypes['pg/text@1']['input'];
+    };
+    readonly CollectionMember: {
+      readonly collectionId: CodecTypes['pg/text@1']['input'];
+      readonly placeId: CodecTypes['pg/text@1']['input'];
+      readonly position: CodecTypes['pg/int4@1']['input'];
     };
     readonly Country: {
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -466,6 +488,17 @@ export type StorageColumnTypes = {
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly wikidataId: CodecTypes['pg/text@1']['output'] | null;
     };
+    readonly collection: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly inclusionRule: CodecTypes['pg/text@1']['output'];
+      readonly name: CodecTypes['pg/text@1']['output'];
+      readonly slug: CodecTypes['pg/text@1']['output'];
+    };
+    readonly collectionMember: {
+      readonly collectionId: CodecTypes['pg/text@1']['output'];
+      readonly placeId: CodecTypes['pg/text@1']['output'];
+      readonly position: CodecTypes['pg/int4@1']['output'];
+    };
     readonly country: {
       readonly continentCode: CodecTypes['pg/text@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -572,6 +605,17 @@ export type StorageColumnInputTypes = {
       readonly slug: CodecTypes['pg/text@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly wikidataId: CodecTypes['pg/text@1']['input'] | null;
+    };
+    readonly collection: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly inclusionRule: CodecTypes['pg/text@1']['input'];
+      readonly name: CodecTypes['pg/text@1']['input'];
+      readonly slug: CodecTypes['pg/text@1']['input'];
+    };
+    readonly collectionMember: {
+      readonly collectionId: CodecTypes['pg/text@1']['input'];
+      readonly placeId: CodecTypes['pg/text@1']['input'];
+      readonly position: CodecTypes['pg/int4@1']['input'];
     };
     readonly country: {
       readonly continentCode: CodecTypes['pg/text@1']['input'];
@@ -757,6 +801,95 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'country';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly collection: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly slug: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly name: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly inclusionRule: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['slug'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly collectionMember: {
+              columns: {
+                readonly collectionId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly placeId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly position: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['collectionId', 'placeId'] };
+              uniques: readonly [{ readonly columns: readonly ['collectionId', 'position'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'collectionMember_placeId_idx_918e92e1';
+                  readonly prefix: 'collectionMember_placeId_idx';
+                  readonly columns: readonly ['placeId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'collectionMember_collectionId_idx_b344fc1a';
+                  readonly prefix: 'collectionMember_collectionId_idx';
+                  readonly columns: readonly ['collectionId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'collectionMember';
+                    readonly columns: readonly ['collectionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'collection';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'collectionMember';
+                    readonly columns: readonly ['placeId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'place';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -1673,6 +1806,14 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PhotoContestVote';
     };
+    readonly collection: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Collection';
+    };
+    readonly collectionMember: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CollectionMember';
+    };
   };
   readonly domain: {
     readonly namespaces: {
@@ -1771,6 +1912,98 @@ type ContractBase = Omit<
                 readonly wikidataId: { readonly column: 'wikidataId' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly Collection: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly slug: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly inclusionRule: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly members: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CollectionMember';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['collectionId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'collection';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly slug: { readonly column: 'slug' };
+                readonly name: { readonly column: 'name' };
+                readonly inclusionRule: { readonly column: 'inclusionRule' };
+              };
+            };
+          };
+          readonly CollectionMember: {
+            readonly fields: {
+              readonly collectionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly placeId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly position: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly collection: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Collection';
+                };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['collectionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly place: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Place';
+                };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['placeId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'collectionMember';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly collectionId: { readonly column: 'collectionId' };
+                readonly placeId: { readonly column: 'placeId' };
+                readonly position: { readonly column: 'position' };
               };
             };
           };
@@ -2135,6 +2368,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['cityId', 'countryId'];
                   readonly targetFields: readonly ['id', 'countryId'];
+                };
+              };
+              readonly collectionMemberships: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CollectionMember';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['placeId'];
                 };
               };
               readonly country: {
@@ -2650,6 +2894,14 @@ type ContractBase = Omit<
           };
           readonly onCreate: { readonly kind: 'generator'; readonly id: 'timestampNow' };
           readonly onUpdate: { readonly kind: 'generator'; readonly id: 'timestampNow' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'collection';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
         },
         {
           readonly ref: {

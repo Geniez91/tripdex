@@ -8,6 +8,14 @@
       "model": "City",
       "namespace": "public"
     },
+    "collection": {
+      "model": "Collection",
+      "namespace": "public"
+    },
+    "collectionMember": {
+      "model": "CollectionMember",
+      "namespace": "public"
+    },
     "country": {
       "model": "Country",
       "namespace": "public"
@@ -232,6 +240,145 @@
               },
               "namespaceId": "public",
               "table": "city"
+            }
+          },
+          "Collection": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "inclusionRule": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "slug": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "members": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "collectionId"
+                  ]
+                },
+                "to": {
+                  "model": "CollectionMember",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "inclusionRule": {
+                  "column": "inclusionRule"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "slug": {
+                  "column": "slug"
+                }
+              },
+              "namespaceId": "public",
+              "table": "collection"
+            }
+          },
+          "CollectionMember": {
+            "fields": {
+              "collectionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "placeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "collection": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "collectionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Collection",
+                  "namespace": "public"
+                }
+              },
+              "place": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "placeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "collectionId": {
+                  "column": "collectionId"
+                },
+                "placeId": {
+                  "column": "placeId"
+                },
+                "position": {
+                  "column": "position"
+                }
+              },
+              "namespaceId": "public",
+              "table": "collectionMember"
             }
           },
           "Country": {
@@ -799,6 +946,21 @@
                 },
                 "to": {
                   "model": "City",
+                  "namespace": "public"
+                }
+              },
+              "collectionMemberships": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "placeId"
+                  ]
+                },
+                "to": {
+                  "model": "CollectionMember",
                   "namespace": "public"
                 }
               },
@@ -1614,6 +1776,131 @@
                   "columns": [
                     "id",
                     "countryId"
+                  ]
+                }
+              ]
+            },
+            "collection": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "inclusionRule": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "slug": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "slug"
+                  ]
+                }
+              ]
+            },
+            "collectionMember": {
+              "columns": {
+                "collectionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "placeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "collectionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "collectionMember"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "collection"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "placeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "collectionMember"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "collectionId"
+                  ],
+                  "name": "collectionMember_collectionId_idx_b344fc1a",
+                  "prefix": "collectionMember_collectionId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "placeId"
+                  ],
+                  "name": "collectionMember_placeId_idx_918e92e1",
+                  "prefix": "collectionMember_placeId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "collectionId",
+                  "placeId"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "collectionId",
+                    "position"
                   ]
                 }
               ]
@@ -2799,10 +3086,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8389cf35be3192cdf30ed265fcd787ee6cd50584d8b09fe913536ede89cb9f65"
+    "storageHash": "722bff79f2123e7fee0f60dabf2b090ce083097993441dd90ce4433e47a3191b"
   },
   "execution": {
-    "executionHash": "0a8c8542e7586f87c44beef8e9428849b9d757aea41bf77b875df85725612170",
+    "executionHash": "ac89194c409a74a84926578650953eb5eebf5d3b49e40622ff132d646f4b8da7",
     "mutations": {
       "defaults": [
         {
@@ -2829,6 +3116,17 @@
             "column": "updatedAt",
             "namespace": "public",
             "table": "city"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "collection"
           }
         },
         {

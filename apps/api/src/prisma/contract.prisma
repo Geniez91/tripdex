@@ -69,6 +69,7 @@ model Place {
   city             City?                  @relation("PlaceCity", fields: [cityId, countryId], references: [id, countryId])
   providerMappings PlaceProviderMapping[]
   tripPlaces       TripPlace[]
+  collectionMemberships CollectionMember[]
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
@@ -211,4 +212,25 @@ model PhotoContestVote {
   submission PhotoContestSubmission @relation(fields: [contestId, submissionId], references: [contestId, id])
   @@unique([contestId, userId])
   @@index([submissionId])
+}
+
+model Collection {
+  id String @id @default(uuid())
+  slug String @unique
+  name String
+  inclusionRule String
+  members CollectionMember[]
+}
+
+model CollectionMember {
+  collectionId String
+  placeId String
+  position Int
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  place Place @relation(fields: [placeId], references: [id], onDelete: Restrict)
+
+  @@id([collectionId, placeId])
+  @@unique([collectionId, position])
+  @@index([placeId])
 }

@@ -1,0 +1,326 @@
+[
+  {
+    "id": "table.collection",
+    "label": "Create table \"collection\"",
+    "summary": "Creates table \"collection\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "collection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"collection\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collection\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"collection\"",
+        "sql": "CREATE TABLE \"public\".\"collection\" (\n  \"id\" text NOT NULL,\n  \"inclusionRule\" text NOT NULL,\n  \"name\" text NOT NULL,\n  \"slug\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"collection\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collection\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.collectionMember",
+    "label": "Create table \"collectionMember\"",
+    "summary": "Creates table \"collectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "collectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"collectionMember\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMember\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"collectionMember\"",
+        "sql": "CREATE TABLE \"public\".\"collectionMember\" (\n  \"collectionId\" text NOT NULL,\n  \"placeId\" text NOT NULL,\n  \"position\" int4 NOT NULL,\n  PRIMARY KEY (\"collectionId\", \"placeId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"collectionMember\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMember\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.collection.collection_slug_key",
+    "label": "Add unique constraint on \"collection\" (slug)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "collection_slug_key",
+        "table": "collection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"collection_slug_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collection_slug_key",
+          "public",
+          "\"public\".\"collection\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"collection_slug_key\"",
+        "sql": "ALTER TABLE \"public\".\"collection\" ADD CONSTRAINT \"collection_slug_key\" UNIQUE (\"slug\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"collection_slug_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collection_slug_key",
+          "public",
+          "\"public\".\"collection\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.collectionMember.collectionMember_collectionId_position_key",
+    "label": "Add unique constraint on \"collectionMember\" (collectionId, position)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "collectionMember_collectionId_position_key",
+        "table": "collectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"collectionMember_collectionId_position_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collectionMember_collectionId_position_key",
+          "public",
+          "\"public\".\"collectionMember\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"collectionMember_collectionId_position_key\"",
+        "sql": "ALTER TABLE \"public\".\"collectionMember\" ADD CONSTRAINT \"collectionMember_collectionId_position_key\" UNIQUE (\"collectionId\", \"position\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"collectionMember_collectionId_position_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collectionMember_collectionId_position_key",
+          "public",
+          "\"public\".\"collectionMember\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.collectionMember.collectionMember_collectionId_idx_b344fc1a",
+    "label": "Create index \"collectionMember_collectionId_idx_b344fc1a\" on \"collectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "collectionMember_collectionId_idx_b344fc1a",
+        "table": "collectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"collectionMember_collectionId_idx_b344fc1a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMember_collectionId_idx_b344fc1a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"collectionMember_collectionId_idx_b344fc1a\"",
+        "sql": "CREATE INDEX \"collectionMember_collectionId_idx_b344fc1a\" ON \"public\".\"collectionMember\" (\"collectionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"collectionMember_collectionId_idx_b344fc1a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMember_collectionId_idx_b344fc1a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.collectionMember.collectionMember_placeId_idx_918e92e1",
+    "label": "Create index \"collectionMember_placeId_idx_918e92e1\" on \"collectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "collectionMember_placeId_idx_918e92e1",
+        "table": "collectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"collectionMember_placeId_idx_918e92e1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMember_placeId_idx_918e92e1\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"collectionMember_placeId_idx_918e92e1\"",
+        "sql": "CREATE INDEX \"collectionMember_placeId_idx_918e92e1\" ON \"public\".\"collectionMember\" (\"placeId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"collectionMember_placeId_idx_918e92e1\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMember_placeId_idx_918e92e1\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.collectionMember.collectionMember_collectionId_fkey",
+    "label": "Add foreign key \"collectionMember_collectionId_fkey\" on \"collectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "collectionMember_collectionId_fkey",
+        "table": "collectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"collectionMember_collectionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collectionMember_collectionId_fkey",
+          "public",
+          "\"public\".\"collectionMember\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"collectionMember_collectionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"collectionMember\"\nADD CONSTRAINT \"collectionMember_collectionId_fkey\"\nFOREIGN KEY (\"collectionId\")\nREFERENCES \"public\".\"collection\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"collectionMember_collectionId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collectionMember_collectionId_fkey",
+          "public",
+          "\"public\".\"collectionMember\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.collectionMember.collectionMember_placeId_fkey",
+    "label": "Add foreign key \"collectionMember_placeId_fkey\" on \"collectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "collectionMember_placeId_fkey",
+        "table": "collectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"collectionMember_placeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collectionMember_placeId_fkey",
+          "public",
+          "\"public\".\"collectionMember\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"collectionMember_placeId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"collectionMember\"\nADD CONSTRAINT \"collectionMember_placeId_fkey\"\nFOREIGN KEY (\"placeId\")\nREFERENCES \"public\".\"place\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"collectionMember_placeId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collectionMember_placeId_fkey",
+          "public",
+          "\"public\".\"collectionMember\""
+        ]
+      }
+    ]
+  }
+]

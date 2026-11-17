@@ -1,3 +1,4 @@
+import { DexRepository } from '../src/dex/dex.repository.js';
 import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { achievementDefinitions } from '../src/achievements/achievement-definiti
 
 describe('Milestone HTTP contract', () => {
   let app: INestApplication<App>;
+  const dexForOwner = jest.fn<DexRepository['forOwner']>();
   const country = {
     id: 'japan',
     iso2: 'JP',
@@ -58,6 +60,8 @@ describe('Milestone HTTP contract', () => {
           username: 'test-user',
         }),
       })
+      .overrideProvider(DexRepository)
+      .useValue({ forOwner: dexForOwner })
       .overrideProvider(CountriesService)
       .useValue({ list: () => [country] })
       .overrideProvider(TripsService)
@@ -70,6 +74,21 @@ describe('Milestone HTTP contract', () => {
     app = module.createNestApplication();
     await app.init();
   });
+  it('serves Dex privately for the authenticated owner', async () => {
+    const collection = {
+      id: 'collection', slug: 'universal-theme-parks', name: 'Universal Theme Parks',
+      inclusionRule: 'Opened parks', visitedCount: 1, totalCount: 1, completed: true,
+      members: [{ placeId: 'park', name: 'Park', country: 'United States', city: null, visited: true }],
+    };
+    userId.mockResolvedValue('current-user');
+    dexForOwner.mockResolvedValue(collection);
+    await request(app.getHttpServer()).get('/me/dex').expect(401);
+    await request(app.getHttpServer()).get('/me/dex?userId=another')
+      .set('Authorization', 'Bearer test-token').expect(200)
+      .expect('Cache-Control', 'private, no-store').expect(collection);
+    expect(dexForOwner.mock.calls).toEqual([['current-user']]);
+  });
+
   it('keeps country history private and passes the owner and country to the read model', async () => {
     const url = '/me/trips/country-history?countryId=japan';
     const history = {
