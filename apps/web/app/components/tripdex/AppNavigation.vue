@@ -123,7 +123,7 @@ const active = computed<NavigationId | null>(() =>
     z-index: 100;
     inset: auto 0 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) 52px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 52px;
     gap: 0;
     padding: 0 8px env(safe-area-inset-bottom, 0px);
     background: rgb(var(--v-theme-surface));

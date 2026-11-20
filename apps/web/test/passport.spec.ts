@@ -16,6 +16,10 @@ const profile = {
   username: "validation_passport",
   email: "passport@example.test",
 };
+async function openProfile(page: Page) {
+  await page.getByRole("button", { name: "Mon compte et mes raccourcis" }).click();
+  await page.locator(".account-menu").getByRole("link", { name: "Mon profil", exact: true }).click();
+}
 async function setup(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -284,7 +288,7 @@ for (const width of [1440, 390]) {
     await expect(subnav.getByRole("link", { name: "Atlas" })).toHaveAttribute("aria-current", "page");
     await expect(primary.getByRole("link", { name: "Ma carte" })).toHaveAttribute("aria-current", "page");
     await expect(primary.getByRole("link", { name: "Dex" })).toHaveCount(0);
-    await expect(primary.getByRole("link", { name: "Profil" })).toBeVisible();
+    await expect(primary.getByRole("link", { name: "Profil" })).toHaveCount(0);
     await expect(primary.getByRole("link", { name: "Logger un voyage" })).toBeVisible();
     expect(requests).toEqual([]);
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -374,7 +378,7 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/\/journal$/);
     await nav.getByRole("link", { name: "Ma carte" }).click();
     await expect(page).toHaveURL(/\/map$/);
-    await nav.getByRole("link", { name: "Profil" }).click();
+    await openProfile(page);
     await expect(page.getByRole("heading", { name: "@validation_passport" })).toBeVisible();
     await expect(profileNav.locator("a [aria-hidden=true]")).toHaveCount(3);
     await expect(page.getByText("@validation_passport")).toBeVisible();
@@ -395,11 +399,11 @@ for (const width of [1440, 390]) {
     await page.locator(".v-overlay--active .v-list-item").filter({ hasText: /^France$/ }).click();
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Pays de résidence enregistré.")).toBeVisible();
-    expect(await nav.getByRole("link").allTextContents()).toEqual(["Explorer", "Journal", "Ma carte", "Profil", ""]);
+    expect(await nav.getByRole("link").allTextContents()).toEqual(["Explorer", "Journal", "Ma carte", ""]);
     await page.screenshot({ path: test.info().outputPath("overview.png") });
 
     await profileNav.getByRole("link", { name: "Favoris" }).click();
-    await expect(nav.getByRole("link", { name: "Profil" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("button", { name: "Mon compte et mes raccourcis" })).toHaveAttribute("aria-current", "location");
     await page.getByRole("link", { name: /Villes/ }).click();
     await expect(page.getByText("Orlando", { exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("favorites.png") });
@@ -419,7 +423,7 @@ for (const width of [1440, 390]) {
     await nav.getByRole("link", { name: "Ma carte" }).click();
     await page.getByRole("navigation", { name: "Ma carte", exact: true }).getByRole("link", { name: "Dex" }).click();
     await expect(page).toHaveURL(/\/map\/dex$/);
-    await nav.getByRole("link", { name: "Profil" }).click();
+    await openProfile(page);
     await profileNav.getByRole("link", { name: "Favoris" }).click();
     await expect(page.getByRole("heading", { name: "Favoris" })).toBeVisible();
 
@@ -480,7 +484,7 @@ for (const width of [1440, 390]) {
       if (/\/places\/discover|\/me\/dex\/photos|\/me\/visited-cities/.test(path)) enrichment.push(path);
     });
     await page.goto("/", { waitUntil: "networkidle" });
-    await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Profil" }).click();
+    await openProfile(page);
     await page.getByRole("navigation", { name: "Profil", exact: true }).getByRole("link", { name: "Favoris" }).click();
     const country = page.getByRole("article").getByRole("link", { name: "France", exact: true });
     await expect(country).toHaveAttribute("href", "/countries/france");
@@ -561,9 +565,10 @@ for (const width of [1440, 390]) {
     await expect(trigger).toBeFocused();
 
     const primary = page.getByRole("navigation", { name: "Navigation principale" });
-    await expect(primary.getByRole("link")).toHaveCount(5);
-    await expect(primary.getByRole("link", { name: "Profil", exact: true })).toHaveAttribute("href", "/profile");
+    await expect(primary.getByRole("link")).toHaveCount(4);
+    await expect(primary.getByRole("link", { name: "Profil", exact: true })).toHaveCount(0);
     for (const [label, path] of [
+      ["Mon profil", "/profile"],
       ["Favoris", "/profile/favorites"],
       ["À faire", "/profile/want-to-go"],
     ]) {
@@ -572,11 +577,20 @@ for (const width of [1440, 390]) {
       await shortcut.click();
       await expect(page).toHaveURL(new URL(path, page.url()).href);
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
-      await expect(primary.getByRole("link", { name: "Profil" })).toHaveAttribute("aria-current", "page");
+      await expect(primary.locator('a[aria-current="page"]')).toHaveCount(0);
+      await expect(trigger).toHaveAttribute("aria-current", "location");
+      await trigger.click();
+      await expect(page.locator(".account-menu").getByRole("link", { name: label, exact: true })).toHaveClass(/v-list-item--active/);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".account-menu")).toBeHidden();
     }
     for (const path of ["/", "/journal", "/map", "/profile", "/profile/favorites", "/profile/want-to-go"]) {
       const destination = page.locator('a[href="' + path + '"]').first();
-      await destination.click();
+      if (path === "/profile") {
+        await openProfile(page);
+      } else {
+        await destination.click();
+      }
       await expect(page).toHaveURL(new URL(path, page.url()).href);
       await expect(trigger).toBeVisible();
       const before = preferenceReads;

@@ -2,6 +2,7 @@
 const auth = useAuth();
 const route = useRoute();
 const open = ref(false);
+const personalSpace = computed(() => route.path === "/profile" || route.path.startsWith("/profile/"));
 const signingOut = ref(false);
 const failed = ref(false);
 const initials = computed(() => auth.profile.value?.username.slice(0, 2).toUpperCase() ?? "");
@@ -31,6 +32,7 @@ async function logout() {
     <VMenu v-model="open" location="bottom end" :offset="8">
       <template #activator="{ props }">
         <button v-bind="props" class="account-trigger" type="button"
+          :aria-current="personalSpace ? 'location' : undefined" :class="{ 'is-personal': personalSpace }"
           aria-label="Mon compte et mes raccourcis" :disabled="signingOut">
           <span v-if="initials" aria-hidden="true">{{ initials }}</span>
           <VIcon v-else icon="mdi-account-outline" size="22" aria-hidden="true" />
@@ -42,6 +44,9 @@ async function logout() {
           <strong>@{{ auth.profile.value?.username }}</strong>
         </div>
         <VDivider class="my-2" />
+        <VListItem to="/profile" title="Mon profil" :exact="true" @click="open = false">
+          <template #prepend><VIcon icon="mdi-account-outline" aria-hidden="true" /></template>
+        </VListItem>
         <VListItem to="/profile/favorites" title="Favoris" @click="open = false">
           <template #prepend><VIcon icon="mdi-heart-outline" aria-hidden="true" /></template>
         </VListItem>
@@ -72,6 +77,10 @@ async function logout() {
   font: 600 0.9rem Georgia, serif;
 }
 .account-trigger { width: 44px; height: 44px; cursor: pointer; }
+.account-trigger.is-personal {
+  border: 2px solid rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), .065);
+}
 .account-trigger:hover { border-color: rgb(var(--v-theme-primary)); }
 .account-trigger:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 3px; }
 .account-menu {

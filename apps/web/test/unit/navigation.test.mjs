@@ -31,12 +31,12 @@ test("navigation keeps parent sections active across nested routes", () => {
     ["/map", "map"],
     ["/map/dex", "map"],
     ["/map/achievements", "map"],
-    ["/profile", "profile"],
-    ["/profile/favorites", "profile"],
-    ["/profile/want-to-go", "profile"],
-    ["/lists", "profile"],
-    ["/lists/want-to-go", "profile"],
-    ["/lists/favorites", "profile"],
+    ["/profile", null],
+    ["/profile/favorites", null],
+    ["/profile/want-to-go", null],
+    ["/lists", null],
+    ["/lists/want-to-go", null],
+    ["/lists/favorites", null],
   ]);
 
   // Act / Assert
@@ -107,7 +107,7 @@ test('global action is icon-only with an accessible name and the existing form t
     assert.equal(action['aria-label'], 'Logger un voyage');
     assert.equal(action.children.some(child => child.tag === 'i'), true);
     assert.equal(action.children.some(child => child.text === 'Logger un voyage'), false);
-    assert.equal(h.find('a').length, 5);
+    assert.equal(h.find('a').length, 4);
   } finally { h.dispose(); }
 });
 for (const interaction of ['desktop click', 'mobile tap']) {
@@ -135,8 +135,8 @@ for (const event of ['onFocus', 'onMouseenter']) {
 test('existing destination links and contextual CTAs are preserved', async () => {
   const h = await mountNavigation();
   try {
-    assert.deepEqual(h.find('a').slice(0, 4).map(a => a.href), ['/', '/journal', '/map', '/profile']);
-    for (const link of h.find('a').slice(0, 4)) {
+    assert.deepEqual(h.find('a').slice(0, 3).map(a => a.href), ['/', '/journal', '/map']);
+    for (const link of h.find('a').slice(0, 3)) {
       await click(link); await Vue.nextTick();
       assert.equal(h.router.currentRoute.value.path, link.href);
     }
@@ -151,7 +151,7 @@ test('mobile keeps the existing bottom bar and allocates a comfortable action ta
   const css = descriptor.styles[0].content;
   assert.match(css, /width: 44px/); assert.match(css, /height: 44px/);
   assert.match(css, /@media \(max-width: 959px\)/);
-  assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) 52px/);
+  assert.match(css, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\) 52px/);
   assert.match(css, /safe-area-inset-bottom/);
 });
 
