@@ -17,7 +17,7 @@ return ts.transpileModule(script.content.replaceAll("import.meta.client", "false
 }).outputText;
 }
 
-async function render(view, overrides = {}, category) {
+async function render(view, overrides = {}, category, cached = {}) {
   const entry = (entityId, name) => ({
     entityId, name, countryIso2: "US", countrySlug: "united-states", city: null,
     favorite: true, wantToGo: true,
@@ -34,6 +34,7 @@ async function render(view, overrides = {}, category) {
     require: id => id === "vue" ? Vue : {
       __esModule: true, default: { props: ["iso2"], render() { return Vue.h("i", { "data-flag": this.iso2 }); } },
     },
+    useState: (key, init) => Vue.ref(cached[key] ?? init()),
     useRoute: () => ({ query: { category } }),
     useAuth: () => ({ status: Vue.ref("authenticated") }),
     usePreferences: () => ({
@@ -57,14 +58,24 @@ test("À faire counts only countries and places, defaults to countries and exclu
   assert.match(await render("want-to-go", { countries: [] }), /Aucun pays à faire/);
 });
 
-test("Favoris groups all three entity kinds without inferring factual visits", async () => {
-  const html = await render("favorites");
-  for (const label of ["United States", "Orlando", "Universal Studios Florida"]) assert.ok(html.includes(label));
-  assert.doesNotMatch(html, /Visité/);
-  assert.doesNotMatch(await render("favorites", { cities: [] }), /Villes/);
-
+test("Favoris shows each category without inventing City or Place destinations", async () => {
+  for (const [kind, label] of [["countries", "United States"], ["cities", "Orlando"], ["places", "Universal Studios Florida"]]) {
+    const html = await render("favorites", {}, kind);
+    assert.ok(html.includes(label));
+    assert.doesNotMatch(html, /Visité|to="\/(places|cities)\//);
+  }
+  assert.match(await render("favorites", { cities: [] }, "cities"), /Aucune ville favorite/);
 });
 
+test("Country imagery reuses an existing exact ISO match, otherwise falls back", async () => {
+  const cached = {
+    "public-country-memory-by-slug": { "united-states": { countryCode: "USA", imageUrl: "/memory.jpg", user: { username: "traveler" } } },
+  };
+  for (const view of ["favorites", "want-to-go"]) {
+    assert.match(await render(view, {}, "countries", cached), /src="\/memory.jpg".*Souvenir de @traveler/s);
+    assert.doesNotMatch(await render(view, {}, "countries"), /<img/);
+  }
+});
 test("À faire restores the Lieux category from the URL and defaults unknown categories", async () => {
   const places = await render("want-to-go", {}, "places");
   assert.match(places, /Universal Studios Florida/);

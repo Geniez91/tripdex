@@ -199,6 +199,8 @@ test('Community Explorer keeps country map context independent of city browsing'
   const statePromise = scope.run(() => vm.runInNewContext(exposed, {
     ...Vue,
     AbortController,
+    onMounted: () => {},
+    useState: (_key, init) => Vue.ref(init()),
     defineProps: () => componentProps,
     defineEmits: () => (event, value) => {
       if (event === 'update:selected-country-iso3') componentProps.selectedCountryIso3 = value;

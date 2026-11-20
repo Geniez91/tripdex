@@ -400,6 +400,7 @@ for (const width of [1440, 390]) {
 
     await profileNav.getByRole("link", { name: "Favoris" }).click();
     await expect(nav.getByRole("link", { name: "Profil" })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", { name: /Villes/ }).click();
     await expect(page.getByText("Orlando", { exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("favorites.png") });
     await profileNav.getByRole("link", { name: "À faire" }).click();
@@ -409,7 +410,7 @@ for (const width of [1440, 390]) {
     await page.reload();
     await expect(page.getByText("Universal Epic Universe")).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("want-to-go.png") });
-    await page.getByRole("button", { name: /Retirer Universal Epic Universe/ }).click();
+    await page.getByRole("button", { name: /Universal Epic Universe : retirer/ }).click();
     await expect(page.getByText("Aucun lieu à faire.")).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/profile\/want-to-go$/);
@@ -440,5 +441,85 @@ for (const width of [1440, 390]) {
     await expect(dialog).toBeHidden();
     await nav.getByRole("link", { name: "Logger un voyage" }).click();
     await expect(dialog).toBeVisible();
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`Personal list cards remain usable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    const france = countries.find((country: { iso3: string }) => country.iso3 === "FRA");
+    const baseEntry = { countryIso2: "FR", countrySlug: "france", city: null, favorite: true, wantToGo: false };
+    let listReads = 0;
+    await page.route("**/test-api/me/preferences", route => {
+      listReads++;
+      return route.fulfill({ json: {
+        countries: [{ ...baseEntry, entityId: france.id, name: "France", wantToGo: true }],
+        cities: [{ ...baseEntry, entityId: "paris", name: "Paris" }],
+        places: ["Louvre", "Musée d’Orsay", "Sainte-Chapelle"].map((name, i) => ({ ...baseEntry, entityId: "place-" + i, name, city: "Paris" })),
+      } });
+    });
+    await page.route("**/test-api/me/preferences/places/place-0", async route => {
+      expect(route.request().method()).toBe("PATCH");
+      expect(route.request().postDataJSON()).toEqual({ favorite: false });
+      await route.fulfill({ json: { kind: "places", entityId: "place-0", favorite: false, wantToGo: false } });
+    });
+    await page.route("**/test-api/community/memories", route => route.fulfill({ json: [{
+      countryCode: "FRA", countryName: "France", imageUrl: "/test-api/mock-memory.png",
+      contestId: "fixture", winnerSubmissionId: "fixture", user: { username: "atlas" },
+      trip: { id: "fixture", title: "France" },
+    }] }));
+    let imageFails = false;
+    await page.route("**/test-api/mock-memory.png**", route => imageFails
+      ? route.abort()
+      : route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="200"><rect width="480" height="200" fill="#91adbc"/><path fill="#345a67" d="M0 200 140 40 310 200 410 80 480 200Z"/></svg>' }));
+    const enrichment: string[] = [];
+    page.on("request", request => {
+      const path = new URL(request.url()).pathname;
+      if (/\/places\/discover|\/me\/dex\/photos|\/me\/visited-cities/.test(path)) enrichment.push(path);
+    });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Profil" }).click();
+    await page.getByRole("navigation", { name: "Profil", exact: true }).getByRole("link", { name: "Favoris" }).click();
+    const country = page.getByRole("article").getByRole("link", { name: "France", exact: true });
+    await expect(country).toHaveAttribute("href", "/countries/france");
+    await expect(page.getByText("Souvenir de @atlas")).toBeVisible();
+    await expect.poll(() => page.locator(".preference-media img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await page.screenshot({ path: test.info().outputPath("country-image.png") });
+    expect(listReads).toBe(1);
+
+    const categories = page.getByRole("navigation", { name: "Catégories" });
+    await categories.getByRole("link", { name: /Lieux/ }).click();
+    await expect(page.getByRole("article")).toHaveCount(3);
+    await page.screenshot({ path: test.info().outputPath("places.png") });
+    const remove = page.getByRole("button", { name: /Louvre : retirer/ });
+    await remove.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("article")).toHaveCount(2);
+    await expect(page).toHaveURL(/\/profile\/favorites\?category=places$/);
+
+    await categories.getByRole("link", { name: /Villes/ }).click();
+    await expect(page.getByRole("link", { name: "Voir le pays de Paris" })).toHaveAttribute("href", "/countries/france");
+    expect(enrichment).toEqual([]);
+    imageFails = true;
+    await categories.getByRole("link", { name: /Pays/ }).click();
+    await page.locator(".preference-media img").evaluate((img: HTMLImageElement) => { img.src = "/test-api/mock-memory.png?failure=1"; });
+    await expect(page.locator(".preference-media img")).toHaveCount(0);
+    await expect(page.locator(".preference-media .v-icon")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("country-fallback.png") });
+    await country.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1, name: /France/ })).toBeVisible();
+    await page.goBack();
+
+    await page.getByRole("navigation", { name: "Profil", exact: true }).getByRole("link", { name: "À faire" }).click();
+    await expect(categories.getByRole("link", { name: /Villes/ })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: test.info().outputPath("want-to-go.png") });
+    await country.click();
+    await expect(page.getByRole("heading", { level: 1, name: /France/ })).toBeVisible();
+    await page.goBack();
+    await categories.getByRole("link", { name: /Lieux/ }).click();
+    await expect(page.getByText("Aucun lieu à faire.")).toBeVisible();
   });
 }

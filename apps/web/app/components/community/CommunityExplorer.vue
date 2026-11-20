@@ -37,7 +37,18 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'update:selected-country-iso3': [iso3: string | null] }>();
 const config = useRuntimeConfig();
-const { data: memories } = await useAsyncData<CountryMemory[]>("community-memories", () => getCountryMemories(config.public.apiBase), { server: false, default: () => [] });
+const { data: memories, status: memoriesStatus } = await useAsyncData<CountryMemory[]>("community-memories", () => getCountryMemories(config.public.apiBase), { server: false, default: () => [] });
+const countryMemories = useState<Record<string, CountryMemory>>("public-country-memory-by-slug", () => ({}));
+onMounted(() => {
+  watch([memories, memoriesStatus, () => props.countries], ([loadedMemories, status, countries]) => {
+    if (status !== "success" || !countries.length) return;
+    const slugs = new Map(countries.map(country => [country.iso3, country.slug]));
+    countryMemories.value = Object.fromEntries((loadedMemories ?? []).flatMap(memory => {
+      const slug = slugs.get(memory.countryCode);
+      return slug ? [[slug, memory] as const] : [];
+    }));
+  }, { immediate: true });
+});
 const { data: cities, error: citiesError, refresh: refreshCities } = await useAsyncData<ICityMapResponse[]>(
   "community-map-cities",
   (_nuxtApp, { signal }) => getCityMap(config.public.apiBase, signal),

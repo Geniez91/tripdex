@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
+import type { CountryMemory } from "~/types/interfaces/photo-contests";
 import type { TPreferenceKind } from "~/types/interfaces/preferences";
 
 const props = defineProps<{ view: "favorites" | "want-to-go" }>();
@@ -8,10 +9,12 @@ const auth = useAuth();
 const preferences = usePreferences();
 const wantToGo = computed(() => props.view === "want-to-go");
 const field = computed(() => wantToGo.value ? "wantToGo" : "favorite");
-const category = computed(() => route.query.category === "places" ? "places" : "countries");
 const labels = { countries: "Pays", cities: "Villes", places: "Lieux" };
 const kinds = ["countries", "cities", "places"] as const;
-const categories = ["countries", "places"] as const;
+const categories = computed<readonly TPreferenceKind[]>(() => wantToGo.value ? ["countries", "places"] : kinds);
+const countryMemories = useState<Record<string, CountryMemory>>("public-country-memory-by-slug", () => ({}));
+const failedPhotos = ref(new Set<string>());
+const icons = { countries: "mdi-earth", cities: "mdi-city-variant-outline", places: "mdi-map-marker-outline" };
 const regionNames = new Intl.DisplayNames(["fr"], { type: "region", fallback: "code" });
 const error = ref("");
 const root = ref<HTMLElement>();
@@ -23,9 +26,15 @@ const visibleRows = computed(() => {
     (entries?.[kind] ?? []).filter(entry => preferences.flags(kind, entry.entityId)[field.value]),
   ])) as Record<TPreferenceKind, NonNullable<typeof entries>[TPreferenceKind]>;
 });
-const visibleKinds = computed<TPreferenceKind[]>(() => wantToGo.value
-  ? [category.value]
-  : kinds.filter(kind => visibleRows.value[kind].length > 0));
+const category = computed<TPreferenceKind>(() => {
+  const requested = categories.value.find(kind => route.query.category === kind);
+  return requested ?? "countries";
+});
+const cards = computed(() => visibleRows.value[category.value].map(entry => {
+  const photo = category.value === "countries" ? countryMemories.value[entry.countrySlug] : undefined;
+  return { entry, photo: photo && !failedPhotos.value.has(photo.imageUrl) ? photo : undefined };
+}));
+const categoryPath = computed(() => wantToGo.value ? "/profile/want-to-go" : "/profile/favorites");
 const activeView = computed(() => props.view + ":" + category.value);
 
 watch(() => auth.status.value, status => {
@@ -63,51 +72,54 @@ async function remove(kind: TPreferenceKind, id: string, index: number) {
       <VBtn variant="text" @click="preferences.load(true)">Réessayer</VBtn>
     </div>
     <template v-else>
-      <div v-if="wantToGo" role="group" aria-label="Catégorie" class="d-flex flex-wrap ga-2 my-4">
+      <nav aria-label="Catégories" class="d-flex flex-wrap ga-2 my-4">
         <VBtn v-for="kind in categories" :key="kind" :variant="category === kind ? 'outlined' : 'text'"
-          data-category :aria-current="category === kind ? 'page' : undefined" :to="{ path: '/profile/want-to-go', query: kind === 'places' ? { category: 'places' } : {} }">
+          data-category :aria-current="category === kind ? 'page' : undefined"
+          :to="{ path: categoryPath, query: { ...route.query, category: kind } }">
           {{ labels[kind] }} · {{ visibleRows[kind].length }}
         </VBtn>
-      </div>
+      </nav>
       <p v-if="error" class="my-3" role="alert">{{ error }}</p>
-      <p v-if="!wantToGo && !visibleKinds.length" class="mt-4">Aucun favori enregistré.</p>
-      <section v-for="kind in visibleKinds" :key="kind" class="mt-5" :aria-labelledby="'preference-' + kind">
-        <h3 :id="'preference-' + kind" class="mb-2">
-          {{ labels[kind] }}<template v-if="!wantToGo"> · {{ visibleRows[kind].length }}</template>
-        </h3>
-        <template v-if="!visibleRows[kind].length">
-          <p>{{ kind === "countries" ? "Aucun pays à faire." : "Aucun lieu à faire." }}</p>
-          <NuxtLink :to="kind === 'countries' ? '/' : '/map/dex'" class="d-inline-block mt-2">
-            {{ kind === "countries" ? "Explorer les pays" : "Voir les lieux du Dex" }}
-          </NuxtLink>
-        </template>
-        <VRow v-else tag="ul" class="preference-list">
-          <VCol v-for="(entry, index) in visibleRows[kind]" :key="entry.entityId" tag="li"
-            cols="12" sm="6" :lg="kind === 'countries' ? 4 : 6">
-            <div class="preference-row py-3">
-              <CountryFlag :iso2="entry.countryIso2"
-                :name="kind === 'countries' ? entry.name : regionNames.of(entry.countryIso2)" />
-              <div class="preference-copy">
-                <NuxtLink v-if="kind === 'countries'" :to="'/countries/' + entry.countrySlug">{{ entry.name }}</NuxtLink>
-                <template v-else>
-                  <strong>{{ entry.name }}</strong>
-                  <p class="text-body-2 text-medium-emphasis">
-                    {{ [kind === "places" ? entry.city : null, regionNames.of(entry.countryIso2)].filter(Boolean).join(" · ") }}
-                  </p>
-                  <NuxtLink v-if="kind === 'cities'" :to="'/countries/' + entry.countrySlug" class="text-body-2">
-                    Voir le pays
-                  </NuxtLink>
-                </template>
-              </div>
-              <VBtn variant="text" size="small" :data-remove="kind"
-                :disabled="preferences.pending(kind, entry.entityId)"
-                :aria-label="`Retirer ${entry.name} ${wantToGo ? 'de la liste À faire' : 'des favoris'}`"
-                @click="remove(kind, entry.entityId, index)">Retirer</VBtn>
+      <p v-if="!cards.length" class="mt-4">
+        {{ wantToGo ? (category === "countries" ? "Aucun pays à faire." : "Aucun lieu à faire.")
+          : (category === "cities" ? "Aucune ville favorite." : category === "places" ? "Aucun lieu favori." : "Aucun pays favori.") }}
+      </p>
+      <VRow v-else tag="ul" class="preference-list">
+        <VCol v-for="({ entry, photo }, index) in cards" :key="category + ':' + entry.entityId"
+          tag="li" cols="12" sm="6" lg="4" class="d-flex">
+          <article class="preference-card">
+            <div class="preference-media" aria-hidden="true">
+              <img v-if="photo" :key="photo.imageUrl" :src="photo.imageUrl" alt="" loading="lazy"
+                @error="failedPhotos.add(photo.imageUrl)">
+              <VIcon v-else :icon="icons[category]" size="38" />
             </div>
-          </VCol>
-        </VRow>
-      </section>
-    </template>
+            <div class="preference-body">
+              <p v-if="photo" class="preference-credit">Souvenir de @{{ photo.user.username }}</p>
+              <div class="preference-identity">
+                <CountryFlag :iso2="entry.countryIso2" aria-hidden="true" />
+                <h3>
+                  <NuxtLink v-if="category === 'countries' && entry.countrySlug" class="preference-destination"
+                    :to="'/countries/' + entry.countrySlug">{{ entry.name }}</NuxtLink>
+                  <template v-else>{{ entry.name }}</template>
+                </h3>
+              </div>
+              <p class="preference-context">
+                {{ category === "countries" ? "Pays" : [entry.city, regionNames.of(entry.countryIso2)].filter(Boolean).join(" · ") }}
+              </p>
+              <NuxtLink v-if="category !== 'countries' && entry.countrySlug" :to="'/countries/' + entry.countrySlug"
+                class="preference-country-link" :aria-label="'Voir le pays de ' + entry.name">
+                Voir le pays
+              </NuxtLink>
+              <VBtn variant="text" size="small" class="preference-remove" :data-remove="category"
+                :disabled="preferences.pending(category, entry.entityId)"
+                :aria-label="wantToGo ? entry.name + ' : retirer de la liste À faire' : entry.name + ' : retirer des favoris'"
+                @click="remove(category, entry.entityId, index)">
+                <VIcon icon="mdi-close" size="16" aria-hidden="true" /> Retirer
+              </VBtn>
+            </div>
+          </article>
+        </VCol>
+      </VRow>    </template>
   </section>
 </template>
 
@@ -115,14 +127,36 @@ async function remove(kind: TPreferenceKind, id: string, index: number) {
 .preferences-page { max-width: 72rem; color: rgb(var(--v-theme-ink)); }
 h2, h3 { font-family: Georgia, serif; }
 .preference-list { list-style: none; }
-.preference-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: .65rem;
-  border-top: 1px solid rgb(var(--v-theme-outline));
+.preference-card {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgb(var(--v-theme-outline));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
 }
-.preference-copy { min-width: 0; overflow-wrap: anywhere; align-self: center; }
-.preference-row :deep(.country-flag) { margin-top: .65rem; }
+.preference-media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2.4;
+  overflow: hidden;
+  border-radius: 9px 9px 0 0;
+  color: rgb(var(--v-theme-primary));
+  background: repeating-radial-gradient(ellipse at 8% 120%, transparent 0 1.5rem,
+    rgba(var(--v-theme-primary), .09) 1.5rem calc(1.5rem + 1px)),
+    rgb(var(--v-theme-ocean));
+}
+.preference-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.preference-body { padding: 0.75rem 1rem 0.25rem; }
+.preference-identity { display: flex; align-items: center; gap: 0.5rem; }
+.preference-identity h3 { min-width: 0; overflow-wrap: anywhere; font-size: 1.2rem; }
+.preference-context, .preference-credit { color: rgb(var(--v-theme-muted)); font-size: 0.875rem; }
+.preference-credit { margin-bottom: 0.5rem; font-size: 0.75rem; overflow-wrap: anywhere; }
+.preference-destination { color: rgb(var(--v-theme-primary)); text-underline-offset: 0.16em; }
+.preference-destination::after { position: absolute; inset: 0; content: ""; border-radius: 10px; }
+.preference-destination:focus-visible::after { outline: 2px solid currentColor; outline-offset: 2px; }
+.preference-country-link { display: inline-flex; align-items: center; min-height: 44px; margin-inline-end: 0.5rem; }
+.preference-remove { position: relative; z-index: 1; }
 .v-btn { min-height: 44px; }
 </style>
