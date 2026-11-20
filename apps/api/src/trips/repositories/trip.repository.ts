@@ -238,14 +238,31 @@ export class TripRepository {
   }
 
   async findVisitedCountries(userId: string, today = utcToday()): Promise<ICountryRecord[]> {
-    return this.database.client.orm.public.Country.where((country) =>
-      country.tripCountries.some((link) =>
-        link.trip.some({ userId, startDate: { lt: nextUtcDayStart(today) } }),
-      ),
-    )
-      .select('id', 'iso2', 'iso3', 'name', 'slug', 'continentCode')
-      .orderBy((country) => country.name.asc())
-      .all();
+    const plan = this.database.client.raw.sql`
+      SELECT country.id, country.iso2, country.iso3, country.name, country.slug, country."continentCode"
+      FROM public.country country
+      WHERE EXISTS (
+        SELECT 1
+        FROM public."tripCountry" link
+        JOIN public.trip trip ON trip.id = link."tripId"
+        WHERE link."countryId" = country.id
+          AND trip."userId" = ${userId}
+          AND trip."startDate" < ${nextUtcDayStart(today)}
+      )
+      ORDER BY country.name ASC
+    `.returnsRow({
+      id: 'pg/text@1',
+      iso2: 'pg/text@1',
+      iso3: 'pg/text@1',
+      name: 'pg/text@1',
+      slug: 'pg/text@1',
+      continentCode: 'pg/text@1',
+    }).build();
+    const countries: ICountryRecord[] = [];
+    for await (const row of this.database.client.runtime().query(plan)) {
+      countries.push(row);
+    }
+    return countries;
   }
 
   async countryHistory(userId: string, countryId: string, today = utcToday()): Promise<ICountryHistoryRow[]> {
