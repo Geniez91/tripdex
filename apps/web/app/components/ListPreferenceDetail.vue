@@ -87,7 +87,7 @@ async function remove(kind: TPreferenceKind, id: string, index: number) {
       <VRow v-else tag="ul" class="preference-list">
         <VCol v-for="({ entry, photo }, index) in cards" :key="category + ':' + entry.entityId"
           tag="li" cols="12" sm="6" lg="4" class="d-flex">
-          <article class="preference-card">
+          <article class="preference-card" :class="'preference-' + category">
             <div class="preference-media" aria-hidden="true">
               <img v-if="photo" :key="photo.imageUrl" :src="photo.imageUrl" alt="" loading="lazy"
                 @error="failedPhotos.add(photo.imageUrl)">
@@ -108,7 +108,7 @@ async function remove(kind: TPreferenceKind, id: string, index: number) {
               </p>
               <NuxtLink v-if="category !== 'countries' && entry.countrySlug" :to="'/countries/' + entry.countrySlug"
                 class="preference-country-link" :aria-label="'Voir le pays de ' + entry.name">
-                Voir le pays
+                Voir le pays <VIcon icon="mdi-arrow-right" size="16" aria-hidden="true" />
               </NuxtLink>
               <VBtn variant="text" size="small" class="preference-remove" :data-remove="category"
                 :disabled="preferences.pending(category, entry.entityId)"
@@ -119,7 +119,8 @@ async function remove(kind: TPreferenceKind, id: string, index: number) {
             </div>
           </article>
         </VCol>
-      </VRow>    </template>
+      </VRow>
+    </template>
   </section>
 </template>
 
@@ -128,12 +129,17 @@ async function remove(kind: TPreferenceKind, id: string, index: number) {
 h2, h3 { font-family: Georgia, serif; }
 .preference-list { list-style: none; }
 .preference-card {
+  --card-accent: var(--v-theme-primary);
+  display: flex;
+  flex-direction: column;
   position: relative;
   width: 100%;
   min-width: 0;
   border: 1px solid rgb(var(--v-theme-outline));
   border-radius: 10px;
   background: rgb(var(--v-theme-surface));
+  box-shadow: 0 2px 3px rgba(var(--v-theme-ink), .025), 0 7px 18px rgba(var(--v-theme-ink), .045);
+  transition: box-shadow 160ms ease, border-color 160ms ease;
 }
 .preference-media {
   position: relative;
@@ -142,13 +148,14 @@ h2, h3 { font-family: Georgia, serif; }
   aspect-ratio: 2.4;
   overflow: hidden;
   border-radius: 9px 9px 0 0;
-  color: rgb(var(--v-theme-primary));
-  background: repeating-radial-gradient(ellipse at 8% 120%, transparent 0 1.5rem,
-    rgba(var(--v-theme-primary), .09) 1.5rem calc(1.5rem + 1px)),
-    rgb(var(--v-theme-ocean));
+  color: rgb(var(--card-accent));
+  border-bottom: 1px solid rgba(var(--card-accent), .1);
+  background: repeating-radial-gradient(ellipse at var(--motif-x, 8%) var(--motif-y, 120%), transparent 0 1.5rem,
+    rgba(var(--card-accent), .12) 1.5rem calc(1.5rem + 1px)),
+    linear-gradient(rgba(var(--card-accent), .07), rgba(var(--card-accent), .035)), rgb(var(--v-theme-surface));
 }
 .preference-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.preference-body { padding: 0.75rem 1rem 0.25rem; }
+.preference-body { flex: 1; padding: 0.85rem 1rem 0.4rem; }
 .preference-identity { display: flex; align-items: center; gap: 0.5rem; }
 .preference-identity h3 { min-width: 0; overflow-wrap: anywhere; font-size: 1.2rem; }
 .preference-context, .preference-credit { color: rgb(var(--v-theme-muted)); font-size: 0.875rem; }
@@ -156,7 +163,43 @@ h2, h3 { font-family: Georgia, serif; }
 .preference-destination { color: rgb(var(--v-theme-primary)); text-underline-offset: 0.16em; }
 .preference-destination::after { position: absolute; inset: 0; content: ""; border-radius: 10px; }
 .preference-destination:focus-visible::after { outline: 2px solid currentColor; outline-offset: 2px; }
-.preference-country-link { display: inline-flex; align-items: center; min-height: 44px; margin-inline-end: 0.5rem; }
-.preference-remove { position: relative; z-index: 1; }
+.preference-country-link { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; margin-inline-end: 0.75rem; color: rgb(var(--v-theme-primary)); font-weight: 600; text-decoration: none; }
+.preference-country-link:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.preference-remove { position: relative; z-index: 1; color: rgb(var(--v-theme-muted)); }
+.preference-remove:hover, .preference-remove:focus-visible { color: rgb(var(--v-theme-travel-action)); }
 .v-btn { min-height: 44px; }
+.preference-cities { --card-accent: var(--v-theme-visited); }
+.preference-places { --card-accent: var(--v-theme-travel-action); }
+.preference-list > :nth-child(3n + 2) { --motif-x: 92%; --motif-y: -20%; }
+.preference-list > :nth-child(3n) { --motif-x: 55%; --motif-y: 160%; }
+.preference-media > .v-icon {
+  padding: 0.55rem;
+  box-sizing: content-box;
+  border: 1px solid rgba(var(--card-accent), .2);
+  border-radius: 50%;
+  background: rgba(var(--v-theme-surface), .55);
+}
+.preference-card:focus-within {
+  border-color: rgba(var(--v-theme-primary), .5);
+  box-shadow: 0 3px 7px rgba(var(--v-theme-ink), .035), 0 10px 24px rgba(var(--v-theme-ink), .075);
+}
+@media (hover: hover) {
+  .preference-card:has(a):hover {
+    border-color: rgba(var(--v-theme-primary), .4);
+    box-shadow: 0 3px 7px rgba(var(--v-theme-ink), .035), 0 10px 24px rgba(var(--v-theme-ink), .075);
+  }
+}
+[data-category] { color: rgb(var(--v-theme-muted)); }
+[data-category][aria-current="page"] {
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), .065);
+  box-shadow: 0 2px 4px rgba(var(--v-theme-ink), .035);
+}
+.preference-country-link:focus-visible, [data-category]:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .preference-card { transition: none; }
+}
 </style>

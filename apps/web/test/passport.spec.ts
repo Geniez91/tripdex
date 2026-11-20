@@ -412,6 +412,7 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: test.info().outputPath("want-to-go.png") });
     await page.getByRole("button", { name: /Universal Epic Universe : retirer/ }).click();
     await expect(page.getByText("Aucun lieu à faire.")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("empty-places.png") });
     await page.goBack();
     await expect(page).toHaveURL(/\/profile\/want-to-go$/);
 
@@ -456,7 +457,7 @@ for (const width of [1440, 390]) {
       return route.fulfill({ json: {
         countries: [{ ...baseEntry, entityId: france.id, name: "France", wantToGo: true }],
         cities: [{ ...baseEntry, entityId: "paris", name: "Paris" }],
-        places: ["Louvre", "Musée d’Orsay", "Sainte-Chapelle"].map((name, i) => ({ ...baseEntry, entityId: "place-" + i, name, city: "Paris" })),
+        places: ["Louvre", "Musée d’Orsay", "Universal Islands of Adventure"].map((name, i) => ({ ...baseEntry, entityId: "place-" + i, name, city: "Paris" })),
       } });
     });
     await page.route("**/test-api/me/preferences/places/place-0", async route => {
@@ -500,6 +501,7 @@ for (const width of [1440, 390]) {
 
     await categories.getByRole("link", { name: /Villes/ }).click();
     await expect(page.getByRole("link", { name: "Voir le pays de Paris" })).toHaveAttribute("href", "/countries/france");
+    await page.screenshot({ path: test.info().outputPath("city-fallback.png") });
     expect(enrichment).toEqual([]);
     imageFails = true;
     await categories.getByRole("link", { name: /Pays/ }).click();
@@ -521,5 +523,6 @@ for (const width of [1440, 390]) {
     await page.goBack();
     await categories.getByRole("link", { name: /Lieux/ }).click();
     await expect(page.getByText("Aucun lieu à faire.")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("empty-places.png") });
   });
 }
