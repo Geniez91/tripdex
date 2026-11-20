@@ -531,6 +531,8 @@ for (const width of [1440, 390]) {
   test(`Account shortcuts work without loading preferences at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await setup(page);
+    // Unrelated private panels may be unavailable; the account shell must remain usable.
+    await page.route("**/test-api/me/**", route => route.fulfill({ status: 503, json: { message: "Unavailable fixture" } }));
     let preferenceReads = 0;
     await page.route("**/test-api/me/preferences", route => {
       preferenceReads++;
@@ -553,6 +555,7 @@ for (const width of [1440, 390]) {
     expect(preferenceReads).toBe(0);
     await page.keyboard.press("Escape");
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".account-menu")).toBeHidden();
     await expect(trigger).toBeFocused();
 
     const primary = page.getByRole("navigation", { name: "Navigation principale" });
@@ -570,17 +573,22 @@ for (const width of [1440, 390]) {
       await expect(primary.getByRole("link", { name: "Profil" })).toHaveAttribute("aria-current", "page");
     }
     for (const path of ["/", "/journal", "/map", "/profile", "/profile/favorites", "/profile/want-to-go"]) {
-      await page.goto(path, { waitUntil: "domcontentloaded" });
+      const destination = page.locator('a[href="' + path + '"]').first();
+      await destination.click();
+      await expect(page).toHaveURL(new URL(path, page.url()).href);
       await expect(trigger).toBeVisible();
       const before = preferenceReads;
       await trigger.click();
       await expect(page.locator(".account-menu")).toBeVisible();
       await page.getByRole("heading", { level: 1 }).click();
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator(".account-menu")).toBeHidden();
       expect(preferenceReads).toBe(before);
     }
     await trigger.click();
-    await page.screenshot({ path: test.info().outputPath("account-menu.png") });
+    await expect(page.locator(".account-menu")).toBeVisible();
+    await expect(page.locator(".account-menu")).toHaveCSS("opacity", "1");
+    await page.screenshot({ path: test.info().outputPath("account-menu.png"), animations: "disabled" });
     const bounds = await page.locator(".account-menu").boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
@@ -590,9 +598,13 @@ for (const width of [1440, 390]) {
     await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Escape");
+    await expect(page.locator(".account-menu")).toBeHidden();
     await expect(trigger).toBeFocused();
     await trigger.click();
-    await page.locator(".account-menu").getByRole("button", { name: "Se déconnecter" }).click();
+    const logout = page.locator(".account-menu").getByRole("button", { name: "Se déconnecter" });
+    await expect(logout).toBeVisible();
+    await logout.focus();
+    await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/$/);
     await expect(trigger).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Connexion", exact: true })).toBeVisible();

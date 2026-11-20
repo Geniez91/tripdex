@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 const auth = useAuth();
 const route = useRoute();
 const open = ref(false);
