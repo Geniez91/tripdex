@@ -41,9 +41,6 @@ async function logout() {
           <span class="account-monogram" aria-hidden="true">{{ initials }}</span>
           <strong>@{{ auth.profile.value?.username }}</strong>
         </div>
-        <VListItem to="/profile" title="Voir mon profil" :exact="true" @click="open = false">
-          <template #prepend><VIcon icon="mdi-account-outline" aria-hidden="true" /></template>
-        </VListItem>
         <VDivider class="my-2" />
         <VListItem to="/profile/favorites" title="Favoris" @click="open = false">
           <template #prepend><VIcon icon="mdi-heart-outline" aria-hidden="true" /></template>

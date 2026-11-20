@@ -552,6 +552,8 @@ for (const width of [1440, 390]) {
     await page.keyboard.press("Enter");
     await expect(page.getByText("@validation_passport").last()).toBeVisible();
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".account-menu").getByRole("link", { name: "Voir mon profil" })).toHaveCount(0);
+    await expect(page.locator(".account-identity a")).toHaveCount(0);
     expect(preferenceReads).toBe(0);
     await page.keyboard.press("Escape");
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -560,10 +562,10 @@ for (const width of [1440, 390]) {
 
     const primary = page.getByRole("navigation", { name: "Navigation principale" });
     await expect(primary.getByRole("link")).toHaveCount(5);
+    await expect(primary.getByRole("link", { name: "Profil", exact: true })).toHaveAttribute("href", "/profile");
     for (const [label, path] of [
       ["Favoris", "/profile/favorites"],
       ["À faire", "/profile/want-to-go"],
-      ["Voir mon profil", "/profile"],
     ]) {
       await trigger.click();
       const shortcut = page.locator(".account-menu").getByRole("link", { name: label, exact: true });
