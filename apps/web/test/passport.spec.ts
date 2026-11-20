@@ -526,3 +526,75 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: test.info().outputPath("empty-places.png") });
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`Account shortcuts work without loading preferences at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    let preferenceReads = 0;
+    await page.route("**/test-api/me/preferences", route => {
+      preferenceReads++;
+      return route.fulfill({ json: { countries: [], cities: [], places: [] } });
+    });
+    await page.route("**/test-api/me/visited-countries", route => route.fulfill({ json: [] }));
+    await page.route("**/test-api/me/progression", route => route.fulfill({ json: {
+      summary: { visitedCountries: 0, totalCountries: 249, worldCompletionPercentage: 0,
+        exploredContinents: 0, revisitedCountries: 0, totalRevisits: 0, totalTravelDays: 0 },
+      continents: [], revisits: [], timeline: { countries: [], travelDays: [], yearlyVisits: [] },
+    } }));
+    await page.route("**/test-api/me/trips**", route => route.fulfill({ json: [] }));
+    const trigger = page.getByRole("button", { name: "Mon compte et mes raccourcis" });
+    await page.goto("/profile");
+    await expect(trigger).toBeVisible();
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("@validation_passport").last()).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(preferenceReads).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).toBeFocused();
+
+    const primary = page.getByRole("navigation", { name: "Navigation principale" });
+    await expect(primary.getByRole("link")).toHaveCount(5);
+    for (const [label, path] of [
+      ["Favoris", "/profile/favorites"],
+      ["À faire", "/profile/want-to-go"],
+      ["Voir mon profil", "/profile"],
+    ]) {
+      await trigger.click();
+      const shortcut = page.locator(".account-menu").getByRole("link", { name: label, exact: true });
+      await shortcut.click();
+      await expect(page).toHaveURL(new URL(path, page.url()).href);
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(primary.getByRole("link", { name: "Profil" })).toHaveAttribute("aria-current", "page");
+    }
+    for (const path of ["/", "/journal", "/map", "/profile", "/profile/favorites", "/profile/want-to-go"]) {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect(trigger).toBeVisible();
+      const before = preferenceReads;
+      await trigger.click();
+      await expect(page.locator(".account-menu")).toBeVisible();
+      await page.getByRole("heading", { level: 1 }).click();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(preferenceReads).toBe(before);
+    }
+    await trigger.click();
+    await page.screenshot({ path: test.info().outputPath("account-menu.png") });
+    const bounds = await page.locator(".account-menu").boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.keyboard.press("Escape");
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.locator(".account-menu").getByRole("button", { name: "Se déconnecter" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(trigger).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Connexion", exact: true })).toBeVisible();
+  });
+}

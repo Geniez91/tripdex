@@ -158,5 +158,5 @@ test('mobile keeps the existing bottom bar and allocates a comfortable action ta
 test("Profile has one primary link while guests keep account actions", () => {
   const shell = readFileSync(new URL("../../app/components/tripdex/AppShell.vue", import.meta.url), "utf8");
   assert.doesNotMatch(shell, /to="\/profile"/);
-  assert.match(shell, /v-if="!authenticated" class="account-actions"[\s\S]*?to="\/login"[\s\S]*?to="\/register"/);
+  assert.match(shell, /v-else class="account-actions"[\s\S]*?to="\/login"[\s\S]*?to="\/register"/);
 });

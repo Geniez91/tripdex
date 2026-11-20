@@ -18,7 +18,8 @@ defineProps<{ authenticated: boolean }>();
         </NuxtLink>
         <TripdexAppNavigation />
         <ClientOnly>
-          <div v-if="!authenticated" class="account-actions">
+          <TripdexAccountQuickMenu v-if="authenticated" />
+          <div v-else class="account-actions">
             <VBtn to="/login" variant="text" size="small">Connexion</VBtn>
             <VBtn to="/register" color="primary" variant="outlined" size="small"
               >Inscription</VBtn
