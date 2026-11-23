@@ -19,7 +19,8 @@ A Trip represents a real travel event and is a primary source of truth.
 - Preserve separate Trips so revisits remain meaningful.
 - A user may visit the same country in multiple Trips.
 - A Trip may contain multiple countries.
-- PUBLIC and PRIVATE Trips both belong to the owner's travel history.
+- Owners retain access to all their Trips. A future Trip stays owner-only until its first UTC civil day.
+- Country, City, and Place visits derive from explicit TripCountry, TripCity, and TripPlace records on started Trips. A Place's canonical city does not create a TripCity.
 - Residence is separate from travel and never counts as a visit by itself.
 - Do not infer travel, visits, or experiences from profile information alone.
 
@@ -77,6 +78,12 @@ Current community concepts include:
 - weekly travel photo contests;
 - community photo memories.
 
+### Social Visibility
+
+- Profiles and Trips support PRIVATE, FRIENDS, and PUBLIC. Profiles default to PRIVATE. Profile visibility sets the ceiling for every Trip.
+- Friendship requires a request from one traveler and acceptance by the other. Pending requests grant no additional access. A block in either direction prevents authenticated social access and interactions between the pair. Anonymous public projections have no viewer identity.
+- M9.2 introduced relationship management under `/me/relationships` and the personal `/profile/connections` view. Traveler journals at `/u/:username` use the viewer-scoped `GET /profiles/:username` projection.
+
 ### Product Integrity
 
 When implementing or refactoring features:
@@ -85,7 +92,6 @@ When implementing or refactoring features:
 - preserve separate Trips and revisits;
 - preserve multi-country Trips;
 - distinguish residence from travel;
-- preserve owner access to both PUBLIC and PRIVATE travel history;
 - respect privacy boundaries when exposing community data;
 - derive statistics and progression from authoritative domain data;
 - do not fabricate accomplishments or infer experiences TripDex cannot prove;
@@ -97,12 +103,11 @@ Treat the capabilities described above as current product concepts, but verify t
 
 Future product directions may include:
 
-- country and local exploration;
-- cities, places, and activities;
+- activity logging beyond existing Country, City, and Place history;
 - travel expenses and budgets;
-- destination discovery and recommendations;
+- personalized destination recommendations;
 - trip planning;
-- friends and social maps.
+- shared social maps.
 
 These are product directions, not implemented architecture.
 
@@ -181,6 +186,14 @@ Backend runtime logger contexts are centralized in `apps/api/src/logger.constant
 - Make the smallest coherent change that satisfies the task.
 - Preserve behavior during refactors unless a behavior change is explicitly requested.
 - Report an unexpected architectural issue that materially changes the task instead of silently expanding scope.
+
+## Risk-Proportionate Workflow
+
+- For a small fix, start at the affected entry point and its closest regression test. Expand the search when a dependency or shared rule warrants it.
+- For a multi-module feature, trace the changed contract through its producers and consumers. For example, a Trip visibility change can affect the Journal, public projections, and contest eligibility.
+- For privacy, authorization, concurrency, or migrations, trace the relevant trust and transaction boundaries. Match review depth to the consequence of failure, including direct database access or media signing where applicable.
+- On resumption, inspect HEAD, the index, and the worktree including untracked files. Continue from the existing diff. Reuse successful validation for inputs that still match; rerun affected checks when code, fixtures, environment, or database state changes.
+- Use `privacy-impact` before implementing changes to access or social exposure, `prisma-change` for persistence changes, `targeted-validation` for behavioral evidence, `tripdex-code-review` for independent review, and `tripdex-visual-qa` for rendered interactions. Pass on the reviewed range, affected paths, and relevant results so the next step can focus on the outstanding risk.
 
 ## Testing
 

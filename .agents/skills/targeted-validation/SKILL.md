@@ -9,7 +9,7 @@ Validate the changed behavior at the lowest-cost test boundary that proves it. D
 
 ## Procedure
 
-1. Identify the changed files, observable behavior, and boundaries crossed.
+1. Start from the implementation diff and any handoff. Identify which callers share the changed rule and which observable failure each selected test would catch. For example, test contest admission as well as its eligibility list when the same publication rule controls both.
 2. Find the closest existing test coverage and inspect its runner/configuration before constructing a command.
 3. Select the smallest relevant layer:
    - Pure calculation, mapper, pipe, service, or helper: targeted unit test.
@@ -19,6 +19,12 @@ Validate the changed behavior at the lowest-cost test boundary that proves it. D
    - Interaction that cannot be meaningfully proved below a real browser: targeted Playwright test.
 4. Add a second layer only when the change crosses that boundary. For example, a service business rule plus an HTTP contract needs the relevant service unit test and HTTP test; it does not automatically need Playwright.
 5. When behavior lacks coverage, add the smallest deterministic regression test at its observable boundary. Prefer Arrange / Act / Assert and avoid private-implementation tests or excessive mocking.
+
+## Authorization and Side Effects
+
+Apply these checks only to affected behavior. Exercise an allowed actor and a denied actor through the boundary that enforces the rule. A mocked guard can supply an identity; it cannot prove credential verification or an authorization decision it replaces.
+
+For a refused mutation, inspect relevant persisted effects (for example, the contest slot stays free and a previous vote stays intact). For blocking, exercise both directions. If permissions can change concurrently, test the transaction ordering using independent transactions where a sequential test would miss the race.
 
 ## TripDex Test Targets
 
@@ -36,7 +42,7 @@ Do not run every test in a category merely because several changed files partici
 2. Inspect the relevant implementation and test.
 3. Fix only the relevant issue when appropriate.
 4. Rerun the smallest failed target.
-5. Once fixed, rerun the final selected set.
+5. Retain passing results for unaffected paths. Rerun previously passing targets when the correction changes their inputs or dependencies.
 
 Do not weaken assertions, blindly update snapshots, broaden scope to unrelated failures, or silently ignore a relevant failure. Report evidence when a failure is clearly pre-existing or unrelated.
 
