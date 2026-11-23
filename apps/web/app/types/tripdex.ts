@@ -27,7 +27,7 @@ export interface CreatedTrip {
   coverStoragePath?: string | null;
   coverUrl?: string | null;
   containsRevisit: boolean;
-  visibility?: "public" | "private";
+  visibility?: "public" | "friends" | "private";
 }
 
 export interface City {

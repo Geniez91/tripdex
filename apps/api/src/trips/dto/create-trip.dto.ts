@@ -7,5 +7,5 @@ export interface ICreateTripDto {
   placeIds?: string[];
   rating: number | null;
   review: string | null;
-  visibility: 'public' | 'private';
+  visibility: 'public' | 'friends' | 'private';
 }

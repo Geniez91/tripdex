@@ -171,7 +171,7 @@ describe('Photo contest service orchestration', () => {
     await service.vote('contest', userId, 'a');
     // Assert
     expect(submit).toHaveBeenCalledWith('owner', 'trip', 'internal');
-    expect(vote).toHaveBeenCalledWith('owner', 'a');
+    expect(vote).toHaveBeenCalledWith('owner', 'a', 'owner');
   });
   it('a second submission is rejected', async () => {
     // Arrange

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { test } from "node:test";
-import { computed, ref, toRefs } from "vue";
+import { computed, ref, toRefs, watch } from "vue";
 import ts from "typescript";
 
 function compile(source) {
@@ -231,8 +231,12 @@ test("concurrent consumers share HTTP and discard responses invalidated in fligh
 
 async function form(h, create, upload = async () => ({})) {
   const source = read("components/TripForm.vue").split('<script setup lang="ts">')[1].split("</script>")[0];
+  const citySelection = { exports: {} };
+  vm.runInNewContext(compile(read("services/tripCitySelection.ts")), citySelection);
   return vm.runInNewContext(`(async () => { ${compile(source)}; return { submit, visibility, countryIds, cover }; })()`, {
-    ...h.globals, exports: {}, FormData,
+    ...h.globals, exports: {}, FormData, watch,
+    useProgression: () => ({ invalidate() {} }),
+    useAchievements: () => ({ invalidate() {} }),
     useCommunityActivity: h.useCache,
     useTrips: h.useTrips,
     useTripdexApi: () => ({}),
@@ -240,6 +244,7 @@ async function form(h, create, upload = async () => ({})) {
     defineProps: () => ({ countries: [], loading: false }),
     defineEmits: () => () => {},
     require: (name) => {
+      if (name.endsWith("tripCitySelection")) return citySelection.exports;
       if (name.endsWith("tripMapper")) return { toCreateTripInput: (values) => values };
       if (name.endsWith("api/trips")) return { createTrip: create, updateTripCover: upload };
       if (name.endsWith("errors")) return { statusCodeFrom: () => 500 };
@@ -248,14 +253,17 @@ async function form(h, create, upload = async () => ({})) {
   });
 }
 
-for (const visibility of ["public", "private"]) {
+for (const visibility of ["public", "friends", "private"]) {
   test(`confirmed ${visibility} creation ${visibility === "public" ? "invalidates" : "preserves"} the cache`, async () => {
     // Arrange
     const h = harness();
     await h.cache.load();
     await h.trips.load();
     const pending = deferred();
-    const f = await form(h, () => pending.promise);
+    const f = await form(h, (_api, input) => {
+      assert.equal(input.visibility, visibility);
+      return pending.promise;
+    });
     f.countryIds.value = ["jp"];
     f.visibility.value = visibility;
     // Act

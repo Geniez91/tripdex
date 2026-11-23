@@ -33,7 +33,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'bce6c24eeff84086f36a92a5c5e0c21d29cf9a5c61adcff3ff1b7b242d9d3ffb'>;
+  StorageHashBase<'a64a4992105bbbe301079b9ed15f6fcba5a879b0ea5a11fb07acde45de2c3054'>;
 export type ExecutionHash =
   ExecutionHashBase<'ac89194c409a74a84926578650953eb5eebf5d3b49e40622ff132d646f4b8da7'>;
 export type ProfileHash =
@@ -314,13 +314,19 @@ export type FieldOutputTypes = {
       readonly placeId: CodecTypes['pg/text@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
     };
+    readonly Relationship: {
+      readonly firstUserId: CodecTypes['pg/text@1']['output'];
+      readonly secondUserId: CodecTypes['pg/text@1']['output'];
+      readonly requesterId: CodecTypes['pg/text@1']['output'];
+      readonly status: CodecTypes['pg/text@1']['output'];
+    };
     readonly Trip: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly userId: CodecTypes['pg/text@1']['output'];
       readonly title: CodecTypes['pg/text@1']['output'];
       readonly startDate: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly endDate: CodecTypes['pg/timestamptz-string@1']['output'] | null;
-      readonly visibility: 'public' | 'private';
+      readonly visibility: 'friends' | 'public' | 'private';
       readonly rating: CodecTypes['pg/float8@1']['output'] | null;
       readonly review: CodecTypes['pg/text@1']['output'] | null;
       readonly coverStoragePath: CodecTypes['pg/text@1']['output'] | null;
@@ -355,6 +361,10 @@ export type FieldOutputTypes = {
       readonly residenceCountryId: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
+    };
+    readonly UserBlock: {
+      readonly blockerId: CodecTypes['pg/text@1']['output'];
+      readonly blockedId: CodecTypes['pg/text@1']['output'];
     };
     readonly UserCityPreference: {
       readonly userId: CodecTypes['pg/text@1']['output'];
@@ -451,13 +461,19 @@ export type FieldInputTypes = {
       readonly placeId: CodecTypes['pg/text@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
     };
+    readonly Relationship: {
+      readonly firstUserId: CodecTypes['pg/text@1']['input'];
+      readonly secondUserId: CodecTypes['pg/text@1']['input'];
+      readonly requesterId: CodecTypes['pg/text@1']['input'];
+      readonly status: CodecTypes['pg/text@1']['input'];
+    };
     readonly Trip: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly userId: CodecTypes['pg/text@1']['input'];
       readonly title: CodecTypes['pg/text@1']['input'];
       readonly startDate: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly endDate: CodecTypes['pg/timestamptz-string@1']['input'] | null;
-      readonly visibility: 'public' | 'private';
+      readonly visibility: 'friends' | 'public' | 'private';
       readonly rating: CodecTypes['pg/float8@1']['input'] | null;
       readonly review: CodecTypes['pg/text@1']['input'] | null;
       readonly coverStoragePath: CodecTypes['pg/text@1']['input'] | null;
@@ -492,6 +508,10 @@ export type FieldInputTypes = {
       readonly residenceCountryId: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
+    };
+    readonly UserBlock: {
+      readonly blockerId: CodecTypes['pg/text@1']['input'];
+      readonly blockedId: CodecTypes['pg/text@1']['input'];
     };
     readonly UserCityPreference: {
       readonly userId: CodecTypes['pg/text@1']['input'];
@@ -588,6 +608,12 @@ export type StorageColumnTypes = {
       readonly placeId: CodecTypes['pg/text@1']['output'];
       readonly provider: CodecTypes['pg/text@1']['output'];
     };
+    readonly relationship: {
+      readonly firstUserId: CodecTypes['pg/text@1']['output'];
+      readonly requesterId: CodecTypes['pg/text@1']['output'];
+      readonly secondUserId: CodecTypes['pg/text@1']['output'];
+      readonly status: CodecTypes['pg/text@1']['output'];
+    };
     readonly trip: {
       readonly coverStoragePath: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -599,7 +625,7 @@ export type StorageColumnTypes = {
       readonly title: CodecTypes['pg/text@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly userId: CodecTypes['pg/text@1']['output'];
-      readonly visibility: 'public' | 'private';
+      readonly visibility: 'friends' | 'public' | 'private';
     };
     readonly tripCity: {
       readonly arrivalDate: CodecTypes['pg/timestamptz-string@1']['output'] | null;
@@ -629,6 +655,10 @@ export type StorageColumnTypes = {
       readonly supabaseAuthId: CodecTypes['pg/uuid@1']['output'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly username: CodecTypes['pg/text@1']['output'];
+    };
+    readonly userBlock: {
+      readonly blockedId: CodecTypes['pg/text@1']['output'];
+      readonly blockerId: CodecTypes['pg/text@1']['output'];
     };
     readonly userCityPreference: {
       readonly cityId: CodecTypes['pg/text@1']['output'];
@@ -725,6 +755,12 @@ export type StorageColumnInputTypes = {
       readonly placeId: CodecTypes['pg/text@1']['input'];
       readonly provider: CodecTypes['pg/text@1']['input'];
     };
+    readonly relationship: {
+      readonly firstUserId: CodecTypes['pg/text@1']['input'];
+      readonly requesterId: CodecTypes['pg/text@1']['input'];
+      readonly secondUserId: CodecTypes['pg/text@1']['input'];
+      readonly status: CodecTypes['pg/text@1']['input'];
+    };
     readonly trip: {
       readonly coverStoragePath: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
@@ -736,7 +772,7 @@ export type StorageColumnInputTypes = {
       readonly title: CodecTypes['pg/text@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly userId: CodecTypes['pg/text@1']['input'];
-      readonly visibility: 'public' | 'private';
+      readonly visibility: 'friends' | 'public' | 'private';
     };
     readonly tripCity: {
       readonly arrivalDate: CodecTypes['pg/timestamptz-string@1']['input'] | null;
@@ -766,6 +802,10 @@ export type StorageColumnInputTypes = {
       readonly supabaseAuthId: CodecTypes['pg/uuid@1']['input'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly username: CodecTypes['pg/text@1']['input'];
+    };
+    readonly userBlock: {
+      readonly blockedId: CodecTypes['pg/text@1']['input'];
+      readonly blockerId: CodecTypes['pg/text@1']['input'];
     };
     readonly userCityPreference: {
       readonly cityId: CodecTypes['pg/text@1']['input'];
@@ -1469,6 +1509,72 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly relationship: {
+              columns: {
+                readonly firstUserId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly secondUserId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly requesterId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly status: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['firstUserId', 'secondUserId'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'relationship_secondUserId_idx_c5def0f1';
+                  readonly prefix: 'relationship_secondUserId_idx';
+                  readonly columns: readonly ['secondUserId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'relationship_firstUserId_idx_90524cce';
+                  readonly prefix: 'relationship_firstUserId_idx';
+                  readonly columns: readonly ['firstUserId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'relationship';
+                    readonly columns: readonly ['firstUserId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'relationship';
+                    readonly columns: readonly ['secondUserId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly trip: {
               columns: {
                 readonly id: {
@@ -1843,6 +1949,62 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly userBlock: {
+              columns: {
+                readonly blockerId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly blockedId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['blockerId', 'blockedId'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'userBlock_blockedId_idx_e3047657';
+                  readonly prefix: 'userBlock_blockedId_idx';
+                  readonly columns: readonly ['blockedId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'userBlock_blockerId_idx_a25bd35c';
+                  readonly prefix: 'userBlock_blockerId_idx';
+                  readonly columns: readonly ['blockerId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'userBlock';
+                    readonly columns: readonly ['blockerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'userBlock';
+                    readonly columns: readonly ['blockedId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly userCityPreference: {
               columns: {
                 readonly userId: {
@@ -2053,7 +2215,7 @@ type ContractBase = Omit<
             };
             readonly trip_visibility: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['public', 'private'];
+              readonly values: readonly ['friends', 'public', 'private'];
             };
           };
         };
@@ -2113,6 +2275,11 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'UserPlacePreference';
     };
+    readonly relationship: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Relationship';
+    };
+    readonly userBlock: { readonly namespace: 'public' & NamespaceId; readonly model: 'UserBlock' };
   };
   readonly domain: {
     readonly namespaces: {
@@ -2808,6 +2975,54 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Relationship: {
+            readonly fields: {
+              readonly firstUserId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly secondUserId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly requesterId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly first: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['firstUserId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly second: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['secondUserId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'relationship';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly firstUserId: { readonly column: 'firstUserId' };
+                readonly secondUserId: { readonly column: 'secondUserId' };
+                readonly requesterId: { readonly column: 'requesterId' };
+                readonly status: { readonly column: 'status' };
+              };
+            };
+          };
           readonly Trip: {
             readonly fields: {
               readonly id: {
@@ -3205,6 +3420,44 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly UserBlock: {
+            readonly fields: {
+              readonly blockerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly blockedId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly blocked: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['blockedId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly blocker: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['blockerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'userBlock';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly blockerId: { readonly column: 'blockerId' };
+                readonly blockedId: { readonly column: 'blockedId' };
+              };
+            };
+          };
           readonly UserCityPreference: {
             readonly fields: {
               readonly userId: {
@@ -3368,6 +3621,7 @@ type ContractBase = Omit<
           readonly trip_visibility: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
+              { readonly name: 'friends'; readonly value: 'friends' },
               { readonly name: 'public'; readonly value: 'public' },
               { readonly name: 'private'; readonly value: 'private' },
             ];

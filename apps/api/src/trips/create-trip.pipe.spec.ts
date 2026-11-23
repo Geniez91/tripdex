@@ -30,15 +30,15 @@ describe('CreateTripPipe', () => {
     });
   });
 
-  it('preserves an explicit public visibility choice', () => {
+  it.each(['public', 'friends'])('preserves an explicit %s visibility choice', visibility => {
     // Arrange
-    const input = { ...valid, visibility: 'public' };
+    const input = { ...valid, visibility };
 
     // Act
     const result = pipe.transform(input);
 
     // Assert
-    expect(result.visibility).toBe('public');
+    expect(result.visibility).toBe(visibility);
   });
 
   it('accepts a leap day, a same-day trip and multiple countries', () => {

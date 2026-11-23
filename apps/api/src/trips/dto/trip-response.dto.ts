@@ -43,7 +43,7 @@ export interface ITripResponseDto {
   review: string | null;
   coverStoragePath: string | null;
   coverUrl: string | null;
-  visibility: 'public' | 'private';
+  visibility: 'public' | 'friends' | 'private';
   countries: ITripCountryResponseDto[];
   cities?: ICityResponseDto[];
   places?: IPlaceResponseDto[];

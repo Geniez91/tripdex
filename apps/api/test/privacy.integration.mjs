@@ -18,7 +18,7 @@ test('client roles cannot read personal tables; profile migration defaults exist
   const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await sql.connect();
   try {
-    const tables = ['user', 'trip', 'tripCountry', 'tripCity', 'tripPlace', 'photoContestSubmission', 'photoContestVote', 'userCountryPreference', 'userCityPreference', 'userPlacePreference'];
+    const tables = ['relationship', 'userBlock', 'user', 'trip', 'tripCountry', 'tripCity', 'tripPlace', 'photoContestSubmission', 'photoContestVote', 'userCountryPreference', 'userCityPreference', 'userPlacePreference'];
     for (const table of tables) {
       const relation = 'public."' + table + '"';
       const { rows: [state] } = await sql.query('SELECT relrowsecurity AS rls FROM pg_class WHERE oid=$1::regclass', [relation]);
@@ -65,7 +65,7 @@ test('real public projections enforce profile, Trip and UTC privacy before signi
       for (const profileVisibility of ['PRIVATE','FRIENDS','PUBLIC']) {
         const user = await tx.orm.public.User.create({ email: randomUUID()+'@example.invalid', username: randomUUID(), ...(profileVisibility === 'PRIVATE' ? {} : { profileVisibility }) });
         assert.equal(user.profileVisibility, profileVisibility);
-        for (const visibility of ['private','public']) {
+        for (const visibility of ['private','friends','public']) {
           for (const day of ['19','20','21']) {
             const trip = await tx.orm.public.Trip.create({ userId: user.id, title: 'Privacy matrix', visibility, startDate: '2045-05-'+day+'T00:00:00Z', createdAt: '2099-01-'+day+'T00:00:00Z', coverStoragePath: 'fixture' });
             await tx.orm.public.TripCountry.create({ tripId: trip.id, countryId, position: 0 });

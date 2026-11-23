@@ -626,3 +626,53 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("link", { name: "Connexion", exact: true })).toBeVisible();
   });
 }
+for (const width of [1440, 390]) {
+  test(`manage profile connections at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    const incoming = ["camille"];
+    const outgoing = ["alex"];
+    const friends = ["noa"];
+    const blocked = ["sam"];
+    let visibility = "PRIVATE";
+    await page.route("**/test-api/me/relationships", route => route.fulfill({ json: { incoming, outgoing, friends } }));
+    await page.route("**/test-api/me/blocks", route => route.fulfill({ json: blocked }));
+    await page.route("**/test-api/me/profile-visibility", route => {
+      if (route.request().method() === "PUT") {
+        visibility = route.request().postDataJSON().profileVisibility;
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({ json: { profileVisibility: visibility } });
+    });
+    await page.route("**/test-api/me/relationships/camille/accept", route => {
+      expect(route.request().method()).toBe("POST");
+      friends.push(incoming.pop()!);
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto("/profile/connections");
+    await page.addStyleTag({ content: "nuxt-devtools-frame, #nuxt-devtools-container { display: none !important; }" });
+    const panel = page.getByRole("region", { name: "Mes relations" });
+    const accept = panel.getByRole("button", { name: "Accepter camille" });
+    await expect(accept).toBeVisible();
+    await expect(page.getByRole("link", { name: "Relations", exact: true })).toHaveAttribute("aria-current", "page");
+    for (const name of [...incoming, ...outgoing, ...friends, ...blocked])
+      await expect(panel.getByText("@" + name, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    for (const button of await panel.getByRole("button").all())
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.screenshot({ path: testInfo.outputPath("connections.png"), fullPage: true });
+    await accept.focus();
+    await page.keyboard.press("Enter");
+    await expect(panel.getByText("Aucune demande reçue.")).toBeVisible();
+    await expect(panel.getByRole("listitem").filter({ hasText: "@camille" }).getByRole("button", { name: "Retirer" })).toBeVisible();
+    await panel.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Amis", exact: true }).click();
+    await expect.poll(() => visibility).toBe("FRIENDS");
+    outgoing.length = friends.length = blocked.length = 0;
+    await page.reload();
+    await page.addStyleTag({ content: "nuxt-devtools-frame, #nuxt-devtools-container { display: none !important; }" });
+    for (const label of ["Aucune demande reçue.", "Aucune demande en attente.", "Aucun ami pour le moment.", "Aucun compte bloqué."])
+      await expect(panel.getByText(label)).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("empty.png"), fullPage: true });
+  });
+}

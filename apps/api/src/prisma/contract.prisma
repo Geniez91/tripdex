@@ -109,6 +109,7 @@ enum profile_visibility {
 enum trip_visibility {
   @@type("pg/text@1")
 
+  friends = "friends"
   public  = "public"
   private = "private"
 }
@@ -298,4 +299,29 @@ model UserPlacePreference {
   @@index([placeId])
   @@rls
   @@check(expression: "favorite OR \"wantToGo\"", name: "user_place_preference_enabled")
+}
+
+model Relationship {
+  firstUserId String
+  secondUserId String
+  requesterId String
+  status String
+  first User @relation("RelationshipFirst", fields: [firstUserId], references: [id], onDelete: Cascade)
+  second User @relation("RelationshipSecond", fields: [secondUserId], references: [id], onDelete: Cascade)
+  @@id([firstUserId, secondUserId])
+  @@index([secondUserId])
+  @@check(expression: "\"firstUserId\" < \"secondUserId\"", name: "relationship_order")
+  @@check(expression: "\"requesterId\" IN (\"firstUserId\", \"secondUserId\")", name: "relationship_participant")
+  @@check(expression: "status IN ('PENDING', 'ACCEPTED')", name: "relationship_state")
+  @@rls
+}
+model UserBlock {
+  blockerId String
+  blockedId String
+  blocker User @relation("BlockSource", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockTarget", fields: [blockedId], references: [id], onDelete: Cascade)
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@check(expression: "\"blockerId\" <> \"blockedId\"", name: "block_distinct_users")
+  @@rls
 }

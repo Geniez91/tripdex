@@ -34,7 +34,7 @@ export interface IContestTransaction {
   ownSubmission(userId: string): Promise<ISubmissionRecord | null>;
   submit(userId: string, tripId: string, path: string): Promise<void>;
   candidates(): Promise<ICandidateRecord[]>;
-  vote(userId: string, submissionId: string): Promise<void>;
+  vote(userId: string, submissionId: string, authorId: string): Promise<void>;
   close(winnerSubmissionId: string | null): Promise<void>;
 }
 export interface IMemoryRecord {

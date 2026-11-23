@@ -1,6 +1,7 @@
 import { anonymousTripScope } from '../../privacy/social-visibility.js';
 import { utcToday } from '../../trips/travel-date.js';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { lockPair, isBlocked } from '../../relationships/pair-authorization.js';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
 import type { ICandidateRecord, IContestDetailRecord, IContestTransaction, IMemoryRecord } from './photo-contest.types.js';
 import type { ICommunityActivityCursor } from '../dto/community-activity-query.dto.js';
@@ -120,7 +121,9 @@ export class PhotoContestRepository {
           await tx.orm.public.PhotoContestSubmission.create({ contestId: id, userId, tripId, coverStoragePath });
         },
         candidates: () => this.candidates(tx, id),
-        vote: async (userId, submissionId) => {
+        vote: async (userId, submissionId, authorId) => {
+          await lockPair(this.database.client, tx, userId, authorId);
+          if (await isBlocked(tx, userId, authorId)) throw new BadRequestException('Photo absente de ce concours.');
           const existing = await tx.orm.public.PhotoContestVote.where({ contestId: id, userId }).first();
           if (existing) await tx.orm.public.PhotoContestVote.where({ id: existing.id }).update({ submissionId });
           else await tx.orm.public.PhotoContestVote.create({ contestId: id, userId, submissionId });
@@ -134,11 +137,17 @@ export class PhotoContestRepository {
 
   async participation(contestId: string, countryId: string, userId: string, today: string) {
     const orm = this.database.client.orm.public;
-    const vote = await orm.PhotoContestVote.where({ contestId, userId }).first();
+    const visibleVote = this.database.client.raw.sql`SELECT v."submissionId" FROM public."photoContestVote" v
+      JOIN public."photoContestSubmission" s ON s.id = v."submissionId"
+      WHERE v."contestId" = ${contestId} AND v."userId" = ${userId}
+        AND NOT EXISTS (SELECT 1 FROM public."userBlock" b WHERE (b."blockerId", b."blockedId")
+          IN ((v."userId", s."userId"), (s."userId", v."userId")))`.returnsRow({ submissionId: 'pg/text@1' }).build();
+    let votedSubmissionId: string | null = null;
+    for await (const row of this.database.client.runtime().query(visibleVote)) votedSubmissionId = row.submissionId;
     const submission = await orm.PhotoContestSubmission.where({ contestId, userId }).first();
     const eligibleTrips: TParticipationTripRow[] = [];
     for await (const row of this.database.client.runtime().query(this.eligibleTripsPlan(userId, countryId, today))) eligibleTrips.push(row);
-    return { votedSubmissionId: vote?.submissionId ?? null, ownSubmissionId: submission?.id ?? null, eligibleTrips };
+    return { votedSubmissionId, ownSubmissionId: submission?.id ?? null, eligibleTrips };
   }
 
   private eligibleTripsPlan(userId: string, countryId: string, today: string, tripId: string | null = null) {

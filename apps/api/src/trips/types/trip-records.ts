@@ -8,7 +8,7 @@ export interface ITripRecord {
   rating: number | null;
   review: string | null;
   coverStoragePath: string | null;
-  visibility: 'public' | 'private';
+  visibility: 'public' | 'friends' | 'private';
 }
 
 export interface ICountryRecord {

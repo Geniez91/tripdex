@@ -124,9 +124,9 @@ export class CreateTripPipe implements PipeTransform<unknown, ICreateTripDto> {
       );
     }
     const visibility = input.visibility == null ? 'private' : input.visibility;
-    if (visibility !== 'public' && visibility !== 'private') {
+    if (visibility !== 'public' && visibility !== 'private' && visibility !== 'friends') {
       throw new BadRequestException(
-        'visibility must be either public or private.',
+        'visibility must be public, friends or private.',
       );
     }
     return {

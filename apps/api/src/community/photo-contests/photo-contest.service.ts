@@ -40,8 +40,9 @@ export class PhotoContestService {
   async vote(id: string, userId: string, submissionId: string): Promise<void> {
     await this.repository.withContest(id, async tx => {
       assertOpen(tx.contest, this.clock.now());
-      if (!(await tx.candidates()).some(s => s.id === submissionId)) throw new BadRequestException('Photo absente de ce concours.');
-      await tx.vote(userId, submissionId);
+      const candidate = (await tx.candidates()).find(s => s.id === submissionId);
+      if (!candidate) throw new BadRequestException('Photo absente de ce concours.');
+      await tx.vote(userId, submissionId, candidate.userId);
     });
   }
   async close(id: string): Promise<void> {

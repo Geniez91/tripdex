@@ -119,6 +119,7 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
           const todayTrip = await createTrip(owner, 'public');
           const tomorrowTrip = await createTrip(owner, 'public');
           const hidden = await createTrip(owner, 'private');
+          const friendsOnly = await createTrip(owner, 'friends');
           await tx.orm.public.Trip.where({ id: todayTrip.id }).update({ startDate: '2042-01-04T00:00:00Z' });
           await tx.orm.public.Trip.where({ id: tomorrowTrip.id }).update({ startDate: '2042-01-05T00:00:00Z' });
           const path = '/community/photo-contests/' + isolated.id;
@@ -128,7 +129,7 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
             await tx.orm.public.User.where({ id: owner }).update({ profileVisibility });
             const { body } = await http.get(path + '/participation').set('Authorization', token).expect(200);
             assert.deepEqual(body.eligibleTrips.map(trip => trip.id), profileVisibility === 'PUBLIC' ? [todayTrip.id] : []);
-            for (const trip of profileVisibility === 'PUBLIC' ? [hidden, tomorrowTrip] : [todayTrip]) {
+            for (const trip of profileVisibility === 'PUBLIC' ? [hidden, friendsOnly, tomorrowTrip] : [todayTrip]) {
               await submit(trip.id).expect(400);
               assert.equal(await tx.orm.public.PhotoContestSubmission.where({ contestId: isolated.id, userId: owner }).first(), null);
             }
@@ -178,6 +179,26 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
           assert.equal((await tx.orm.public.PhotoContestVote.where({ contestId: contest.id, userId: users[0] }).all()).length, 1);
           const participation = await http.get(`/community/photo-contests/${contest.id}/participation`).set('Authorization', `Bearer ${users[0]}`).expect(200);
           assert.equal(participation.body.votedSubmissionId, candidateB.id);
+        });
+        await t.test('either block direction hides a historical vote and prevents voting for its author', async () => {
+          const voter = users[0];
+          const author = users[1];
+          const base = '/community/photo-contests/' + contest.id;
+          const vote = id => http.put(base + '/vote').set('Authorization', 'Bearer ' + voter).send({submissionId:id});
+          const participation = () => http.get(base + '/participation').set('Authorization', 'Bearer ' + voter).expect(200);
+          const before = (await participation()).body;
+          assert.equal(before.votedSubmissionId, candidateB.id);
+          for (const [blockerId, blockedId] of [[voter,author],[author,voter]]) {
+            await tx.orm.public.UserBlock.create({blockerId,blockedId});
+            assert.deepEqual((await participation()).body, {...before,votedSubmissionId:null});
+            await vote(candidateB.id).expect(400);
+            assert.equal((await service.detail(contest.id)).submissions.find(s=>s.id===candidateB.id).votes,1);
+            await vote(candidateA.id).expect(204);
+            await vote(candidateB.id).expect(400);
+            assert.equal((await participation()).body.votedSubmissionId,candidateA.id);
+            await tx.execute(db.raw.sql`DELETE FROM public."userBlock" WHERE "blockerId"=${blockerId} AND "blockedId"=${blockedId}`.affectedCount().build());
+            await vote(candidateB.id).expect(204);
+          }
         });
         await t.test('feed contains real contest and PUBLIC trips, excludes PRIVATE, and paginates without repeats', async () => {
           // Arrange
