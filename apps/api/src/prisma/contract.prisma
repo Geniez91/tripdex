@@ -1,5 +1,7 @@
 
 model User {
+  achievementObservations AchievementObservation[]
+  collectionMilestones CollectionMilestone[]
   id        String @id @default(uuid())
   supabaseAuthId Uuid? @unique
   email     String @unique
@@ -323,5 +325,26 @@ model UserBlock {
   @@id([blockerId, blockedId])
   @@index([blockedId])
   @@check(expression: "\"blockerId\" <> \"blockedId\"", name: "block_distinct_users")
+  @@rls
+}
+
+model AchievementObservation {
+  userId String
+  code String
+  observedAt TimestamptzString?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, code])
+  @@rls
+}
+
+model CollectionMilestone {
+  userId String
+  collectionId String
+  version String
+  memberIds String
+  name String
+  observedAt TimestamptzString?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, collectionId, version])
   @@rls
 }

@@ -33,7 +33,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'a64a4992105bbbe301079b9ed15f6fcba5a879b0ea5a11fb07acde45de2c3054'>;
+  StorageHashBase<'e66716fdb0c2095251d6b2fa4138f5d3e4ba0861e6ced00fefc85433dcc7ba6d'>;
 export type ExecutionHash =
   ExecutionHashBase<'ac89194c409a74a84926578650953eb5eebf5d3b49e40622ff132d646f4b8da7'>;
 export type ProfileHash =
@@ -241,6 +241,11 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
 
 export type FieldOutputTypes = {
   readonly public: {
+    readonly AchievementObservation: {
+      readonly userId: CodecTypes['pg/text@1']['output'];
+      readonly code: CodecTypes['pg/text@1']['output'];
+      readonly observedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
+    };
     readonly City: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly countryId: CodecTypes['pg/text@1']['output'];
@@ -262,6 +267,14 @@ export type FieldOutputTypes = {
       readonly collectionId: CodecTypes['pg/text@1']['output'];
       readonly placeId: CodecTypes['pg/text@1']['output'];
       readonly position: CodecTypes['pg/int4@1']['output'];
+    };
+    readonly CollectionMilestone: {
+      readonly userId: CodecTypes['pg/text@1']['output'];
+      readonly collectionId: CodecTypes['pg/text@1']['output'];
+      readonly version: CodecTypes['pg/text@1']['output'];
+      readonly memberIds: CodecTypes['pg/text@1']['output'];
+      readonly name: CodecTypes['pg/text@1']['output'];
+      readonly observedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
     };
     readonly Country: {
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -388,6 +401,11 @@ export type FieldOutputTypes = {
 };
 export type FieldInputTypes = {
   readonly public: {
+    readonly AchievementObservation: {
+      readonly userId: CodecTypes['pg/text@1']['input'];
+      readonly code: CodecTypes['pg/text@1']['input'];
+      readonly observedAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
+    };
     readonly City: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly countryId: CodecTypes['pg/text@1']['input'];
@@ -409,6 +427,14 @@ export type FieldInputTypes = {
       readonly collectionId: CodecTypes['pg/text@1']['input'];
       readonly placeId: CodecTypes['pg/text@1']['input'];
       readonly position: CodecTypes['pg/int4@1']['input'];
+    };
+    readonly CollectionMilestone: {
+      readonly userId: CodecTypes['pg/text@1']['input'];
+      readonly collectionId: CodecTypes['pg/text@1']['input'];
+      readonly version: CodecTypes['pg/text@1']['input'];
+      readonly memberIds: CodecTypes['pg/text@1']['input'];
+      readonly name: CodecTypes['pg/text@1']['input'];
+      readonly observedAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
     };
     readonly Country: {
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -535,6 +561,11 @@ export type FieldInputTypes = {
 };
 export type StorageColumnTypes = {
   readonly public: {
+    readonly achievementObservation: {
+      readonly code: CodecTypes['pg/text@1']['output'];
+      readonly observedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
+      readonly userId: CodecTypes['pg/text@1']['output'];
+    };
     readonly city: {
       readonly countryId: CodecTypes['pg/text@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -556,6 +587,14 @@ export type StorageColumnTypes = {
       readonly collectionId: CodecTypes['pg/text@1']['output'];
       readonly placeId: CodecTypes['pg/text@1']['output'];
       readonly position: CodecTypes['pg/int4@1']['output'];
+    };
+    readonly collectionMilestone: {
+      readonly collectionId: CodecTypes['pg/text@1']['output'];
+      readonly memberIds: CodecTypes['pg/text@1']['output'];
+      readonly name: CodecTypes['pg/text@1']['output'];
+      readonly observedAt: CodecTypes['pg/timestamptz-string@1']['output'] | null;
+      readonly userId: CodecTypes['pg/text@1']['output'];
+      readonly version: CodecTypes['pg/text@1']['output'];
     };
     readonly country: {
       readonly continentCode: CodecTypes['pg/text@1']['output'];
@@ -682,6 +721,11 @@ export type StorageColumnTypes = {
 };
 export type StorageColumnInputTypes = {
   readonly public: {
+    readonly achievementObservation: {
+      readonly code: CodecTypes['pg/text@1']['input'];
+      readonly observedAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
+      readonly userId: CodecTypes['pg/text@1']['input'];
+    };
     readonly city: {
       readonly countryId: CodecTypes['pg/text@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
@@ -703,6 +747,14 @@ export type StorageColumnInputTypes = {
       readonly collectionId: CodecTypes['pg/text@1']['input'];
       readonly placeId: CodecTypes['pg/text@1']['input'];
       readonly position: CodecTypes['pg/int4@1']['input'];
+    };
+    readonly collectionMilestone: {
+      readonly collectionId: CodecTypes['pg/text@1']['input'];
+      readonly memberIds: CodecTypes['pg/text@1']['input'];
+      readonly name: CodecTypes['pg/text@1']['input'];
+      readonly observedAt: CodecTypes['pg/timestamptz-string@1']['input'] | null;
+      readonly userId: CodecTypes['pg/text@1']['input'];
+      readonly version: CodecTypes['pg/text@1']['input'];
     };
     readonly country: {
       readonly continentCode: CodecTypes['pg/text@1']['input'];
@@ -845,6 +897,49 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly achievementObservation: {
+              columns: {
+                readonly userId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly code: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly observedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['userId', 'code'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'achievementObservation_userId_idx_a489d58a';
+                  readonly prefix: 'achievementObservation_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'achievementObservation';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly city: {
               columns: {
                 readonly id: {
@@ -1006,6 +1101,64 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'place';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly collectionMilestone: {
+              columns: {
+                readonly userId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly collectionId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly version: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly memberIds: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly name: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly observedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['userId', 'collectionId', 'version'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'collectionMilestone_userId_idx_a489d58a';
+                  readonly prefix: 'collectionMilestone_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'collectionMilestone';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -2280,11 +2433,57 @@ type ContractBase = Omit<
       readonly model: 'Relationship';
     };
     readonly userBlock: { readonly namespace: 'public' & NamespaceId; readonly model: 'UserBlock' };
+    readonly achievementObservation: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'AchievementObservation';
+    };
+    readonly collectionMilestone: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CollectionMilestone';
+    };
   };
   readonly domain: {
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly AchievementObservation: {
+            readonly fields: {
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly code: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly observedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'achievementObservation';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly userId: { readonly column: 'userId' };
+                readonly code: { readonly column: 'code' };
+                readonly observedAt: { readonly column: 'observedAt' };
+              };
+            };
+          };
           readonly City: {
             readonly fields: {
               readonly id: {
@@ -2481,6 +2680,59 @@ type ContractBase = Omit<
                 readonly collectionId: { readonly column: 'collectionId' };
                 readonly placeId: { readonly column: 'placeId' };
                 readonly position: { readonly column: 'position' };
+              };
+            };
+          };
+          readonly CollectionMilestone: {
+            readonly fields: {
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly collectionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly version: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly memberIds: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly observedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'collectionMilestone';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly userId: { readonly column: 'userId' };
+                readonly collectionId: { readonly column: 'collectionId' };
+                readonly version: { readonly column: 'version' };
+                readonly memberIds: { readonly column: 'memberIds' };
+                readonly name: { readonly column: 'name' };
+                readonly observedAt: { readonly column: 'observedAt' };
               };
             };
           };
@@ -3350,10 +3602,32 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly achievementObservations: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'AchievementObservation';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly cityPreferences: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'UserCityPreference';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly collectionMilestones: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CollectionMilestone';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {

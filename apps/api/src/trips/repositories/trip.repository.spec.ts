@@ -49,7 +49,7 @@ describe('TripRepository visited cities', () => {
     const sql = (strings: TemplateStringsArray, ...values: unknown[]) => {
       const statement = { text: strings.join(' ? '), values };
       statements.push(statement);
-      return { affectedCount: () => ({ build: () => statement }) };
+      return { affectedCount: () => ({ build: () => statement }), returnsRow: () => ({ build: () => statement }) };
     };
     const module = await Test.createTestingModule({
       providers: [
@@ -59,8 +59,8 @@ describe('TripRepository visited cities', () => {
           useValue: {
             client: {
               raw: { sql },
-              transaction: (operation: (tx: { execute: typeof execute }) => Promise<void>) =>
-                operation({ execute }),
+              transaction: (operation: (tx: { execute: typeof execute; query: () => AsyncGenerator<never> }) => Promise<void>) =>
+                operation({ execute, query: async function* () {} }),
             },
           },
         },
@@ -69,9 +69,9 @@ describe('TripRepository visited cities', () => {
     const repository = module.get(TripRepository);
 
     await repository.addPlace('trip-a', 'place-a');
-    await repository.removePlace('trip-a', 'place-a');
+    await repository.removePlace('trip-a', 'place-a', 'owner');
 
-    expect(execute).toHaveBeenCalledTimes(2);
+    expect(execute).toHaveBeenCalledTimes(3);
     expect(statements[0]).toMatchObject({ values: ['trip-a', 'place-a'] });
     expect(statements[0]?.text).toContain('ON CONFLICT ("tripId", "placeId") DO NOTHING');
     expect(statements[1]).toMatchObject({ values: ['trip-a', 'place-a'] });

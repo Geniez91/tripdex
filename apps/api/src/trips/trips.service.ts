@@ -142,7 +142,7 @@ export class TripsService {
     placeId: string,
   ): Promise<ITripPlaceResponseDto> {
     const trip = await this.ownedTrip(userId, tripId);
-    await this.trips.removePlace(trip.id, placeId);
+    await this.trips.removePlace(trip.id, placeId, userId);
     return { placeId };
   }
 

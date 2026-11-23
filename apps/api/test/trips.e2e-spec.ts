@@ -18,7 +18,7 @@ import { achievementDefinitions } from '../src/achievements/achievement-definiti
 
 describe('Milestone HTTP contract', () => {
   let app: INestApplication<App>;
-  const dexForOwner = jest.fn<DexRepository['forOwner']>();
+  const dexForOwner = jest.fn<DexRepository['observeOwner']>();
   const dexPhotoIdentities = jest.fn<DexRepository['photoIdentities']>();
   const resolvePhotos = jest.fn<WikimediaPhotoResolver['resolve']>();
   const patchPreference = jest.fn<PreferencesRepository['patch']>();
@@ -69,7 +69,7 @@ describe('Milestone HTTP contract', () => {
       .overrideProvider(PreferencesRepository)
       .useValue({ patch: patchPreference, forOwner: preferencesForOwner })
       .overrideProvider(DexRepository)
-      .useValue({ forOwner: dexForOwner, photoIdentities: dexPhotoIdentities })
+      .useValue({ observeOwner: dexForOwner, photoIdentities: dexPhotoIdentities })
       .overrideProvider(WikimediaPhotoResolver)
       .useValue({ resolve: resolvePhotos })
       .overrideProvider(CountriesService)

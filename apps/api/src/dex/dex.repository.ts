@@ -1,3 +1,4 @@
+import { milestoneOwnerLock, pruneInvalidMilestones } from './collection-milestone.js';
 import { Injectable } from '@nestjs/common';
 import type { IDexCollection, IDexResponse } from './dex.types.js';
 import { DatabaseService } from '../prisma/database.service.js';
@@ -23,7 +24,24 @@ export class DexRepository {
     return identities;
   }
 
-  async forOwner(userId: string, today = utcToday()): Promise<IDexResponse> {
+  async observeOwner(userId: string, today = utcToday()) {
+    const db = this.database.client;
+    return db.transaction(async tx => {
+      const lock = milestoneOwnerLock(db, userId);
+      for await (const row of tx.query(lock)) void row;
+      const result = await this.forOwner(userId,today,tx);
+      await tx.execute(pruneInvalidMilestones(db, userId, today));
+      for (const collection of result.collections.filter(item=>item.completed)) {
+        const members = JSON.stringify(collection.members.map(m=>m.placeId).sort());
+        await tx.execute(db.raw.sql`INSERT INTO public."collectionMilestone" ("userId","collectionId",name,version,"memberIds","observedAt")
+          VALUES (${userId},${collection.id},${collection.name},encode(sha256(convert_to(${members},'UTF8')),'hex'),${members},statement_timestamp())
+          ON CONFLICT DO NOTHING`.affectedCount().build());
+      }
+      return result;
+    });
+  }
+
+  async forOwner(userId: string, today = utcToday(), reader: Pick<ReturnType<DatabaseService['client']['runtime']>, 'query'> = this.database.client.runtime()): Promise<IDexResponse> {
     const plan = this.database.client.raw.sql`
       SELECT c.id, c.slug, c.name, c."inclusionRule", p.id AS "placeId",
              p.name AS "placeName", country.name AS country, country.iso2 AS "countryIso2", city.name AS city,
@@ -45,7 +63,7 @@ export class DexRepository {
       city: { codecId: 'pg/text@1', nullable: true }, visited: 'pg/int4@1',
     }).build();
     const collections = new Map<string, IDexCollection>();
-    for await (const row of this.database.client.runtime().query(plan)) {
+    for await (const row of reader.query(plan)) {
       const { id, slug, name, inclusionRule, placeId, placeName, country, countryIso2, city, visited } = row;
       let collection = collections.get(id);
       if (!collection) {

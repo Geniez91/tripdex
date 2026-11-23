@@ -712,3 +712,30 @@ for (const width of [1440,390]) {
     await page.screenshot({path:info.outputPath('comparison.png'),fullPage:true});
   });
 }
+
+for (const width of [1440,390]) {
+  test(`activity timeline and authorized friend trip at ${width}px`,async({page},info)=>{
+    await setup(page);
+    await page.setViewportSize({width,height:900});
+    const entry={id:'trip-one',kind:'TRIP_STARTED',date:'2026-05-01T00:00:00Z',title:'Carnet de Kyoto'};
+    const friend={...entry,username:'camille',endDate:null,coverUrl:null};
+    await page.route('**/test-api/me/activity?*',route=>route.fulfill({json:{items:[entry,{...entry,kind:'ACHIEVEMENT_UNLOCKED',id:'first',title:'Premier voyage'},{...entry,kind:'COLLECTION_COMPLETED',id:'v1',title:'Disney Parks · 12 lieux'}],nextOffset:null}}));
+    await page.route('**/test-api/me/activity/friends?*',route=>route.fulfill({json:{items:[friend],nextOffset:null}}));
+    await page.route('**/test-api/me/activity/friends/trip-one',route=>route.fulfill({json:friend}));
+    await page.route('**/test-api/community/activity*',route=>route.fulfill({json:{activities:[],openContest:null,nextCursor:null}}));
+    await page.goto('/profile/activity');
+    const timeline=page.getByRole('region',{name:'Mon activité'});
+    await expect(timeline.getByText('Disney Parks · 12 lieux')).toBeVisible({ timeout: 20000 });
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:info.outputPath('personal.png')});
+    await page.goto('/');
+    const social=page.getByRole('region',{name:'Voyages de mes amis'});
+    await social.scrollIntoViewIfNeeded();
+    await expect(social.getByRole('link',{name:'@camille'})).toHaveAttribute('href','/u/camille');
+    await social.screenshot({path:info.outputPath('social.png')});
+    await social.getByRole('link',{name:entry.title}).click();
+    await expect(page.getByRole('heading',{name:entry.title})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:info.outputPath('detail.png')});
+  });
+}

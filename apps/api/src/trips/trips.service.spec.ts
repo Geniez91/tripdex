@@ -385,11 +385,13 @@ describe('TripsService places', () => {
       1,
       'trip-spain',
       place.id,
+      'owner',
     );
     expect(trips.removePlace).toHaveBeenNthCalledWith(
       2,
       'trip-spain',
       'place-absent',
+      'owner',
     );
   });
 

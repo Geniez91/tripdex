@@ -39,15 +39,21 @@ function factsFrom(snapshot: IProgressionSnapshot, community: ICommunityAchievem
 export class AchievementsService {
   constructor(private readonly achievements: AchievementsRepository) {}
 
-  async forUser(userId: string, today = utcToday()): Promise<IAchievementsResponseDto> {
-    const [snapshot, community, stats] = await Promise.all([
+  async observe(userId: string, today: string) {
+    const [snapshot, community] = await Promise.all([
       this.achievements.snapshot(userId),
       this.achievements.communityCounts(userId),
-      this.achievements.communityStats(today),
     ]);
+    const progress = calculateAchievements(achievementDefinitions, factsFrom(snapshot, community, today));
+    await this.achievements.observeUnlocked(userId, progress.filter(item => item.unlocked).map(item => item.code));
+    return progress;
+  }
+
+  async forUser(userId: string, today = utcToday()): Promise<IAchievementsResponseDto> {
+    const [progress,stats] = await Promise.all([this.observe(userId,today),this.achievements.communityStats(today)]);
     return {
       achievements: withCommunityStats(
-        calculateAchievements(achievementDefinitions, factsFrom(snapshot, community, today)),
+        progress,
         stats.holderCounts,
         stats.eligibleUserCount,
         stats.contestEligibleUserCount,

@@ -1,4 +1,5 @@
 ﻿<script setup lang="ts">
+import TravelActivity from "../activity/TravelActivity.vue";
 import { communityActivityKey, presentCommunityActivity } from "~/services/communityActivity";
 import CommunityActivityItem from "./CommunityActivityItem.vue";
 
@@ -13,6 +14,7 @@ const {
   retry,
   refresh,
 } = useCommunityActivity();
+const {profile,sessionVersion}=useAuth();
 const now = ref(Date.now());
 const presentation = computed(() => presentCommunityActivity(activities.value, now.value, openContest.value));
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -52,6 +54,7 @@ onUnmounted(() => {
         color="primary"
       />
     </div>
+    <ClientOnly><TravelActivity v-if="profile" :key="sessionVersion" friends /></ClientOnly>
     <div v-if="error" class="feedback error" role="alert">
       Impossible de charger l’activité communautaire.
       <button class="text-button" @click="retry()">Réessayer</button>

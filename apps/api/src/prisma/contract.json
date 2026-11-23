@@ -4,6 +4,10 @@
   "target": "postgres",
   "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
   "roots": {
+    "achievementObservation": {
+      "model": "AchievementObservation",
+      "namespace": "public"
+    },
     "city": {
       "model": "City",
       "namespace": "public"
@@ -14,6 +18,10 @@
     },
     "collectionMember": {
       "model": "CollectionMember",
+      "namespace": "public"
+    },
+    "collectionMilestone": {
+      "model": "CollectionMilestone",
       "namespace": "public"
     },
     "country": {
@@ -134,6 +142,63 @@
           }
         },
         "models": {
+          "AchievementObservation": {
+            "fields": {
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "observedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "code": {
+                  "column": "code"
+                },
+                "observedAt": {
+                  "column": "observedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "achievementObservation"
+            }
+          },
           "City": {
             "fields": {
               "countryId": {
@@ -435,6 +500,93 @@
               },
               "namespaceId": "public",
               "table": "collectionMember"
+            }
+          },
+          "CollectionMilestone": {
+            "fields": {
+              "collectionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "memberIds": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "observedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "version": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "collectionId": {
+                  "column": "collectionId"
+                },
+                "memberIds": {
+                  "column": "memberIds"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "observedAt": {
+                  "column": "observedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                },
+                "version": {
+                  "column": "version"
+                }
+              },
+              "namespaceId": "public",
+              "table": "collectionMilestone"
             }
           },
           "Country": {
@@ -1780,6 +1932,21 @@
               }
             },
             "relations": {
+              "achievementObservations": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "AchievementObservation",
+                  "namespace": "public"
+                }
+              },
               "cityPreferences": {
                 "cardinality": "1:N",
                 "on": {
@@ -1792,6 +1959,21 @@
                 },
                 "to": {
                   "model": "UserCityPreference",
+                  "namespace": "public"
+                }
+              },
+              "collectionMilestones": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "CollectionMilestone",
                   "namespace": "public"
                 }
               },
@@ -2210,6 +2392,16 @@
       "public": {
         "entries": {
           "rls": {
+            "achievementObservation": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "achievementObservation"
+            },
+            "collectionMilestone": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "collectionMilestone"
+            },
             "photoContestSubmission": {
               "kind": "rls",
               "namespaceId": "public",
@@ -2272,6 +2464,61 @@
             }
           },
           "table": {
+            "achievementObservation": {
+              "columns": {
+                "code": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "observedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "achievementObservation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "achievementObservation_userId_idx_a489d58a",
+                  "prefix": "achievementObservation_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId",
+                  "code"
+                ]
+              },
+              "uniques": []
+            },
             "city": {
               "checks": [
                 {
@@ -2503,6 +2750,77 @@
                   ]
                 }
               ]
+            },
+            "collectionMilestone": {
+              "columns": {
+                "collectionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "memberIds": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "observedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "version": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "collectionMilestone"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "collectionMilestone_userId_idx_a489d58a",
+                  "prefix": "collectionMilestone_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId",
+                  "collectionId",
+                  "version"
+                ]
+              },
+              "uniques": []
             },
             "country": {
               "columns": {
@@ -4176,7 +4494,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a64a4992105bbbe301079b9ed15f6fcba5a879b0ea5a11fb07acde45de2c3054"
+    "storageHash": "e66716fdb0c2095251d6b2fa4138f5d3e4ba0861e6ced00fefc85433dcc7ba6d"
   },
   "execution": {
     "executionHash": "ac89194c409a74a84926578650953eb5eebf5d3b49e40622ff132d646f4b8da7",

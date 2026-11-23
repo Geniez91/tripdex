@@ -6,13 +6,14 @@ import { createAchievementTestSnapshot } from '../../test/achievements.fixtures.
 describe('AchievementsService', () => {
   it('keeps future-only travel locked but preserves contest distinctions and rarity', async () => {
     const repository = {
+      observeUnlocked: async () => {},
       snapshot: async () => createAchievementTestSnapshot([
         { tripId: 'future', startDate: '2026-11-13', endDate: '2027-06-01', countryId: 'fr', arrivalDate: null },
       ]),
       communityCounts: async () => ({ voteCount: 1, winCount: 1 }),
       communityStats: async () => ({ eligibleUserCount: 0, contestEligibleUserCount: 2,
         holderCounts: { LA_VOIX_DU_VOYAGEUR: 1, PHOTOGRAPHE_TRIPDEX: 1 } }),
-    } satisfies Pick<AchievementsRepository, 'snapshot' | 'communityCounts' | 'communityStats'>;
+    } satisfies Pick<AchievementsRepository, 'snapshot' | 'communityCounts' | 'communityStats' | 'observeUnlocked'>;
     const result = await new AchievementsService(repository as AchievementsRepository)
       .forUser('traveler', '2026-11-12');
     expect(result.achievements.filter((item) => item.category !== 'COMMUNITY')
@@ -23,6 +24,7 @@ describe('AchievementsService', () => {
 
   it('reports one trip in the same country before a revisit exists', async () => {
     const repository = {
+      observeUnlocked: async () => {},
       snapshot: jest.fn(async () => createAchievementTestSnapshot([
         { tripId: 'one', startDate: '2026-01-01T00:00:00.000Z', endDate: null, countryId: 'fr', arrivalDate: null },
       ])),
@@ -37,6 +39,7 @@ describe('AchievementsService', () => {
 
   it('does not unlock a revisit achievement for equal trip start dates', async () => {
     const repository = {
+      observeUnlocked: async () => {},
       snapshot: jest.fn(async () => createAchievementTestSnapshot([
         { tripId: 'one', startDate: '2026-01-01T00:00:00.000Z', endDate: null, countryId: 'fr', arrivalDate: null },
         { tripId: 'two', startDate: '2026-01-01T00:00:00.000Z', endDate: null, countryId: 'fr', arrivalDate: null },
@@ -53,6 +56,7 @@ describe('AchievementsService', () => {
 
   it('reuses M5.1 facts for private multi-country trips and overlapping travel periods', async () => {
     const repository = {
+      observeUnlocked: async () => {},
       snapshot: jest.fn(async () => createAchievementTestSnapshot([
         { tripId: 'one', startDate: '2026-01-01T00:00:00.000Z', endDate: '2026-01-20T00:00:00.000Z', countryId: 'fr', arrivalDate: null },
         { tripId: 'one', startDate: '2026-01-01T00:00:00.000Z', endDate: '2026-01-20T00:00:00.000Z', countryId: 'jp', arrivalDate: null },

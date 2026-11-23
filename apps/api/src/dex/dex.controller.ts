@@ -31,6 +31,6 @@ export class DexController {
   @Get()
   @Header('Cache-Control', 'private, no-store')
   get(@CurrentUser() user: ITripDexUser): Promise<IDexResponse> {
-    return this.dex.forOwner(user.id);
+    return this.dex.observeOwner(user.id);
   }
 }

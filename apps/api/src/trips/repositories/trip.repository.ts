@@ -1,3 +1,4 @@
+import { milestoneOwnerLock, pruneInvalidMilestones } from '../../dex/collection-milestone.js';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
 import type { ICountryHistoryRow } from '../types/country-history-record.js';
@@ -227,13 +228,16 @@ export class TripRepository {
     });
   }
 
-  async removePlace(tripId: string, placeId: string): Promise<void> {
+  async removePlace(tripId: string, placeId: string, userId: string): Promise<void> {
     const plan = this.database.client.raw.sql`
       DELETE FROM "tripPlace"
       WHERE "tripId" = ${tripId} AND "placeId" = ${placeId}
     `.affectedCount().build();
     await this.database.client.transaction(async (tx) => {
+      const db = this.database.client;
+      for await (const row of tx.query(milestoneOwnerLock(db, userId))) void row;
       await tx.execute(plan);
+      await tx.execute(pruneInvalidMilestones(db, userId, utcToday()));
     });
   }
 

@@ -7,6 +7,7 @@
         <NuxtLink to="/profile" exact-active-class="is-current"><VIcon icon="mdi-account-outline" size="18" aria-hidden="true" /> Aperçu</NuxtLink>
         <NuxtLink to="/profile/favorites" exact-active-class="is-current"><VIcon icon="mdi-heart-outline" size="18" aria-hidden="true" /> Favoris</NuxtLink>
         <NuxtLink to="/profile/want-to-go" exact-active-class="is-current"><VIcon icon="mdi-bookmark-outline" size="18" aria-hidden="true" /> À faire</NuxtLink>
+        <NuxtLink to="/profile/activity" exact-active-class="is-current"><VIcon icon="mdi-timeline-outline" size="18" aria-hidden="true" /> Activité</NuxtLink>
         <NuxtLink to="/profile/connections" exact-active-class="is-current"><VIcon icon="mdi-account-multiple-outline" size="18" aria-hidden="true" /> Relations</NuxtLink>
       </nav>
     </header>

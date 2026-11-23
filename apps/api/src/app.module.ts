@@ -1,3 +1,4 @@
+import { ActivityModule } from './activity/activity.module.js';
 import { RelationshipsModule } from './relationships/relationships.module.js';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
@@ -27,6 +28,7 @@ import { HttpRequestTimingInterceptor } from './http-request-timing.interceptor.
     DexModule,
     PreferencesModule,
     RelationshipsModule,
+    ActivityModule,
   ],
   controllers: [AppController],
   providers: [

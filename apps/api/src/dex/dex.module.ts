@@ -5,5 +5,5 @@ import { PlacesModule } from '../places/places.module.js';
 import { DexController } from './dex.controller.js';
 import { DexRepository } from './dex.repository.js';
 
-@Module({ imports: [AuthModule, DatabaseModule, PlacesModule], controllers: [DexController], providers: [DexRepository] })
+@Module({ imports: [AuthModule, DatabaseModule, PlacesModule], controllers: [DexController], exports: [DexRepository], providers: [DexRepository] })
 export class DexModule {}

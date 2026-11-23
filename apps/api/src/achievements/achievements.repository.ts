@@ -14,6 +14,14 @@ export class AchievementsRepository {
     private readonly database: DatabaseService,
   ) {}
 
+  async observeUnlocked(userId: string, codes: string[]) {
+    if (!codes.length) return;
+    const db = this.database.client;
+    await db.runtime().execute(db.raw.sql`INSERT INTO public."achievementObservation" ("userId",code,"observedAt")
+      SELECT ${userId},code,statement_timestamp() FROM jsonb_array_elements_text(${JSON.stringify(codes)}::jsonb) AS code
+      ON CONFLICT ("userId",code) DO NOTHING`.affectedCount().build());
+  }
+
   snapshot(userId: string) {
     return this.progression.snapshot(userId);
   }
