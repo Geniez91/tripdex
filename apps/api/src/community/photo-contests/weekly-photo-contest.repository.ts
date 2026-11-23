@@ -1,3 +1,4 @@
+import { anonymousTripScope } from '../../privacy/social-visibility.js';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
 import { PhotoContestRepository } from './photo-contest.repository.js';
@@ -35,6 +36,7 @@ export class WeeklyPhotoContestRepository {
   }
 
   private buildCandidatesQuery(now: string) {
+    const scope = anonymousTripScope(now);
     return this.database.client.raw.sql`
       SELECT
         c.id AS "countryId",
@@ -48,7 +50,10 @@ export class WeeklyPhotoContestRepository {
       FROM public.trip t
       JOIN public."tripCountry" tc ON tc."tripId" = t.id
       JOIN public.country c ON c.id = tc."countryId"
-      WHERE t.visibility = 'public'
+      JOIN public."user" u ON u.id = t."userId"
+      WHERE t.visibility = ${scope.tripVisibility}
+        AND u."profileVisibility" = ${scope.profileVisibility}
+        AND t."startDate" < ${scope.before}
         AND t."coverStoragePath" IS NOT NULL
         AND t."createdAt" <= ${now}::timestamptz
       ORDER BY
@@ -110,7 +115,7 @@ export class WeeklyPhotoContestRepository {
 
       const creation: IPhotoContestCreation = {
         eligibleCountry: countryId =>
-          this.contests.eligibleCountry(countryId, tx),
+          this.contests.eligibleCountry(countryId, tx, now.slice(0, 10)),
 
         create: (countryId, startsAt, endsAt) =>
           this.contests.create(

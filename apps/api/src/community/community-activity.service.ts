@@ -108,6 +108,7 @@ export class CommunityActivityService {
     const rows = await this.activities.list(
       query.limit,
       query.cursor,
+      this.clock.now().toISOString().slice(0, 10),
     );
 
     const tripRecords = CommunityActivityMapper.group(rows);

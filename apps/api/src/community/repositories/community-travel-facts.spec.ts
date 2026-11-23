@@ -9,14 +9,14 @@ it('counts started travel, preserves visibility rules and excludes unelapsed yea
   db.exec(`
     ATTACH DATABASE ':memory:' AS public;
     CREATE TABLE public.country (id TEXT, iso2 TEXT, iso3 TEXT, name TEXT);
-    CREATE TABLE public."user" (id TEXT, username TEXT, "residenceCountryId" TEXT);
+    CREATE TABLE public."user" (id TEXT, username TEXT, "residenceCountryId" TEXT, "profileVisibility" TEXT DEFAULT 'PUBLIC');
     CREATE TABLE public.trip (
       id TEXT, "userId" TEXT, title TEXT, "startDate" TEXT, "endDate" TEXT,
       "createdAt" TEXT, rating REAL, visibility TEXT, review TEXT, "coverStoragePath" TEXT
     );
     CREATE TABLE public."tripCountry" ("tripId" TEXT, "countryId" TEXT);
     INSERT INTO public.country VALUES ('jp','JP','JPN','Japan'), ('fr','FR','FRA','France');
-    INSERT INTO public."user" VALUES
+    INSERT INTO public."user" (id,username,"residenceCountryId") VALUES
       ('a','past','fr'), ('b','ongoing','fr'), ('c','today',NULL), ('d','future','jp');
     INSERT INTO public.trip VALUES
       ('past','a','Past','2026-01-01','2026-01-02','2026-01-02',4,'public',NULL,NULL),

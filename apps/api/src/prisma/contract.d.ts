@@ -33,7 +33,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'113c1695fbf73cd02f5690ef45a8b58fbcafb32b3443df38af7a1bf3f89e8b46'>;
+  StorageHashBase<'bce6c24eeff84086f36a92a5c5e0c21d29cf9a5c61adcff3ff1b7b242d9d3ffb'>;
 export type ExecutionHash =
   ExecutionHashBase<'ac89194c409a74a84926578650953eb5eebf5d3b49e40622ff132d646f4b8da7'>;
 export type ProfileHash =
@@ -351,6 +351,7 @@ export type FieldOutputTypes = {
       readonly username: CodecTypes['pg/text@1']['output'];
       readonly avatarUrl: CodecTypes['pg/text@1']['output'] | null;
       readonly bio: CodecTypes['pg/text@1']['output'] | null;
+      readonly profileVisibility: 'PRIVATE' | 'FRIENDS' | 'PUBLIC';
       readonly residenceCountryId: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -487,6 +488,7 @@ export type FieldInputTypes = {
       readonly username: CodecTypes['pg/text@1']['input'];
       readonly avatarUrl: CodecTypes['pg/text@1']['input'] | null;
       readonly bio: CodecTypes['pg/text@1']['input'] | null;
+      readonly profileVisibility: 'PRIVATE' | 'FRIENDS' | 'PUBLIC';
       readonly residenceCountryId: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
@@ -622,6 +624,7 @@ export type StorageColumnTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly email: CodecTypes['pg/text@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly profileVisibility: 'PRIVATE' | 'FRIENDS' | 'PUBLIC';
       readonly residenceCountryId: CodecTypes['pg/text@1']['output'] | null;
       readonly supabaseAuthId: CodecTypes['pg/uuid@1']['output'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -758,6 +761,7 @@ export type StorageColumnInputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly email: CodecTypes['pg/text@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly profileVisibility: 'PRIVATE' | 'FRIENDS' | 'PUBLIC';
       readonly residenceCountryId: CodecTypes['pg/text@1']['input'] | null;
       readonly supabaseAuthId: CodecTypes['pg/uuid@1']['input'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
@@ -1784,6 +1788,15 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
                 };
+                readonly profileVisibility: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PRIVATE'>;
+                  };
+                };
                 readonly residenceCountryId: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
@@ -2033,6 +2046,10 @@ type ContractBase = Omit<
             readonly photo_contest_status: {
               readonly kind: 'valueSet';
               readonly values: readonly ['OPEN', 'CLOSED'];
+            };
+            readonly profile_visibility: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['PRIVATE', 'FRIENDS', 'PUBLIC'];
             };
             readonly trip_visibility: {
               readonly kind: 'valueSet';
@@ -3094,6 +3111,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly profileVisibility: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly residenceCountryId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -3177,6 +3198,7 @@ type ContractBase = Omit<
                 readonly username: { readonly column: 'username' };
                 readonly avatarUrl: { readonly column: 'avatarUrl' };
                 readonly bio: { readonly column: 'bio' };
+                readonly profileVisibility: { readonly column: 'profileVisibility' };
                 readonly residenceCountryId: { readonly column: 'residenceCountryId' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
@@ -3335,6 +3357,14 @@ type ContractBase = Omit<
           };
         };
         readonly enum: {
+          readonly profile_visibility: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PRIVATE'; readonly value: 'PRIVATE' },
+              { readonly name: 'FRIENDS'; readonly value: 'FRIENDS' },
+              { readonly name: 'PUBLIC'; readonly value: 'PUBLIC' },
+            ];
+          };
           readonly trip_visibility: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [

@@ -1,3 +1,5 @@
+import { anonymousTripScope } from '../../privacy/social-visibility.js';
+import { utcToday } from '../../trips/travel-date.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
 import type { ICandidateRecord, IContestDetailRecord, IContestTransaction, IMemoryRecord } from './photo-contest.types.js';
@@ -16,12 +18,15 @@ type TParticipationTripRow = {
 export class PhotoContestRepository {
   constructor(private readonly database: DatabaseService) {}
 
-  async eligibleCountry(countryId: string, transaction?: TTransaction): Promise<boolean> {
+  async eligibleCountry(countryId: string, transaction?: TTransaction, today = utcToday()): Promise<boolean> {
+    const scope = anonymousTripScope(today);
     const plan = this.database.client.raw.sql`
       SELECT t.id FROM public.trip t
       JOIN public."tripCountry" tc ON tc."tripId" = t.id
       JOIN public."user" u ON u.id = t."userId"
-      WHERE tc."countryId" = ${countryId} AND t.visibility = 'public' LIMIT 1
+      WHERE tc."countryId" = ${countryId} AND t.visibility = ${scope.tripVisibility}
+        AND u."profileVisibility" = ${scope.profileVisibility}
+        AND t."startDate" < ${scope.before} LIMIT 1
     `.returnsRow({ id: 'pg/text@1' }).build();
     for await (const row of transaction ? transaction.query(plan) : this.database.client.runtime().query(plan)) { if (row.id) return true; }
     return false;
@@ -30,7 +35,8 @@ export class PhotoContestRepository {
     return (transaction?.orm ?? this.database.client.orm).public.PhotoContest.create({ countryId, startsAt, endsAt, weeklyPeriod });
   }
 
-  private buildCandidatesQuery(contestId: string) {
+  private buildCandidatesQuery(contestId: string, today = utcToday()) {
+    const scope = anonymousTripScope(today);
     return this.database.client.raw.sql`
       SELECT
         submission.id,
@@ -50,6 +56,9 @@ export class PhotoContestRepository {
         ON vote."contestId" = submission."contestId"
         AND vote."submissionId" = submission.id
       WHERE submission."contestId" = ${contestId}
+        AND traveler."profileVisibility" = ${scope.profileVisibility}
+        AND trip.visibility = ${scope.tripVisibility}
+        AND trip."startDate" < ${scope.before}
       GROUP BY submission.id, submission."contestId", submission."userId", submission."tripId",
         submission."coverStoragePath", submission."createdAt", traveler.username, traveler."avatarUrl", trip.title
       ORDER BY submission."createdAt" ASC
@@ -69,19 +78,19 @@ export class PhotoContestRepository {
       .build();
   }
 
-  private async candidates(tx: TTransaction, contestId: string): Promise<ICandidateRecord[]> {
+  private async candidates(tx: TTransaction, contestId: string, today = utcToday()): Promise<ICandidateRecord[]> {
     const candidates: ICandidateRecord[] = [];
-    const plan = this.buildCandidatesQuery(contestId);
+    const plan = this.buildCandidatesQuery(contestId, today);
     for await (const row of tx.query(plan)) candidates.push(row);
     return candidates;
   }
 
-  async detail(id: string): Promise<IContestDetailRecord> {
+  async detail(id: string, today = utcToday()): Promise<IContestDetailRecord> {
     return this.database.client.transaction(async tx => {
       const contest = await tx.orm.public.PhotoContest.where({ id }).first();
       if (!contest) throw new NotFoundException('Concours introuvable.');
       const country = await tx.orm.public.Country.where({ id: contest.countryId }).select('id', 'iso2', 'iso3', 'name').first();
-      return { contest, country: country!, submissions: await this.candidates(tx, id) };
+      return { contest, country: country!, submissions: await this.candidates(tx, id, today) };
     });
   }
 
@@ -95,15 +104,16 @@ export class PhotoContestRepository {
       if (!contest) throw new NotFoundException('Concours introuvable.');
       return operation({
         contest,
-        trip: async tripId => {
+        trip: async (tripId, countryId, today) => {
           // Cover replacement locks this row too; a captured cover cannot be deleted mid-submission.
-          const tripLock = this.database.client.raw.sql`SELECT id FROM public.trip WHERE id = ${tripId} FOR UPDATE`
+          const tripLock = this.database.client.raw.sql`SELECT t.id FROM public.trip t JOIN public."user" u ON u.id = t."userId" WHERE t.id = ${tripId} FOR UPDATE OF t FOR SHARE OF u`
             .returnsRow({ id: 'pg/text@1' }).build();
           for await (const row of tx.query(tripLock)) { void row; }
           const trip = await tx.orm.public.Trip.where({ id: tripId }).first();
           if (!trip) return null;
-          const countries = await tx.orm.public.TripCountry.where({ tripId }).all();
-          return { ...trip, countryIds: countries.map(c => c.countryId) };
+          const eligibility = this.eligibleTripsPlan(trip.userId, countryId, today, tripId);
+          for await (const row of tx.query(eligibility)) return { ...trip, eligible: true, coverStoragePath: row.coverStoragePath };
+          return { ...trip, eligible: false };
         },
         ownSubmission: userId => tx.orm.public.PhotoContestSubmission.where({ contestId: id, userId }).first(),
         submit: async (userId, tripId, coverStoragePath) => {
@@ -122,21 +132,27 @@ export class PhotoContestRepository {
     });
   }
 
-  async participation(contestId: string, countryId: string, userId: string) {
+  async participation(contestId: string, countryId: string, userId: string, today: string) {
     const orm = this.database.client.orm.public;
     const vote = await orm.PhotoContestVote.where({ contestId, userId }).first();
     const submission = await orm.PhotoContestSubmission.where({ contestId, userId }).first();
-    const eligibleTrips = await this.eligibleTrips(userId, countryId);
+    const eligibleTrips: TParticipationTripRow[] = [];
+    for await (const row of this.database.client.runtime().query(this.eligibleTripsPlan(userId, countryId, today))) eligibleTrips.push(row);
     return { votedSubmissionId: vote?.submissionId ?? null, ownSubmissionId: submission?.id ?? null, eligibleTrips };
   }
 
-  private async eligibleTrips(userId: string, countryId: string): Promise<TParticipationTripRow[]> {
-    const plan = this.database.client.raw.sql`
+  private eligibleTripsPlan(userId: string, countryId: string, today: string, tripId: string | null = null) {
+    const scope = anonymousTripScope(today);
+    return this.database.client.raw.sql`
       SELECT trip.id, trip.title, trip."coverStoragePath"
       FROM public.trip trip
+      JOIN public."user" owner ON owner.id = trip."userId"
       JOIN public."tripCountry" country ON country."tripId" = trip.id
       WHERE trip."userId" = ${userId}
-        AND trip.visibility = 'public'
+        AND trip.visibility = ${scope.tripVisibility}
+        AND owner."profileVisibility" = ${scope.profileVisibility}
+        AND trip."startDate" < ${scope.before}
+        AND (${tripId === null} OR trip.id = ${tripId ?? ''})
         AND trip."coverStoragePath" IS NOT NULL
         AND country."countryId" = ${countryId}
     `
@@ -146,9 +162,6 @@ export class PhotoContestRepository {
         coverStoragePath: 'pg/text@1',
       })
       .build();
-    const trips: TParticipationTripRow[] = [];
-    for await (const row of this.database.client.runtime().query(plan)) trips.push(row);
-    return trips;
   }
 
   async currentOpen(now: string) {

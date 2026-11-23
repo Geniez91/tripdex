@@ -1,3 +1,4 @@
+import { anonymousTripScope } from '../../privacy/social-visibility.js';
 import { nextUtcDayStart } from '../../trips/travel-date.js';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
@@ -11,6 +12,7 @@ export class CommunityCountryExplorerRepository {
     countryCode: string,
     today: string,
   ): Promise<ICommunityCountryExplorerRecord[]> {
+    const scope = anonymousTripScope(today);
     const plan = this.database.client.raw.sql`
       WITH target AS (
         SELECT id, iso2, iso3, name
@@ -33,8 +35,10 @@ export class CommunityCountryExplorerRepository {
           t.rating, t.review, t."coverStoragePath", t."userId", u.username
         FROM target c
         JOIN public."tripCountry" tc ON tc."countryId" = c.id
-        JOIN public.trip t ON t.id = tc."tripId" AND t.visibility = 'public'
+        JOIN public.trip t ON t.id = tc."tripId" AND t.visibility = ${scope.tripVisibility}
         JOIN public."user" u ON u.id = t."userId"
+        WHERE u."profileVisibility" = ${scope.profileVisibility}
+          AND t."startDate" < ${scope.before}
         ORDER BY t."createdAt" DESC, t.id DESC
         LIMIT 4
       )

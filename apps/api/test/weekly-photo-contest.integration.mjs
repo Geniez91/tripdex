@@ -2,13 +2,13 @@ import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { db } from '../src/prisma/db.ts';
-import { PhotoContestRepository } from '../src/community/photo-contests/photo-contest.repository.ts';
-import { PhotoContestService } from '../src/community/photo-contests/photo-contest.service.ts';
-import { WeeklyPhotoContestRepository } from '../src/community/photo-contests/weekly-photo-contest.repository.ts';
-import { WeeklyPhotoContestSelectionService } from '../src/community/photo-contests/photo-contest-selection.service.ts';
-import { WeeklyPhotoContestScheduler } from '../src/community/photo-contests/weekly-photo-contest.scheduler.ts';
-import { weeklyPeriod } from '../src/community/photo-contests/weekly-photo-contest.rules.ts';
+import { db } from '../dist/prisma/db.js';
+import { PhotoContestRepository } from '../dist/community/photo-contests/photo-contest.repository.js';
+import { PhotoContestService } from '../dist/community/photo-contests/photo-contest.service.js';
+import { WeeklyPhotoContestRepository } from '../dist/community/photo-contests/weekly-photo-contest.repository.js';
+import { WeeklyPhotoContestSelectionService } from '../dist/community/photo-contests/photo-contest-selection.service.js';
+import { WeeklyPhotoContestScheduler } from '../dist/community/photo-contests/weekly-photo-contest.scheduler.js';
+import { weeklyPeriod } from '../dist/community/photo-contests/weekly-photo-contest.rules.js';
 
 test('Weekly contest PostgreSQL schema and scheduler (fixtures roll back)', async t => {
   const rollback = new Error('rollback weekly fixtures');
@@ -37,7 +37,7 @@ test('Weekly contest PostgreSQL schema and scheduler (fixtures roll back)', asyn
         const database = { client: { orm: tx.orm, raw: db.raw, transaction: fn => fn(tx) } };
         const id = randomUUID();
         const country = await tx.orm.public.Country.create({ iso2: 'XW', iso3: 'XWQ', name: 'Weekly rollback fixture', slug: id, continentCode: 'AS' });
-        await tx.orm.public.User.create({ id, username: id, email: `${id}@tripdex.invalid` });
+        await tx.orm.public.User.create({ profileVisibility: 'PUBLIC', id, username: id, email: `${id}@tripdex.invalid` });
         const tripId = randomUUID();
         const now = new Date('2090-06-05T12:00:00.000Z');
         const path = `users/${id}/trips/${tripId}/cover/${randomUUID()}.png`;

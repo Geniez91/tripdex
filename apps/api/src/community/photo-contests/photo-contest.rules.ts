@@ -14,9 +14,9 @@ export function acceptsEntries(contest: IContestRecord, now: Date): boolean {
 export function assertOpen(contest: IContestRecord, now: Date): void {
   if (!acceptsEntries(contest, now)) throw new ConflictException('Ce concours n’accepte plus de participation ou n’a pas encore commencé.');
 }
-export function assertSubmission(trip: IEligibleTripRecord | null, userId: string, countryId: string): asserts trip is IEligibleTripRecord & { coverStoragePath: string } {
+export function assertSubmission(trip: IEligibleTripRecord | null, userId: string): asserts trip is IEligibleTripRecord & { coverStoragePath: string } {
   if (!trip || trip.userId !== userId) throw new ForbiddenException('Ce voyage ne vous appartient pas.');
-  if (trip.visibility !== 'public' || !trip.countryIds.includes(countryId) || !trip.coverStoragePath) {
+  if (!trip.eligible || !trip.coverStoragePath) {
     throw new BadRequestException('Un voyage PUBLIC dans ce pays avec une cover est nécessaire.');
   }
 }

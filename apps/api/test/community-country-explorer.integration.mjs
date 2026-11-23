@@ -8,11 +8,11 @@ test('country explorer aggregates unique travelers and public ratings, ordered p
   const rollback = new Error('Rollback country explorer fixtures');
   try {
     await assert.rejects(db.transaction(async tx => {
-      const country = await tx.orm.public.Country.where({ iso3: 'JPN' }).first();
+      const country = await tx.orm.public.Country.create({ iso2: 'XJ', iso3: 'XJP', name: 'Country fixture', slug: randomUUID(), continentCode: 'AS' });
       assert.ok(country, 'Run npm run db:seed first');
       const userIds = [randomUUID(), randomUUID()];
       for (const id of userIds) {
-        await tx.orm.public.User.create({
+        await tx.orm.public.User.create({ profileVisibility: 'PUBLIC',
           id,
           email: `${id}@tripdex.invalid`,
           username: `country-${id}`,
@@ -52,7 +52,7 @@ test('country explorer aggregates unique travelers and public ratings, ordered p
         },
       };
       const repository = new CommunityCountryExplorerRepository(database);
-      const rows = await repository.detail('JPN', '2042-06-15');
+      const rows = await repository.detail('XJP', '2042-06-15');
 
       assert.equal(rows.length, 4);
       assert.equal(rows[0].travelers, 2);

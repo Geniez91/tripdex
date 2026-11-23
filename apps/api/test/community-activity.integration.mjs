@@ -1,25 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import { test } from 'node:test';
-import ts from 'typescript';
 import { db } from '../dist/prisma/db.js';
 
-// Execute the current source without a build or a mocked SQL boundary.
-function sourceClass(path, name) {
-  const module = { exports: {} };
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
-    experimentalDecorators: true,
-  } }).outputText;
-  vm.runInNewContext(code, { module, exports: module.exports,
-    require: () => ({ Injectable: () => value => value }) });
-  return module.exports[name];
-}
-const Repository = sourceClass('../src/community/repositories/community-activity.repository.ts', 'CommunityActivityRepository');
-const Mapper = sourceClass('../src/community/mappers/community-activity.mapper.ts', 'CommunityActivityMapper');
+import { CommunityActivityRepository as Repository } from '../dist/community/repositories/community-activity.repository.js';
+import { CommunityActivityMapper as Mapper } from '../dist/community/mappers/community-activity.mapper.js';
 
 test('a user can see their own PUBLIC trip and another user PUBLIC trip, but not their PRIVATE trip', async () => {
   const rollback = new Error('rollback self activity fixtures');
@@ -28,7 +13,7 @@ test('a user can see their own PUBLIC trip and another user PUBLIC trip, but not
       const currentUserId = randomUUID();
       const otherUserId = randomUUID();
       for (const id of [currentUserId, otherUserId]) {
-        await tx.orm.public.User.create({ id, username: id, email: `${id}@tripdex.invalid` });
+        await tx.orm.public.User.create({ profileVisibility: 'PUBLIC', id, username: id, email: `${id}@tripdex.invalid` });
       }
       const country = await tx.orm.public.Country.where({ iso3: 'JPN' }).first();
       const create = async (userId, visibility, createdAt) => {
@@ -41,7 +26,7 @@ test('a user can see their own PUBLIC trip and another user PUBLIC trip, but not
       const privateTrip = await create(currentUserId, 'private', '2099-01-04T00:00:00.000Z');
       const other = await create(otherUserId, 'public', '2099-01-02T00:00:00.000Z');
       const repository = new Repository({ client: { raw: db.raw, runtime: () => ({ query: plan => tx.query(plan) }) } });
-      const records = Mapper.group(await repository.list(10, null));
+      const records = Mapper.group(await repository.list(10, null, '2026-11-20'));
       const ids = records.map(r => r.item.trip.id);
       assert.ok(ids.includes(own.id));
       assert.ok(ids.includes(other.id));

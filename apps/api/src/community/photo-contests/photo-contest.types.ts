@@ -26,11 +26,11 @@ export interface IContestDetailRecord {
 }
 export interface IEligibleTripRecord {
   id: string; userId: string; visibility: string; coverStoragePath: string | null;
-  countryIds: string[];
+  eligible: boolean;
 }
 export interface IContestTransaction {
   contest: IContestRecord;
-  trip(id: string): Promise<IEligibleTripRecord | null>;
+  trip(id: string, countryId: string, today: string): Promise<IEligibleTripRecord | null>;
   ownSubmission(userId: string): Promise<ISubmissionRecord | null>;
   submit(userId: string, tripId: string, path: string): Promise<void>;
   candidates(): Promise<ICandidateRecord[]>;

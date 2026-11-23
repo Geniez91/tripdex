@@ -90,6 +90,23 @@
               }
             ]
           },
+          "profile_visibility": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PRIVATE",
+                "value": "PRIVATE"
+              },
+              {
+                "name": "FRIENDS",
+                "value": "FRIENDS"
+              },
+              {
+                "name": "PUBLIC",
+                "value": "PUBLIC"
+              }
+            ]
+          },
           "trip_visibility": {
             "codecId": "pg/text@1",
             "members": [
@@ -1626,6 +1643,19 @@
                   "kind": "scalar"
                 }
               },
+              "profileVisibility": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "profile_visibility",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "residenceCountryId": {
                 "nullable": true,
                 "type": {
@@ -1748,6 +1778,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "profileVisibility": {
+                  "column": "profileVisibility"
                 },
                 "residenceCountryId": {
                   "column": "residenceCountryId"
@@ -2021,6 +2054,41 @@
       "public": {
         "entries": {
           "rls": {
+            "photoContestSubmission": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "photoContestSubmission"
+            },
+            "photoContestVote": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "photoContestVote"
+            },
+            "trip": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "trip"
+            },
+            "tripCity": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "tripCity"
+            },
+            "tripCountry": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "tripCountry"
+            },
+            "tripPlace": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "tripPlace"
+            },
+            "user": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "user"
+            },
             "userCityPreference": {
               "kind": "rls",
               "namespaceId": "public",
@@ -3326,6 +3394,13 @@
               "uniques": []
             },
             "user": {
+              "checks": [
+                {
+                  "expression": "\"profileVisibility\" IN ('PRIVATE', 'FRIENDS', 'PUBLIC')",
+                  "name": "user_profileVisibility_check_1abe19dd",
+                  "prefix": "user_profileVisibility_check"
+                }
+              ],
               "columns": {
                 "avatarUrl": {
                   "codecId": "pg/text@1",
@@ -3355,6 +3430,21 @@
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": false
+                },
+                "profileVisibility": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "PRIVATE"
+                  },
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "profile_visibility",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 },
                 "residenceCountryId": {
                   "codecId": "pg/text@1",
@@ -3714,6 +3804,14 @@
                 "CLOSED"
               ]
             },
+            "profile_visibility": {
+              "kind": "valueSet",
+              "values": [
+                "PRIVATE",
+                "FRIENDS",
+                "PUBLIC"
+              ]
+            },
             "trip_visibility": {
               "kind": "valueSet",
               "values": [
@@ -3727,7 +3825,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "113c1695fbf73cd02f5690ef45a8b58fbcafb32b3443df38af7a1bf3f89e8b46"
+    "storageHash": "bce6c24eeff84086f36a92a5c5e0c21d29cf9a5c61adcff3ff1b7b242d9d3ffb"
   },
   "execution": {
     "executionHash": "ac89194c409a74a84926578650953eb5eebf5d3b49e40622ff132d646f4b8da7",
