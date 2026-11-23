@@ -10,7 +10,7 @@ import { createTrip, updateTripCover } from "~/services/api/trips";
 import { statusCodeFrom } from "~/services/errors";
 
 const props = defineProps<{ countries: Country[]; loading: boolean }>();
-const emit = defineEmits<{ created: [trip: CreatedTrip] }>();
+const emit = defineEmits<{ persisted: []; created: [trip: CreatedTrip] }>();
 const api = useTripdexApi();
 const communityActivity = useCommunityActivity();
 const tripsCache = useTrips();
@@ -87,12 +87,13 @@ async function submit(): Promise<void> {
         }),
       ));
     if (!savedTrip.value) {
+      savedTrip.value = trip;
+      emit("persisted");
       tripsCache.invalidate();
       progression.invalidate();
       achievements.invalidate();
       if (trip.visibility === "public") communityActivity.invalidate();
     }
-    savedTrip.value = trip;
     if (cover.value) {
       uploading.value = true;
       const body = new FormData();

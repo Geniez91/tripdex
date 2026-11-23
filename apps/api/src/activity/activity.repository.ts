@@ -1,3 +1,4 @@
+import { friendTripColumns, visibleFriendTrips } from './friend-travel.queries.js';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../prisma/database.service.js';
 import { nextUtcDayStart } from '../trips/travel-date.js';
@@ -56,26 +57,11 @@ export class ActivityRepository {
     tripId: string | null = null,
   ) {
     const db = this.database.client;
-    const plan = db.raw
-      .sql`SELECT t.id,t.title,t."startDate" AS date,t."endDate",u.username,t."userId",t."coverStoragePath"
-      FROM public.relationship r JOIN public."user" u ON u.id = CASE WHEN r."firstUserId"=${viewer} THEN r."secondUserId" ELSE r."firstUserId" END
-      JOIN public.trip t ON t."userId"=u.id
-      WHERE ${viewer} IN (r."firstUserId",r."secondUserId") AND r.status='ACCEPTED'
-        AND u."profileVisibility" IN ('FRIENDS','PUBLIC') AND t.visibility IN ('friends','public')
-        AND t."startDate"<${nextUtcDayStart(today)}
-        AND NOT EXISTS (SELECT 1 FROM public."userBlock" b WHERE (b."blockerId",b."blockedId") IN ((u.id,${viewer}),(${viewer},u.id)))
-        AND (${tripId === null} OR t.id=${tripId ?? ''})
-      ORDER BY t."startDate" DESC,t.id LIMIT 13 OFFSET ${offset}`
-      .returnsRow({
-        id: 'pg/text@1',
-        title: 'pg/text@1',
-        date: 'pg/timestamptz-string@1',
-        endDate: { codecId: 'pg/timestamptz-string@1', nullable: true },
-        username: 'pg/text@1',
-        userId: 'pg/text@1',
-        coverStoragePath: { codecId: 'pg/text@1', nullable: true },
-      })
-      .build();
+    const trips = visibleFriendTrips(db, viewer, today);
+    const plan = db.raw.sql`
+      SELECT * FROM (${trips}) visible WHERE (${tripId === null} OR id=${tripId ?? ''})
+      ORDER BY date DESC,id LIMIT 13 OFFSET ${offset}
+    `.returnsRow(friendTripColumns).build();
     const rows = [];
     for await (const row of db.runtime().query(plan)) rows.push(row);
     return rows;

@@ -2,6 +2,7 @@
 import type { Country, CreatedTrip } from "~/types/tripdex";
 import { getVisitedCountries } from "~/services/api/profile";
 import CommunityExplorer from "~/components/community/CommunityExplorer.vue";
+import FriendInspiration from "~/components/community/FriendInspiration.vue";
 import TravelerSearch from "~/components/community/TravelerSearch.vue";
 import CommunityActivityFeed from "~/components/community/CommunityActivityFeed.vue";
 import { getCountries } from "~/services/api/countries";
@@ -46,10 +47,12 @@ onMounted(() => {
 });
 const communityRevision = ref(0);
 const selectedCountryIso3 = ref<string | null>(null);
-async function onCreated(trip: CreatedTrip): Promise<void> {
-  savedTrip.value = trip;
-  if (auth.status.value === "authenticated") await refreshVisited();
+function onPersisted(): void {
   communityRevision.value++;
+  if (auth.status.value === "authenticated") void refreshVisited();
+}
+function onCreated(trip: CreatedTrip): void {
+  savedTrip.value = trip;
   logDialog.value = false;
 }
 </script>
@@ -110,6 +113,7 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
           <TripForm
             :countries="countries"
             :loading="countriesStatus === 'pending' || countriesStatus === 'idle'"
+            @persisted="onPersisted"
             @created="onCreated"
           />
         </div>
@@ -164,6 +168,15 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
       </section>
       <CommunityActivityFeed />
     </div>
+    <section class="mt-8 pt-5 border-t" aria-labelledby="inspiration-title">
+      <h2 id="inspiration-title">Inspiré par mes amis</h2>
+      <ClientOnly>
+        <FriendInspiration v-if="auth.profile.value" :key="auth.sessionVersion.value" :revision="communityRevision" />
+        <p v-else-if="auth.status.value === 'anonymous'" class="my-3">
+          <NuxtLink to="/login?redirect=/">Connectez-vous</NuxtLink> pour découvrir les destinations de vos amis.
+        </p>
+      </ClientOnly>
+    </section>
     <section class="mt-8 pt-5 border-t" aria-labelledby="traveler-search-title">
       <h2 id="traveler-search-title">Trouver des voyageurs</h2>
       <ClientOnly>

@@ -17,6 +17,14 @@ import { DexRepository } from '../dex/dex.repository.js';
 import { TripCoversService } from '../trips/trip-covers.service.js';
 import { ActivityRepository } from './activity.repository.js';
 
+import { InspirationRepository } from './inspiration.repository.js';
+
+function destinationKind(value: unknown) {
+  if (value === 'countries' || value === 'cities' || value === 'places')
+    return value;
+  throw new BadRequestException('Catégorie invalide.');
+}
+
 function pageOffset(value: unknown) {
   if (value === undefined) return 0;
   if (typeof value !== 'string' || !/^\d{1,9}$/.test(value))
@@ -28,6 +36,7 @@ function pageOffset(value: unknown) {
 @UseGuards(AuthGuard)
 export class ActivityController {
   constructor(
+    private readonly inspiration: InspirationRepository,
     private readonly activity: ActivityRepository,
     private readonly achievements: AchievementsService,
     private readonly dex: DexRepository,
@@ -72,6 +81,38 @@ export class ActivityController {
       })),
     );
     return { items, nextOffset: rows.length > 12 ? offset + 12 : null };
+  }
+
+  @Get('inspiration/:kind')
+  @Header('Cache-Control', 'private, no-store')
+  suggestions(
+    @CurrentUser() user: ITripDexUser,
+    @Param('kind') kind: string,
+    @Query('offset') offset?: string,
+  ) {
+    return this.inspiration.suggestions(
+      user.id,
+      utcToday(),
+      destinationKind(kind),
+      pageOffset(offset),
+    );
+  }
+
+  @Get('inspiration/:kind/:id/trips')
+  @Header('Cache-Control', 'private, no-store')
+  sources(
+    @CurrentUser() user: ITripDexUser,
+    @Param('kind') kind: string,
+    @Param('id') id: string,
+    @Query('offset') offset?: string,
+  ) {
+    return this.inspiration.sources(
+      user.id,
+      utcToday(),
+      destinationKind(kind),
+      id,
+      pageOffset(offset),
+    );
   }
 
   @Get('friends')

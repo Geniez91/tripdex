@@ -754,3 +754,130 @@ for (const width of [1440,390]) {
     await page.screenshot({path:info.outputPath('detail.png')});
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`friend inspiration at ${width}px`, async ({page}, info) => {
+    await setup(page);
+    await page.setViewportSize({width,height:900});
+    const trip = {id:'trip-one',title:'Carnet de Kyoto',username:'camille',date:'2026-05-02',endDate:null,coverUrl:null};
+    const countries = ['Japon','Italie','Grèce'].map((name,index) => ({id:'country-'+index,name,friendCount:3-index}));
+    await page.route('**/test-api/me/activity/inspiration/*?*', route => {
+      const kind = new URL(route.request().url()).pathname.split('/').pop();
+      const items = kind === 'countries' ? countries : kind === 'places' ? [] : [{id:'city',name:'Kyoto',friendCount:1}];
+      return route.fulfill({json:{hasFriends:true,items,nextOffset:null}});
+    });
+    await page.route('**/test-api/me/activity/inspiration/countries/country-0/trips?*', route => route.fulfill({
+      json:{items:[{id:trip.id,title:trip.title,username:trip.username}],nextOffset:null}
+    }));
+    await page.route('**/test-api/me/activity/friends/trip-one',route=>route.fulfill({json:trip}));
+    await page.route('**/test-api/me/preferences', route => route.fulfill({json:{countries:[],cities:[],places:[]}}));
+    await page.route('**/test-api/me/preferences/countries/country-0', route => {
+      expect(route.request().method()).toBe('PATCH');
+      expect(route.request().postDataJSON()).toEqual({wantToGo:true});
+      return route.fulfill({json:{wantToGo:true,favorite:false}});
+    });
+    await page.goto('/');
+    const section = page.getByRole('region',{name:'Inspiré par mes amis'});
+    await section.getByRole('button',{name:'Villes',exact:true}).click();
+    await expect(section.getByText('Kyoto')).toBeVisible();
+    await expect(section.getByRole('button',{name:'À faire'})).toHaveCount(0);
+    await section.getByRole('button',{name:'Lieux',exact:true}).click();
+    await expect(section.getByText(/Aucune nouvelle destination/)).toBeVisible();
+    await section.getByRole('button',{name:'Pays',exact:true}).click();
+    const japan = section.getByRole('article').filter({hasText:'Japon'});
+    await expect(japan.getByText('Visitée par 3 amis')).toBeVisible();
+    const bookmark = japan.getByRole('button',{name:'À faire'});
+    await bookmark.click();
+    await expect(bookmark).toHaveAttribute('aria-pressed','true');
+    await japan.getByRole('button',{name:'Voir les voyages'}).click();
+    const source = japan.getByRole('link',{name:trip.title});
+    await expect(source).toHaveAttribute('href','/community/trips/trip-one');
+    await section.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}));
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:info.outputPath('inspiration.png')});
+    await source.click();
+    await expect(page.getByRole('heading',{name:trip.title})).toBeVisible();
+  });
+}
+
+for (const cover of ["none", "success", "retry"] as const) {
+test(`Explorer refreshes the active inspiration page only after saving the trip (cover: ${cover})`, async ({ page }) => {
+  await setup(page);
+  const japan = countries.find((country: { iso2: string }) => country.iso2 === "JP");
+  const italy = countries.find((country: { iso2: string }) => country.iso2 === "IT");
+  const visited = new Set<string>();
+  const reads: string[] = [];
+  let rejectSave = cover === "none";
+  let posts = 0;
+  let uploads = 0;
+  await page.route("**/test-api/me/trips/saved-trip/cover", route => {
+    expect(route.request().method()).toBe("PUT");
+    uploads++;
+    return cover === "retry" && uploads === 1
+      ? route.fulfill({ status: 400, json: { message: "Cover refused" } })
+      : route.fulfill({ json: { coverUrl: null } });
+  });
+  await page.route("**/test-api/me/activity/inspiration/*?*", route => {
+    const url = new URL(route.request().url());
+    const offset = Number(url.searchParams.get("offset"));
+    reads.push(url.pathname.split("/").pop() + ":" + offset);
+    const items = (offset === 0 ? countries.slice(0, 6) : [japan, italy])
+      .filter(country => !visited.has(country.id))
+      .map(country => ({ id: country.id, name: country.name, friendCount: 1 }));
+    return route.fulfill({ json: { hasFriends: true, items, nextOffset: offset === 0 ? 6 : null } });
+  });
+  await page.route("**/test-api/me/visited-countries", route =>
+    route.fulfill({ json: visited.size ? [japan] : [] }));
+  await page.route("**/test-api/trips", route => {
+    expect(route.request().method()).toBe("POST");
+    const trip = route.request().postDataJSON();
+    expect(trip.countryIds).toEqual([japan.id]);
+    expect(trip.startDate).toBe("2020-05-01");
+    posts++;
+    if (rejectSave) return route.fulfill({ status: 400, json: { message: "Refusé" } });
+    visited.add(japan.id);
+    return route.fulfill({ status: 201, json: { ...trip, id: "saved-trip", countries: [{ country: japan, position: 0, isRevisit: false }], cities: [], containsRevisit: false } });
+  });
+  await page.goto("/");
+  const section = page.getByRole("region", { name: "Inspiré par mes amis" });
+  await section.getByRole("button", { name: "Destinations suivantes" }).click();
+  const suggestion = section.getByRole("heading", { name: japan.name, exact: true });
+  await expect(suggestion).toBeVisible();
+  const navigations: string[] = [];
+  page.on("framenavigated", frame => { if (frame === page.mainFrame()) navigations.push(frame.url()); });
+  await page.getByRole("button", { name: "Logger un voyage", exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Titre du voyage").fill("Mon séjour au Japon");
+  await dialog.getByLabel("Début", { exact: true }).fill("2020-05-01");
+  await dialog.getByRole("checkbox", { name: japan.name, exact: true }).check();
+  const save = dialog.getByRole("button", { name: "Enregistrer mon voyage" });
+  if (cover !== "none") {
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: "cover.png", mimeType: "image/png",
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=", "base64"),
+    });
+  }
+  if (rejectSave) {
+    await save.click();
+    await expect(dialog.getByText("Vérifiez le titre, les dates et les pays sélectionnés.")).toBeVisible();
+    expect(reads).toEqual(["countries:0", "countries:6"]);
+    rejectSave = false;
+  }
+  await save.click();
+  if (cover === "retry") {
+    await expect(dialog.getByText(/Le voyage est enregistré, mais l’envoi de la cover a échoué/)).toBeVisible();
+    // The background is inert while the upload error dialog is open.
+    const cards = page.locator('section[aria-labelledby="inspiration-title"] article h3');
+    await expect(cards).toHaveText([italy.name]);
+    expect(reads).toEqual(["countries:0", "countries:6", "countries:6"]);
+    await dialog.getByRole("button", { name: "Terminer l’enregistrement" }).click();
+  }
+  await expect(dialog).toBeHidden();
+  await expect(section.getByRole("heading", { name: italy.name, exact: true })).toBeVisible();
+  await expect(suggestion).toHaveCount(0);
+  expect(reads).toEqual(["countries:0", "countries:6", "countries:6"]);
+  expect(navigations).toEqual([]);
+  expect(posts).toBe(cover === "none" ? 2 : 1);
+  expect(uploads).toBe(cover === "none" ? 0 : cover === "retry" ? 2 : 1);
+});
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TPreferenceField, TPreferenceKind, TVisitEligibility } from "~/types/interfaces/preferences";
 
-const props = defineProps<{ kind: TPreferenceKind; entityId: string; eligibility: TVisitEligibility }>();
+const props = defineProps<{ kind: TPreferenceKind; entityId: string; eligibility: TVisitEligibility; wantToGoOnly?: boolean }>();
 const preferences = usePreferences();
 const auth = useAuth();
 const error = ref("");
@@ -34,14 +34,14 @@ async function toggle(field: TPreferenceField) {
     </button>
     <template v-else-if="preferences.status.value === 'success'">
       <div class="d-flex flex-wrap ga-2">
-        <VBtn variant="outlined" size="small" :aria-pressed="state.favorite"
+        <VBtn v-if="!wantToGoOnly" variant="outlined" size="small" :aria-pressed="state.favorite"
           :prepend-icon="state.favorite ? 'mdi-heart' : 'mdi-heart-outline'"
           :disabled="pending || (!state.favorite && unavailable)" @click="toggle('favorite')">Favori</VBtn>
         <VBtn v-if="kind !== 'cities'" variant="outlined" size="small" :aria-pressed="state.wantToGo"
           :prepend-icon="state.wantToGo ? 'mdi-bookmark' : 'mdi-bookmark-outline'"
           :disabled="pending" @click="toggle('wantToGo')">À faire</VBtn>
       </div>
-      <p v-if="!state.favorite && unavailable" class="text-caption mt-1">
+      <p v-if="!wantToGoOnly && !state.favorite && unavailable" class="text-caption mt-1">
         {{ eligibility === 'unvisited' ? 'Disponible après une visite enregistrée.' : 'Impossible de vérifier la visite pour le moment.' }}
       </p>
     </template>
