@@ -676,3 +676,29 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: testInfo.outputPath("empty.png"), fullPage: true });
   });
 }
+
+for (const width of [1440,390]) {
+  test(`traveler journal and friendship action at ${width}px`, async ({page}, info) => {
+    await setup(page);
+    await page.setViewportSize({width,height:900});
+    let relationship='none';
+    await page.route('**/test-api/profiles/camille?*',route=>route.fulfill({json:{
+      username:'camille',relationship,nextOffset:null,trips:[
+        {id:'a',title:'Carnet de Kyoto',startDate:'2026-05-01',endDate:'2026-05-08',coverUrl:null},
+        {id:'b',title:'Un week-end à Lyon',startDate:'2026-06-01',endDate:null,coverUrl:null}]
+    }}));
+    await page.route('**/test-api/me/relationships/camille',route=>{
+      expect(route.request().headers().authorization).toBe('Bearer test-token');
+      relationship=route.request().method()==='POST'?'outgoing':'none';
+      return route.fulfill({status:204});
+    });
+    await page.goto('/u/camille');
+    await expect(page.getByRole('heading',{name:'@camille'})).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(2);
+    await page.getByRole('button',{name:'Demander en ami'}).click();
+    await page.getByRole('button',{name:'Annuler la demande'}).click();
+    await expect(page.getByRole('button',{name:'Demander en ami'})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:info.outputPath('journal.png')});
+  });
+}
