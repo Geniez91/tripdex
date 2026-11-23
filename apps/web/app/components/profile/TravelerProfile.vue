@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TravelComparison from "./TravelComparison.vue";
 import {
   readTraveler,
   requestFriendship,
@@ -66,6 +67,7 @@ onMounted(() => load());
         }}
       </VBtn>
     </div>
+    <TravelComparison v-if="profile.relationship && profile.relationship !== 'owner' && !busy" :username="profile.username" />
     <h2 class="mb-4">Journal de voyage</h2>
     <p v-if="!profile.trips.length">Aucun voyage à afficher.</p>
     <VRow v-else

@@ -70,6 +70,12 @@ test('traveler pages authorize identity, each page and cover before disclosure',
         startDate: date.toISOString(),
         title,
       });
+    const compare = () =>
+      http
+        .get('/profiles/' + name + '/comparison')
+        .set('Authorization', 'Bearer ' + peer);
+    await http.get('/profiles/' + name + '/comparison').expect(401);
+    await compare().expect(404);
     await read().expect(404);
     await http
       .get('/profiles/' + name)
@@ -107,6 +113,69 @@ test('traveler pages authorize identity, each page and cover before disclosure',
       signed,
       visible.map((t) => t.id),
     );
+    const myTrip = async (date) =>
+      db.orm.public.Trip.create({
+        userId: peer,
+        title: 'Comparison',
+        visibility: 'private',
+        startDate: date.toISOString(),
+      });
+    const mine = await myTrip(today),
+      revisit = await myTrip(today),
+      future = await myTrip(tomorrow);
+    const theirs = await db.orm.public.Trip.where({ userId: owner }).all();
+    const expected = {};
+    const friendsExpected = {};
+    for (const [kind, model, table] of [
+      ['countries', 'TripCountry', 'country'],
+      ['cities', 'TripCity', 'city'],
+      ['places', 'TripPlace', 'place'],
+    ]) {
+      // Use stable ids from the seeded canonical catalog; only the fixture Trips are mutated.
+      const { rows } = await sql.query(
+        'SELECT id,name FROM public.' + table + ' ORDER BY name,id LIMIT 7',
+      );
+      assert.equal(rows.length, 7);
+      const attach = (trip, index) =>
+        db.orm.public[model].create({
+          tripId: trip.id,
+          [table + 'Id']: rows[index].id,
+          ...(table === 'country' ? { position: index } : {}),
+        });
+      await attach(mine, 0);
+      await attach(revisit, 0);
+      await attach(mine, 1);
+      await attach(future, 4);
+      await attach(
+        theirs.find((t) => t.title === 'started'),
+        0,
+      );
+      await attach(
+        theirs.find((t) => t.title === 'started'),
+        2,
+      );
+      await attach(
+        theirs.find((t) => t.title === 'friends'),
+        3,
+      );
+      await attach(
+        theirs.find((t) => t.title === 'future'),
+        5,
+      );
+      await attach(
+        theirs.find((t) => t.title === 'private'),
+        6,
+      );
+      const group = (...indexes) => ({
+        count: indexes.length,
+        items: indexes.map((i) => rows[i]),
+      });
+      expected[kind] = { common: group(0), mine: group(1), theirs: group(2) };
+      friendsExpected[kind] = { ...expected[kind], theirs: group(2, 3) };
+    }
+    await compare()
+      .expect('Cache-Control', 'private, no-store')
+      .expect(200, expected);
     await read(peer).expect(200);
     const rel = (who, target, suffix = '') =>
       http
@@ -114,10 +183,13 @@ test('traveler pages authorize identity, each page and cover before disclosure',
         .set('Authorization', 'Bearer ' + who);
     await rel(peer, name).expect(204);
     assert.equal((await read(peer)).body.relationship, 'outgoing');
+    await compare().expect(200, expected);
     await privacy('FRIENDS');
+    await compare().expect(404);
     await read(peer).expect(404);
     await read().expect(404);
     await rel(owner, peer, '/accept').expect(204);
+    await compare().expect(200, friendsExpected);
     const friendPages = [
       ...(await read(peer)).body.trips,
       ...(await read(peer, 12)).body.trips,
@@ -128,6 +200,7 @@ test('traveler pages authorize identity, each page and cover before disclosure',
       friendPages.every((t) => ['friends', 'started'].includes(t.title)),
     );
     await privacy('PRIVATE');
+    await compare().expect(404);
     await read(peer).expect(404);
     await privacy('PUBLIC');
     for (const [actor, target] of [
@@ -139,6 +212,7 @@ test('traveler pages authorize identity, each page and cover before disclosure',
         .put(path)
         .set('Authorization', 'Bearer ' + actor)
         .expect(204);
+      await compare().expect(404);
       signed.length = 0;
       await read(peer).expect(404);
       assert.deepEqual(signed, []);
@@ -148,7 +222,12 @@ test('traveler pages authorize identity, each page and cover before disclosure',
         .expect(204);
     }
   } finally {
-    await sql.query('DELETE FROM public.trip WHERE "userId"=$1', [owner]);
+    for (const link of ["tripCity","tripCountry","tripPlace"]) {
+      await sql.query('DELETE FROM public."'+link+'" WHERE "tripId" IN (SELECT id FROM public.trip WHERE "userId"=ANY($1::text[]))',[[owner,peer]]);
+    }
+    await sql.query('DELETE FROM public.trip WHERE "userId"=ANY($1::text[])', [
+      [owner, peer],
+    ]);
     await sql.query('DELETE FROM public."user" WHERE id=ANY($1::text[])', [
       [owner, peer],
     ]);

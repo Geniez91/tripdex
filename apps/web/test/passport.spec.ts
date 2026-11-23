@@ -699,6 +699,16 @@ for (const width of [1440,390]) {
     await page.getByRole('button',{name:'Annuler la demande'}).click();
     await expect(page.getByRole('button',{name:'Demander en ami'})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.screenshot({path:info.outputPath('journal.png')});
+    const empty = {count:0,items:[]};
+    await page.route('**/test-api/profiles/camille/comparison',route=>route.fulfill({json:{
+      countries:{common:{count:1,items:[{id:'jp',name:'Japon'}]},mine:empty,theirs:empty},
+      cities:{common:empty,mine:{count:1,items:[{id:'paris',name:'Paris'}]},theirs:empty},
+      places:{common:empty,mine:empty,theirs:{count:1,items:[{id:'gion',name:'Gion'}]}}
+    }}));
+    await page.getByText('Comparer nos voyages',{exact:true}).click();
+    const comparison=page.getByRole('region',{name:'Comparer nos voyages'});
+    for(const name of ['Japon','Paris','Gion']) await expect(comparison.getByText(name,{exact:true})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:info.outputPath('comparison.png'),fullPage:true});
   });
 }

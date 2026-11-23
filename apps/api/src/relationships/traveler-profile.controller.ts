@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  UnauthorizedException,
   Controller,
   Get,
   Param,
@@ -33,6 +34,13 @@ export class TravelerProfileController {
     private readonly profiles: TravelerProfileRepository,
     private readonly covers: TripCoversService,
   ) {}
+  @Get(':username/comparison')
+  compare(@Param('username') username: string, @Req() req: IAuthRequest) {
+    const viewer = req[authenticatedUser];
+    if (!viewer) throw new UnauthorizedException();
+    return this.profiles.compare(username, viewer.id);
+  }
+
   @Get(':username')
   async read(
     @Param('username') username: string,

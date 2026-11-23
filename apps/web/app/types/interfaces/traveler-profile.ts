@@ -10,3 +10,11 @@ export interface ITravelerProfile {
   }[];
   nextOffset: number | null;
 }
+
+export type TTravelComparison = Record<
+  "countries" | "cities" | "places",
+  Record<
+    "common" | "mine" | "theirs",
+    { count: number; items: { id: string; name: string }[] }
+  >
+>;
