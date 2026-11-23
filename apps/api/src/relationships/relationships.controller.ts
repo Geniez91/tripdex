@@ -8,6 +8,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
   Put,
   UseGuards,
 } from '@nestjs/common';
@@ -20,6 +21,22 @@ import { RelationshipsRepository } from './relationships.repository.js';
 @UseGuards(AuthGuard)
 export class RelationshipsController {
   constructor(private readonly connections: RelationshipsRepository) {}
+  @Get('travelers')
+  @Header('Cache-Control', 'private, no-store')
+  search(
+    @CurrentUser() user: ITripDexUser,
+    @Query('q') input: unknown,
+    @Query('after') after?: unknown,
+  ) {
+    const prefix = typeof input === 'string' ? input.trim().toLowerCase() : '';
+    if (!/^[a-z0-9_]{3,30}$/.test(prefix))
+      throw new BadRequestException('Préfixe de pseudo invalide.');
+    if (after !== undefined && (typeof after !== 'string' ||
+        !/^[a-z0-9_]{3,30}$/.test(after) || !after.startsWith(prefix)))
+      throw new BadRequestException('Pagination invalide.');
+    return this.connections.search(user.id, prefix, after ?? '');
+  }
+
   @Get('relationships')
   @Header('Cache-Control', 'private, no-store')
   list(@CurrentUser() user: ITripDexUser) {

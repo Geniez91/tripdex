@@ -18,3 +18,8 @@ export type TTravelComparison = Record<
     { count: number; items: { id: string; name: string }[] }
   >
 >;
+
+export interface ITravelerSearchPage {
+  items: { username: string; avatarUrl: string | null }[];
+  nextAfter: string | null;
+}

@@ -692,7 +692,22 @@ for (const width of [1440,390]) {
       relationship=route.request().method()==='POST'?'outgoing':'none';
       return route.fulfill({status:204});
     });
-    await page.goto('/u/camille');
+    await page.route('**/test-api/me/travelers?*', route => {
+      expect(route.request().headers().authorization).toBe('Bearer test-token');
+      expect(new URL(route.request().url()).searchParams.get('q')).toBe('cam');
+      return route.fulfill({ json: { items: [{ username: 'camille', avatarUrl: null }], nextAfter: null } });
+    });
+    await page.goto('/');
+    const search = page.getByRole('region', { name: 'Trouver des voyageurs' });
+    await search.getByLabel('Rechercher un voyageur').fill('CAM');
+    await search.getByRole('button', { name: 'Rechercher', exact: true }).click();
+    const result = search.getByRole('link', { name: '@camille' });
+    await expect(result).toHaveAttribute('href', '/u/camille');
+    await result.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(result).toBeInViewport();
+    await page.screenshot({ path: info.outputPath('traveler-search.png') });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await result.click();
     await expect(page.getByRole('heading',{name:'@camille'})).toBeVisible();
     await expect(page.getByRole('article')).toHaveCount(2);
     await page.getByRole('button',{name:'Demander en ami'}).click();

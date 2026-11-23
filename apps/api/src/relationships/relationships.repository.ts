@@ -16,6 +16,28 @@ import type { IConnections, TConnectionAction } from './relationships.types.js';
 export class RelationshipsRepository {
   constructor(private readonly database: DatabaseService) {}
 
+  async search(viewer: string, prefix: string, after: string) {
+    const db = this.database.client;
+    // Usernames are normalized on provisioning. starts_with treats "_" literally.
+    const plan = db.raw.sql`
+      SELECT u.username, u."avatarUrl" FROM public."user" u
+      WHERE u."profileVisibility" = 'PUBLIC' AND u.id <> ${viewer}
+        AND starts_with(u.username, ${prefix}) AND u.username > ${after}
+        AND NOT EXISTS (
+          SELECT 1 FROM public."userBlock" b
+          WHERE (b."blockerId", b."blockedId") IN ((${viewer}, u.id), (u.id, ${viewer}))
+        )
+      ORDER BY u.username LIMIT 11
+    `.returnsRow({
+      username: 'pg/text@1',
+      avatarUrl: { codecId: 'pg/text@1', nullable: true },
+    }).build();
+    const rows = [];
+    for await (const row of db.runtime().query(plan)) rows.push(row);
+    const items = rows.slice(0, 10);
+    return { items, nextAfter: rows.length > 10 ? items[9].username : null };
+  }
+
   async list(owner: string): Promise<IConnections> {
     const db = this.database.client;
     const query = db.raw.sql`

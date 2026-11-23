@@ -1,8 +1,15 @@
 import type { TripdexApi } from "~/types/interfaces/api";
 import type {
   ITravelerProfile,
+  ITravelerSearchPage,
   TTravelComparison,
 } from "~/types/interfaces/traveler-profile";
+
+export function searchTravelers(api: TripdexApi, prefix: string, after?: string) {
+  const query = new URLSearchParams({ q: prefix });
+  if (after) query.set("after", after);
+  return api.get<ITravelerSearchPage>("/me/travelers?" + query);
+}
 
 export function readTraveler(api: TripdexApi, username: string, offset = 0) {
   return api.get<ITravelerProfile>(

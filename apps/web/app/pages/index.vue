@@ -2,6 +2,7 @@
 import type { Country, CreatedTrip } from "~/types/tripdex";
 import { getVisitedCountries } from "~/services/api/profile";
 import CommunityExplorer from "~/components/community/CommunityExplorer.vue";
+import TravelerSearch from "~/components/community/TravelerSearch.vue";
 import CommunityActivityFeed from "~/components/community/CommunityActivityFeed.vue";
 import { getCountries } from "~/services/api/countries";
 
@@ -163,6 +164,15 @@ async function onCreated(trip: CreatedTrip): Promise<void> {
       </section>
       <CommunityActivityFeed />
     </div>
+    <section class="mt-8 pt-5 border-t" aria-labelledby="traveler-search-title">
+      <h2 id="traveler-search-title">Trouver des voyageurs</h2>
+      <ClientOnly>
+        <TravelerSearch v-if="auth.profile.value" :key="auth.sessionVersion.value" />
+        <p v-else-if="auth.status.value === 'anonymous'" class="my-3">
+          <NuxtLink to="/login?redirect=/">Connectez-vous</NuxtLink> pour rechercher un voyageur.
+        </p>
+      </ClientOnly>
+    </section>
   </main>
 </template>
 
