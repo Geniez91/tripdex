@@ -644,7 +644,10 @@ for (const width of [1440, 390]) {
       }
       return route.fulfill({ json: { profileVisibility: visibility } });
     });
-    await page.route("**/test-api/me/relationships/camille/accept", route => {
+    let finishAccept!: () => void;
+    const acceptance = new Promise<void>(resolve => { finishAccept = resolve; });
+    await page.route("**/test-api/me/relationships/camille/accept", async route => {
+      await acceptance;
       expect(route.request().method()).toBe("POST");
       friends.push(incoming.pop()!);
       return route.fulfill({ status: 204 });
@@ -654,6 +657,7 @@ for (const width of [1440, 390]) {
     const panel = page.getByRole("region", { name: "Mes relations" });
     const accept = panel.getByRole("button", { name: "Accepter camille" });
     await expect(accept).toBeVisible();
+    await expect(accept).toHaveClass(/bg-success/);
     await expect(page.getByRole("link", { name: "Relations", exact: true })).toHaveAttribute("aria-current", "page");
     for (const name of [...incoming, ...outgoing, ...friends, ...blocked])
       await expect(panel.getByText("@" + name, { exact: true })).toBeVisible();
@@ -662,7 +666,11 @@ for (const width of [1440, 390]) {
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: testInfo.outputPath("connections.png"), fullPage: true });
     await accept.focus();
+    await expect(accept).toBeFocused();
     await page.keyboard.press("Enter");
+    await expect(accept).toBeDisabled();
+    await expect(accept).toHaveClass(/v-btn--loading/);
+    finishAccept();
     await expect(panel.getByText("Aucune demande reçue.")).toBeVisible();
     await expect(panel.getByRole("listitem").filter({ hasText: "@camille" }).getByRole("button", { name: "Retirer" })).toBeVisible();
     await panel.getByRole("combobox").click();
@@ -678,6 +686,8 @@ for (const width of [1440, 390]) {
 }
 
 for (const width of [1440,390]) {
+  test.describe(`traveler suggestions at ${width}px`, () => {
+  test.use({ hasTouch: width === 390 });
   test(`traveler journal and friendship action at ${width}px`, async ({page}, info) => {
     await setup(page);
     await page.setViewportSize({width,height:900});
@@ -692,22 +702,37 @@ for (const width of [1440,390]) {
       relationship=route.request().method()==='POST'?'outgoing':'none';
       return route.fulfill({status:204});
     });
+    await page.route('**/test-api/community/activity*', route => route.fulfill({json:{activities:[],openContest:null,nextCursor:null}}));
+    await page.route('**/test-api/me/activity/friends?*', route => route.fulfill({json:{items:[],nextOffset:null}}));
+    await page.route('**/test-api/me/activity/inspiration/*?*', route => route.fulfill({json:{items:[],hasFriends:false,nextOffset:null}}));
     await page.route('**/test-api/me/travelers?*', route => {
       expect(route.request().headers().authorization).toBe('Bearer test-token');
       expect(new URL(route.request().url()).searchParams.get('q')).toBe('cam');
       return route.fulfill({ json: { items: [{ username: 'camille', avatarUrl: null }], nextAfter: null } });
     });
     await page.goto('/');
+    await page.addStyleTag({ content: "nuxt-devtools-frame, #nuxt-devtools-container { display: none !important; }" });
     const search = page.getByRole('region', { name: 'Trouver des voyageurs' });
-    await search.getByLabel('Rechercher un voyageur').fill('CAM');
-    await search.getByRole('button', { name: 'Rechercher', exact: true }).click();
-    const result = search.getByRole('link', { name: '@camille' });
-    await expect(result).toHaveAttribute('href', '/u/camille');
-    await result.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const field = search.getByLabel('Rechercher un voyageur');
+    await field.click();
+    await field.fill('CAM');
+    const result = page.getByRole('option', { name: '@camille' });
+    await expect(result).toBeVisible();
+    await field.scrollIntoViewIfNeeded();
+    await expect(field).toBeInViewport();
     await expect(result).toBeInViewport();
-    await page.screenshot({ path: info.outputPath('traveler-search.png') });
+    await expect.poll(async () => {
+      const anchor = await search.locator('.v-field').boundingBox();
+      const list = await page.getByRole('listbox').boundingBox();
+      if (!anchor || !list) return Infinity;
+      return Math.min(Math.abs(list.y - anchor.y - anchor.height), Math.abs(anchor.y - list.y - list.height));
+    }).toBeLessThan(12);
+    await page.screenshot({ path: info.outputPath('traveler-search.png'), animations: 'disabled' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await result.click();
+    if (width === 1440) {
+      await search.getByLabel('Rechercher un voyageur').press('ArrowDown');
+      await page.keyboard.press('Enter');
+    } else await result.tap();
     await expect(page.getByRole('heading',{name:'@camille'})).toBeVisible();
     await expect(page.getByRole('article')).toHaveCount(2);
     await page.getByRole('button',{name:'Demander en ami'}).click();
@@ -725,6 +750,7 @@ for (const width of [1440,390]) {
     for(const name of ['Japon','Paris','Gion']) await expect(comparison.getByText(name,{exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({path:info.outputPath('comparison.png'),fullPage:true});
+  });
   });
 }
 
@@ -760,18 +786,23 @@ for (const width of [1440, 390]) {
     await setup(page);
     await page.setViewportSize({width,height:900});
     const trip = {id:'trip-one',title:'Carnet de Kyoto',username:'camille',date:'2026-05-02',endDate:null,coverUrl:null};
-    const countries = ['Japon','Italie','Grèce'].map((name,index) => ({id:'country-'+index,name,friendCount:3-index}));
+    const countries = ['Japon','Italie','Grèce'].map((name,index) => ({id:'fixture-'+['JP','IT','GR'][index],name,friendCount:3-index}));
+    await page.route('**/test-api/community/memories', route => route.fulfill({json:
+      [['JPN','/country-flags/jp.svg'],['ITA','/missing-memory.jpg']].map(([countryCode,imageUrl]) => ({
+        countryCode, imageUrl, user:{username:'camille'},trip:{id:trip.id,title:trip.title}
+      }))
+    }));
     await page.route('**/test-api/me/activity/inspiration/*?*', route => {
       const kind = new URL(route.request().url()).pathname.split('/').pop();
       const items = kind === 'countries' ? countries : kind === 'places' ? [] : [{id:'city',name:'Kyoto',friendCount:1}];
       return route.fulfill({json:{hasFriends:true,items,nextOffset:null}});
     });
-    await page.route('**/test-api/me/activity/inspiration/countries/country-0/trips?*', route => route.fulfill({
+    await page.route('**/test-api/me/activity/inspiration/countries/fixture-JP/trips?*', route => route.fulfill({
       json:{items:[{id:trip.id,title:trip.title,username:trip.username}],nextOffset:null}
     }));
     await page.route('**/test-api/me/activity/friends/trip-one',route=>route.fulfill({json:trip}));
     await page.route('**/test-api/me/preferences', route => route.fulfill({json:{countries:[],cities:[],places:[]}}));
-    await page.route('**/test-api/me/preferences/countries/country-0', route => {
+    await page.route('**/test-api/me/preferences/countries/fixture-JP', route => {
       expect(route.request().method()).toBe('PATCH');
       expect(route.request().postDataJSON()).toEqual({wantToGo:true});
       return route.fulfill({json:{wantToGo:true,favorite:false}});
@@ -785,7 +816,14 @@ for (const width of [1440, 390]) {
     await expect(section.getByText(/Aucune nouvelle destination/)).toBeVisible();
     await section.getByRole('button',{name:'Pays',exact:true}).click();
     const japan = section.getByRole('article').filter({hasText:'Japon'});
-    await expect(japan.getByText('Visitée par 3 amis')).toBeVisible();
+    await expect(japan.getByText('Visité par 3 amis')).toBeVisible();
+    await expect(japan.getByRole('link',{name:'Japon'})).toHaveAttribute('href','/countries/japan');
+    await expect(japan.locator('.country-media img[loading=lazy]')).toHaveAttribute('src','/country-flags/jp.svg');
+    await expect(japan.getByText('Souvenir de @camille')).toBeVisible();
+    const italy = section.getByRole('article').filter({hasText:'Italie'});
+    await expect(italy.locator('.country-flag')).toHaveAttribute('src','/country-flags/it.svg');
+    await expect(italy.getByText('Souvenir de @camille')).toHaveCount(0);
+    await expect(section.getByText('Visité par 1 ami',{exact:true})).toBeVisible();
     const bookmark = japan.getByRole('button',{name:'À faire'});
     await bookmark.click();
     await expect(bookmark).toHaveAttribute('aria-pressed','true');
@@ -797,6 +835,9 @@ for (const width of [1440, 390]) {
     await page.screenshot({path:info.outputPath('inspiration.png')});
     await source.click();
     await expect(page.getByRole('heading',{name:trip.title})).toBeVisible();
+    await page.goBack();
+    await section.getByRole('link',{name:'Japon'}).click();
+    await expect(page).toHaveURL(/\/countries\/japan$/);
   });
 }
 
@@ -881,3 +922,53 @@ test(`Explorer refreshes the active inspiration page only after saving the trip 
   expect(uploads).toBe(cover === "none" ? 0 : cover === "retry" ? 2 : 1);
 });
 }
+
+test("remote traveler suggestions discard stale pages and handle Escape, retry and pagination", async ({ page }) => {
+  await setup(page);
+  const calls: string[] = [];
+  let releaseOld!: () => void;
+  const oldResponse = new Promise<void>(resolve => { releaseOld = resolve; });
+  let fail = true;
+  await page.route("**/test-api/me/travelers?*", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    const q = params.get("q")!;
+    calls.push(params.toString());
+    if (q === "old") await oldResponse;
+    if (q === "err" && fail) return route.fulfill({status:400,json:{}});
+    const username = params.has("after") ? "camille2" : q === "cam" ? "camille" : q;
+    return route.fulfill({json:{
+      items: q === "vide" ? [] : [{username,avatarUrl: params.has("after") ? "/country-flags/jp.svg" : "/missing-avatar.jpg"}],
+      nextAfter: username === "camille" ? username : null,
+    }});
+  });
+  await page.goto("/");
+  const input = page.getByLabel("Rechercher un voyageur");
+  await input.fill("ca");
+  await input.fill("old");
+  await expect.poll(() => calls).toEqual(["q=old"]);
+  await input.fill("camx");
+  await input.fill(" CAM ");
+  const first = page.getByRole("option",{name:"@camille",exact:true});
+  await expect(first).toBeVisible();
+  releaseOld();
+  await expect(first).toContainText("CA");
+  await page.getByText("Résultats suivants",{exact:true}).click();
+  await expect(page.getByRole("option",{name:"@camille2"})).toBeVisible();
+  await expect(page.getByRole("option",{name:"@camille2"}).locator("img")).toHaveAttribute("src","/country-flags/jp.svg");
+  await expect(first).toBeVisible();
+  expect(calls).toEqual(["q=old","q=cam","q=cam&after=camille"]);
+  await input.focus();
+  await input.press("Escape");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await input.press("Enter");
+  await expect(input).toBeFocused();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await input.fill("vide");
+  await expect(page.getByText("Aucun voyageur trouvé.")).toBeVisible();
+  await input.fill("err");
+  await expect(page.getByText("La recherche a échoué.")).toBeVisible();
+  fail = false;
+  await page.getByRole("listbox").getByText("Réessayer",{exact:true}).click();
+  await expect(page.getByRole("option",{name:"@err"})).toBeVisible();
+});

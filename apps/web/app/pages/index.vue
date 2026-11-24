@@ -171,7 +171,7 @@ function onCreated(trip: CreatedTrip): void {
     <section class="mt-8 pt-5 border-t" aria-labelledby="inspiration-title">
       <h2 id="inspiration-title">Inspiré par mes amis</h2>
       <ClientOnly>
-        <FriendInspiration v-if="auth.profile.value" :key="auth.sessionVersion.value" :revision="communityRevision" />
+        <FriendInspiration v-if="auth.profile.value" :key="auth.sessionVersion.value" :countries="countries" :revision="communityRevision" />
         <p v-else-if="auth.status.value === 'anonymous'" class="my-3">
           <NuxtLink to="/login?redirect=/">Connectez-vous</NuxtLink> pour découvrir les destinations de vos amis.
         </p>

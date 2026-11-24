@@ -13,6 +13,7 @@ const api = useTripdexApi();
 const communityActivity = useCommunityActivity();
 const data = ref<Awaited<ReturnType<typeof getConnections>>>();
 const busy = ref(false);
+const accepting = ref<string | null>(null);
 const error = ref("");
 const sections = [
   { key: "incoming", title: "Demandes reçues", empty: "Aucune demande reçue." },
@@ -39,8 +40,11 @@ async function refresh(change?: () => Promise<unknown>) {
     busy.value = false;
   }
 }
-function act(action: TConnectionAction, username: string) {
-  return refresh(() => changeConnection(api, action, username));
+async function act(action: TConnectionAction, username: string) {
+  if (busy.value) return;
+  if (action === "accept") accepting.value = username;
+  try { await refresh(() => changeConnection(api, action, username)); }
+  finally { accepting.value = null; }
 }
 function saveVisibility(value: TProfileVisibility) {
   return refresh(async () => {
@@ -90,7 +94,9 @@ onMounted(() => refresh());
                 v-if="section.key === 'incoming'"
                 :disabled="busy"
                 min-height="44"
-                variant="tonal"
+                variant="flat"
+                color="success"
+                :loading="accepting === name"
                 :aria-label="'Accepter ' + name"
                 @click="act('accept', name)"
                 >Accepter</VBtn
