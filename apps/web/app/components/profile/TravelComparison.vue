@@ -168,8 +168,8 @@ async function load() {
               v-for="item in result[active][key].items.slice(0, limits[key])"
               :key="item.id"
               cols="12"
-              sm="6"
-              lg="4"
+              :sm="result[active][key].count === 1 ? 12 : 6"
+              :lg="result[active][key].count > 2 ? 4 : result[active][key].count === 2 ? 6 : 12"
             >
               <VCard variant="flat" class="destination">
                 <template v-if="active === 'countries' && byId.get(item.id)">
@@ -263,23 +263,22 @@ async function load() {
             v-for="row in continents"
             :key="row.code"
             cols="12"
-            sm="6"
-            lg="4"
+            md="6"
           >
-            <VCard variant="flat" class="pa-3">
-              <div class="continent-banner mb-4 rounded">
+            <VCard variant="flat" class="pa-4 pa-md-6 h-100">
+              <div :style="{ borderInlineStartColor: continentVisuals[row.code]?.color, backgroundColor: continentVisuals[row.code]?.track }" class="continent-banner mb-4 rounded">
                 <img v-if="continentVisuals[row.code]" :src="continentVisuals[row.code]!.asset" alt="" loading="lazy">
                 <h4>{{ continentVisuals[row.code]?.name ?? row.code }}</h4>
               </div>
-              <div class="d-flex justify-space-around flex-wrap">
+              <div class="d-flex justify-space-around">
                 <div
                   v-for="side in ['mine', 'theirs'] as const"
                   :key="side"
-                  class="text-center"
+                  class="text-center traveler"
                 >
                   <span>{{ side === "mine" ? "Moi" : "@" + username }}</span>
                   <ProgressDonut
-                    :size="108"
+                    :size="136" :color="theme.current.value.colors[side === 'mine' ? 'primary' : 'travel-action']"
                     :visited-countries="row[side]"
                     :total-countries="row.total"
                     :percentage="(100 * row[side]) / row.total"
@@ -292,7 +291,7 @@ async function load() {
                       ' %'
                     "
                   />
-                  {{ row[side] }} / {{ row.total }}
+                  <strong class="stat">{{ row[side] }} / {{ row.total }}</strong>
                 </div>
               </div>
             </VCard>
@@ -300,17 +299,18 @@ async function load() {
         </VRow>
         <h3 v-if="result.collections.length">Nos collections</h3>
         <VRow dense class="my-2 ga-0">
-          <VCol v-for="c in result.collections" :key="c.slug" cols="12" sm="6">
-            <VCard variant="flat" class="pa-4"
+          <VCol v-for="c in result.collections" :key="c.slug" cols="12" md="6">
+            <VCard variant="flat" class="pa-4 pa-md-6 h-100"
               ><h4>{{ c.name }}</h4>
               <template v-for="side in ['mine', 'theirs'] as const" :key="side">
-                <p class="mt-2">
-                  {{ side === "mine" ? "Moi" : "@" + username }} ·
-                  {{ c[side] }} / {{ c.total }}
+                <p class="mt-4 mb-1 d-flex flex-wrap align-baseline ga-2">
+                  <span>{{ side === "mine" ? "Moi" : "@" + username }}</span>
+                  <strong class="stat ms-auto">{{ c[side] }} / {{ c.total }}</strong>
+                  <span>{{ (c.total ? c[side] / c.total : 0).toLocaleString("fr-FR", {style:"percent", maximumFractionDigits:1}) }}</span>
                 </p>
                 <VProgressLinear
                   :model-value="c[side]"
-                  :max="c.total"
+                  :max="c.total" height="10" rounded
                   :color="side === 'mine' ? 'primary' : 'travel-action'"
                   aria-hidden="true"
                 />
@@ -326,8 +326,16 @@ async function load() {
 .comparison :deep(.v-row) { margin-inline: 0; width: 100%; gap: 0; }
 .comparison :deep(.v-row > [class*="v-col-"]) { padding: .4rem; min-width: 0; }
 .continent-banner { display:flex; align-items:center; gap:1rem; padding:.75rem 1rem; background:rgb(var(--v-theme-ocean)); }
-.continent-banner img { width:4rem; height:3rem; object-fit:contain; }
+.continent-banner { border-inline-start:5px solid; }
+.continent-banner img { width:6rem; height:4.5rem; object-fit:contain; }
+.comparison h3 { font-size:clamp(21px, 2vw, 24px); }
+.comparison h4, .summary-grid h3, .destination { font-size:19px; }
+.destination small, .legend { font-size:14px; }
+.traveler { width:50%; min-width:0; }
+.traveler > span { display:block; font-weight:600; margin-block:.5rem; }
+.stat, .legend strong { font-size:22px; font-variant-numeric:tabular-nums; }
 .comparison {
+  font-size:16px;
   border-block: 1px solid rgb(var(--v-theme-outline));
   overflow-wrap: anywhere;
 }
@@ -335,21 +343,21 @@ summary {
   cursor: pointer;
   padding-block: 0.85rem;
   font:
-    600 1.4rem Georgia,
+    600 clamp(26px, 2vw, 30px) Georgia,
     serif;
 }
 .comparison :deep(.donut-center strong) {
-  font-size: 1rem;
+  font-size: 22px;
   white-space: nowrap;
 }
 .ring {
-  height: clamp(7rem, 11vw, 10rem);
+  height: clamp(144px, 14vw, 192px);
 }
 .legend {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.9rem;
+  font-size: 15px;
 }
 .legend strong {
   margin-inline-start: auto;
@@ -367,9 +375,9 @@ summary {
   height: 100%;
 }
 .visual {
-  width: 32%;
+  width: min(38%, 260px);
   flex-shrink: 0;
-  aspect-ratio: 1.5;
+  aspect-ratio: 2;
   background: rgb(var(--v-theme-ocean));
   display: grid;
   place-items: center;
@@ -386,6 +394,6 @@ summary {
   bottom: 0;
   color: white;
   background: #20313d;
-  font-size: 0.65rem;
+  font-size: 14px;
 }
 </style>

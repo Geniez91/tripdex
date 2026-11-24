@@ -745,7 +745,7 @@ for (const width of [1440,390]) {
     let scenario = 'shared';
     const rich = countries.slice(0,18);
     await page.route('**/test-api/profiles/camille/comparison',route=>route.fulfill({json:{
-      images:{'cities:paris':{thumbnailUrl:'/country-flags/fr.svg',attributionUrl:'/source',attributionText:'Crédit test'}},collections:[{slug:'parks',name:'Parcs',total:9,mine:0,theirs:scenario==='empty'?0:1}],
+      images:{'cities:paris':{thumbnailUrl:'/country-flags/fr.svg',attributionUrl:'/source',attributionText:'Crédit test'}},collections:[{slug:'parks',name:'Parcs',total:9,mine:0,theirs:scenario==='empty'?0:1},{slug:'islands',name:'Îles',total:4,mine:0,theirs:0}],
       countries:{common:scenario==='empty'?empty:scenario==='rich'?{count:rich.length,items:rich}:{count:1,items:[{id:'fixture-JP',name:'Japon'}]},mine:empty,theirs:empty},
       cities:{common:empty,mine:scenario==='empty'?empty:{count:1,items:[{id:'paris',name:'Paris'}]},theirs:empty},
       places:{common:empty,mine:empty,theirs:scenario==='empty'?empty:{count:1,items:[{id:'gion',name:'Gion'}]}}
@@ -762,6 +762,13 @@ for (const width of [1440,390]) {
     await expect(comparison.locator('.continent-banner img').first()).toBeVisible();
     const asia = comparison.locator('.v-card').filter({has:page.getByRole('heading',{name:'Asie',exact:true})});
     const totalAsia = countries.filter((c:{continentCode:string})=>c.continentCode==='AS').length;
+    for (const cards of [comparison.locator('.continent-banner'),comparison.locator('.v-card').filter({has:page.getByRole('heading',{name:/^(Parcs|Îles)$/})})]) {
+      const first = await cards.nth(0).boundingBox();
+      const second = await cards.nth(1).boundingBox();
+      if (width === 1440) expect(second!.y).toBe(first!.y);
+      else expect(second!.y).toBeGreaterThan(first!.y);
+    }
+    await expect(comparison.getByText('11,1 %')).toBeVisible();
     await expect(asia.getByRole('img')).toHaveCount(2);
     await expect(asia.getByRole('img').first()).toHaveAttribute('aria-label',new RegExp('1 sur '+totalAsia+' pays'));
     await comparison.getByRole('tab',{name:'Villes'}).click();
