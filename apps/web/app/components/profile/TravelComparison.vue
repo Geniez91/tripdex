@@ -1,8 +1,28 @@
 <script setup lang="ts">
+import { Doughnut } from "vue-chartjs";
+import { useTheme } from "vuetify";
+import "../progression/chartRegistry";
+import { continentVisuals } from "../progression/continentVisuals";
+import ProgressDonut from "../progression/ProgressDonut.vue";
+import CountryFlag from "~/components/tripdex/CountryFlag.vue";
+import { getCountries } from "~/services/api/countries";
 import { readComparison } from "~/services/api/traveler-profile";
+import type { Country } from "~/types/tripdex";
+import type { CountryMemory } from "~/types/interfaces/photo-contests";
+
 const props = defineProps<{ username: string }>();
 const api = useTripdexApi();
+const config = useRuntimeConfig();
+const theme = useTheme();
 const result = ref<Awaited<ReturnType<typeof readComparison>>>();
+const countries = ref<Country[]>([]);
+const regionNames = new Intl.DisplayNames("fr", { type: "region" });
+const byId = computed(() => new Map(countries.value.map((c) => [c.id, c])));
+const memories = useState<Record<string, CountryMemory>>(
+  "public-country-memory-by-slug",
+  () => ({}),
+);
+const broken = ref(new Set<string>());
 const busy = ref(false);
 const failed = ref(false);
 const categories = {
@@ -12,15 +32,75 @@ const categories = {
 } as const;
 const groups = {
   common: "En commun",
-  mine: "Uniquement chez moi",
-  theirs: "Uniquement chez @" + props.username,
+  mine: "Mes découvertes",
+  theirs: "Ses découvertes",
 } as const;
+const keys = ["common", "mine", "theirs"] as const;
+const active = ref<keyof typeof categories>("countries");
+const limits = reactive({ common: 6, mine: 6, theirs: 6 });
+watch(active, () => Object.assign(limits, { common: 6, mine: 6, theirs: 6 }));
+const colors = computed(() =>
+  ["visited", "primary", "travel-action"].map(
+    (k) => theme.current.value.colors[k],
+  ),
+);
+const donuts = computed(() =>
+  Object.entries(categories).map(([k, label]) => {
+    const counts = keys.map(
+      (key) => result.value?.[k as keyof typeof categories][key].count ?? 0,
+    );
+    return {
+      label,
+      counts,
+      data: {
+        labels: Object.values(groups),
+        datasets: [
+          { data: counts, backgroundColor: colors.value, borderWidth: 0 },
+        ],
+      },
+    };
+  }),
+);
+const continents = computed(() => {
+  const rows = new Map<
+    string,
+    { code: string; total: number; mine: number; theirs: number }
+  >();
+  const visited = result.value?.countries;
+  if (!visited) return [];
+  const mine = new Set(
+    [...visited.common.items, ...visited.mine.items].map((c) => c.id),
+  );
+  const theirs = new Set(
+    [...visited.common.items, ...visited.theirs.items].map((c) => c.id),
+  );
+  for (const c of countries.value) {
+    const row = rows.get(c.continentCode) ?? {
+      code: c.continentCode,
+      total: 0,
+      mine: 0,
+      theirs: 0,
+    };
+    row.total++;
+    if (mine.has(c.id)) row.mine++;
+    if (theirs.has(c.id)) row.theirs++;
+    rows.set(c.continentCode, row);
+  }
+  return [...rows.values()].sort((a, b) => a.code.localeCompare(b.code));
+});
+function countryPhoto(slug: string) {
+  const photo = memories.value[slug];
+  return photo && !broken.value.has(photo.imageUrl) ? photo : undefined;
+}
 async function load() {
   if (busy.value) return;
   busy.value = true;
   failed.value = false;
   try {
-    result.value = await readComparison(api, props.username);
+    [result.value, countries.value] = await Promise.all([
+      readComparison(api, props.username),
+      getCountries(config.public.apiBase).catch(() => []),
+    ]);
   } catch {
     result.value = undefined;
     failed.value = true;
@@ -30,50 +110,282 @@ async function load() {
 }
 </script>
 <template>
-  <section class="my-6" aria-label="Comparer nos voyages">
-    <details
-      @toggle="($event.target as HTMLDetailsElement).open ? load() : undefined"
-    >
-      <summary>Comparer nos voyages</summary>
+  <section class="my-6 comparison" aria-label="Comparer nos explorations">
+    <details @toggle="($event.target as HTMLDetailsElement).open && load()">
+      <summary>Comparer nos explorations</summary>
       <p v-if="busy" role="status">Chargement de la comparaison…</p>
       <p v-else-if="failed" role="alert">
         Comparaison indisponible.
         <VBtn variant="text" @click="load">Réessayer</VBtn>
       </p>
       <template v-else-if="result">
-        <section
-          v-for="(label, category) in categories"
-          :key="category"
-          class="mt-4"
+        <p class="text-medium-emphasis mb-4">
+          Moi et @{{ username }} · D’après les voyages partagés
+        </p>
+        <VRow no-gutters class="summary-grid w-100">
+          <VCol v-for="chart in donuts" :key="chart.label" cols="12" sm="4">
+            <VCard variant="flat" class="pa-4 pa-md-6 h-100">
+              <h3>{{ chart.label }}</h3>
+              <div
+                v-if="chart.counts.some(Boolean)"
+                class="ring my-2"
+                aria-hidden="true"
+              >
+                <ClientOnly
+                  ><Doughnut
+                    :data="chart.data"
+                    :options="{
+                      animation: false,
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      cutout: '72%',
+                      plugins: { legend: { display: false } },
+                    }"
+                /></ClientOnly>
+              </div>
+              <p v-else class="my-2">Aucune destination</p>
+              <div v-for="(key, i) in keys" :key="key" class="legend">
+                <span class="dot" :style="{ background: colors[i] }" />{{
+                  groups[key]
+                }}
+                <strong>{{ chart.counts[i] }}</strong>
+              </div>
+            </VCard>
+          </VCol>
+        </VRow>
+        <VTabs v-model="active" class="mt-4" aria-label="Destinations comparées"
+          ><VTab v-for="(label, key) in categories" :key="key" :value="key">{{
+            label
+          }}</VTab></VTabs
         >
-          <h3>{{ label }}</h3>
-          <VRow no-gutters class="ga-0 ma-0"
-            ><VCol v-for="(title, key) in groups" :key="key" cols="12" md="4" class="py-2 pe-md-3">
-              <h4>{{ title }} · {{ result[category][key].count }}</h4>
-              <ul v-if="result[category][key].count" class="ps-5">
-                <li v-for="item in result[category][key].items" :key="item.id">
-                  {{ item.name }}
-                </li>
-              </ul>
-              <p v-else class="text-medium-emphasis">Aucune destination</p>
-            </VCol></VRow
+        <section v-for="key in keys" :key="key" class="my-4">
+          <h3>{{ groups[key] }} · {{ result[active][key].count }}</h3>
+          <p v-if="!result[active][key].count" class="text-medium-emphasis">
+            Aucune destination
+          </p>
+          <VRow v-else dense class="mt-1 ga-0">
+            <VCol
+              v-for="item in result[active][key].items.slice(0, limits[key])"
+              :key="item.id"
+              cols="12"
+              sm="6"
+              lg="4"
+            >
+              <VCard variant="flat" class="destination">
+                <template v-if="active === 'countries' && byId.get(item.id)">
+                  <div class="visual">
+                    <template v-if="countryPhoto(byId.get(item.id)!.slug)">
+                      <img
+                        loading="lazy"
+                        alt=""
+                        :src="countryPhoto(byId.get(item.id)!.slug)!.imageUrl"
+                        @error="
+                          broken.add(
+                            ($event.target as HTMLImageElement).getAttribute(
+                              'src',
+                            )!,
+                          )
+                        "
+                      />
+                      <small
+                        >@{{
+                          countryPhoto(byId.get(item.id)!.slug)!.user.username
+                        }}</small
+                      >
+                    </template>
+                    <CountryFlag
+                      v-else
+                      loading="lazy"
+                      :iso2="byId.get(item.id)!.iso2"
+                    />
+                  </div>
+                  <NuxtLink :to="'/countries/' + byId.get(item.id)!.slug">{{
+                    regionNames.of(byId.get(item.id)!.iso2) ?? item.name
+                  }}</NuxtLink>
+                </template>
+                <template
+                  v-else-if="
+                    result.images[active + ':' + item.id] &&
+                    !broken.has(
+                      result.images[active + ':' + item.id]!.thumbnailUrl,
+                    )
+                  "
+                >
+                  <div class="visual">
+                    <img
+                      loading="lazy"
+                      alt=""
+                      :src="result.images[active + ':' + item.id]!.thumbnailUrl"
+                      @error="
+                        broken.add(
+                          result.images[active + ':' + item.id]!.thumbnailUrl,
+                        )
+                      "
+                    />
+                  </div>
+                  <div>
+                    {{ item.name }}<br /><small
+                      ><a
+                        :href="
+                          result.images[active + ':' + item.id]!.attributionUrl
+                        "
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        >{{
+                          result.images[active + ":" + item.id]!.attributionText
+                        }}</a
+                      ></small
+                    >
+                  </div>
+                </template>
+                <template v-else
+                  ><VIcon
+                    :icon="active === 'cities' ? 'mdi-city' : 'mdi-map-marker'"
+                    aria-hidden="true"
+                  />
+                  {{ item.name }}</template
+                >
+              </VCard>
+            </VCol>
+          </VRow>
+          <VBtn
+            v-if="result[active][key].count > limits[key]"
+            variant="text"
+            @click="limits[key] += 12"
+            >Afficher davantage</VBtn
           >
         </section>
+        <h3>Nos passeports comparés</h3>
+        <p class="text-medium-emphasis">Pour @{{ username }}, seuls les voyages partagés entrent dans cette progression.</p>
+        <p v-if="!countries.length" role="status">Catalogue des pays indisponible.</p>
+        <VRow dense class="my-2 ga-0">
+          <VCol
+            v-for="row in continents"
+            :key="row.code"
+            cols="12"
+            sm="6"
+            lg="4"
+          >
+            <VCard variant="flat" class="pa-3">
+              <div class="continent-banner mb-4 rounded">
+                <img v-if="continentVisuals[row.code]" :src="continentVisuals[row.code]!.asset" alt="" loading="lazy">
+                <h4>{{ continentVisuals[row.code]?.name ?? row.code }}</h4>
+              </div>
+              <div class="d-flex justify-space-around flex-wrap">
+                <div
+                  v-for="side in ['mine', 'theirs'] as const"
+                  :key="side"
+                  class="text-center"
+                >
+                  <span>{{ side === "mine" ? "Moi" : "@" + username }}</span>
+                  <ProgressDonut
+                    :size="108"
+                    :visited-countries="row[side]"
+                    :total-countries="row.total"
+                    :percentage="(100 * row[side]) / row.total"
+                    :label="
+                      row[side] +
+                      ' sur ' +
+                      row.total +
+                      ' pays, ' +
+                      ((100 * row[side]) / row.total).toFixed(1) +
+                      ' %'
+                    "
+                  />
+                  {{ row[side] }} / {{ row.total }}
+                </div>
+              </div>
+            </VCard>
+          </VCol>
+        </VRow>
+        <h3 v-if="result.collections.length">Nos collections</h3>
+        <VRow dense class="my-2 ga-0">
+          <VCol v-for="c in result.collections" :key="c.slug" cols="12" sm="6">
+            <VCard variant="flat" class="pa-4"
+              ><h4>{{ c.name }}</h4>
+              <template v-for="side in ['mine', 'theirs'] as const" :key="side">
+                <p class="mt-2">
+                  {{ side === "mine" ? "Moi" : "@" + username }} ·
+                  {{ c[side] }} / {{ c.total }}
+                </p>
+                <VProgressLinear
+                  :model-value="c[side]"
+                  :max="c.total"
+                  :color="side === 'mine' ? 'primary' : 'travel-action'"
+                  aria-hidden="true"
+                />
+              </template>
+            </VCard>
+          </VCol>
+        </VRow>
       </template>
     </details>
   </section>
 </template>
 <style scoped>
+.comparison :deep(.v-row) { margin-inline: 0; width: 100%; gap: 0; }
+.comparison :deep(.v-row > [class*="v-col-"]) { padding: .4rem; min-width: 0; }
+.continent-banner { display:flex; align-items:center; gap:1rem; padding:.75rem 1rem; background:rgb(var(--v-theme-ocean)); }
+.continent-banner img { width:4rem; height:3rem; object-fit:contain; }
+.comparison {
+  border-block: 1px solid rgb(var(--v-theme-outline));
+  overflow-wrap: anywhere;
+}
 summary {
   cursor: pointer;
-  padding-block: 0.65rem;
+  padding-block: 0.85rem;
   font:
-    600 1.25rem Georgia,
+    600 1.4rem Georgia,
     serif;
 }
-details {
-  border-block: 1px solid rgb(var(--v-theme-outline));
-  padding-block: 0.4rem;
-  overflow-wrap: anywhere;
+.comparison :deep(.donut-center strong) {
+  font-size: 1rem;
+  white-space: nowrap;
+}
+.ring {
+  height: clamp(7rem, 11vw, 10rem);
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+.legend strong {
+  margin-inline-start: auto;
+}
+.dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+}
+.destination {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  height: 100%;
+}
+.visual {
+  width: 32%;
+  flex-shrink: 0;
+  aspect-ratio: 1.5;
+  background: rgb(var(--v-theme-ocean));
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+}
+.visual img:not(.country-flag) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.visual small {
+  position: absolute;
+  bottom: 0;
+  color: white;
+  background: #20313d;
+  font-size: 0.65rem;
 }
 </style>

@@ -33,7 +33,7 @@ async function load(offset = 0, action?: "request" | "accept" | "remove") {
 onMounted(() => load());
 </script>
 <template>
-  <section v-if="profile">
+  <section v-if="profile" class="traveler-profile">
     <h1>@{{ profile.username }}</h1>
     <div class="d-flex flex-wrap ga-2 my-3">
       <VBtn
@@ -70,13 +70,13 @@ onMounted(() => load());
     <TravelComparison v-if="profile.relationship && profile.relationship !== 'owner' && !busy" :username="profile.username" />
     <h2 class="mb-4">Journal de voyage</h2>
     <p v-if="!profile.trips.length">Aucun voyage à afficher.</p>
-    <VRow v-else
+    <VRow v-else class="ma-0 w-100 ga-0"
       ><VCol
         v-for="trip in profile.trips"
         :key="trip.id"
         cols="12"
         sm="6"
-        lg="4"
+        :lg="profile.trips.length === 2 ? 6 : 4"
       >
         <VCard tag="article" variant="tonal" height="100%">
           <VImg
@@ -86,9 +86,9 @@ onMounted(() => load());
             cover
             alt=""
           />
-          <div class="pa-4">
+          <div class="pa-4 pa-md-6">
             <h3>{{ trip.title }}</h3>
-            <p>{{ formatTripPeriod(trip.startDate, trip.endDate) }}</p>
+            <p class="mt-2 text-medium-emphasis"><VIcon icon="mdi-calendar-outline" size="16" aria-hidden="true" /> {{ formatTripPeriod(trip.startDate, trip.endDate) }}</p>
           </div>
         </VCard>
       </VCol></VRow
@@ -113,3 +113,8 @@ onMounted(() => load());
   </div>
   <p v-else role="status">Chargement du profil…</p>
 </template>
+
+<style scoped>
+.traveler-profile :deep([class*="v-col-"]),
+.traveler-profile :deep(.v-card) { box-sizing: border-box; }
+</style>

@@ -1,3 +1,4 @@
+import { PlacesModule } from '../places/places.module.js';
 import { TripsModule } from '../trips/trips.module.js';
 import { TravelerProfileController, ProfileViewerGuard } from './traveler-profile.controller.js';
 import { TravelerProfileRepository } from './traveler-profile.repository.js';
@@ -8,7 +9,7 @@ import { RelationshipsRepository } from './relationships.repository.js';
 import { RelationshipsController } from './relationships.controller.js';
 
 @Module({
-  imports: [AuthModule, DatabaseModule, TripsModule],
+  imports: [PlacesModule, AuthModule, DatabaseModule, TripsModule],
   controllers: [TravelerProfileController, RelationshipsController],
   providers: [TravelerProfileRepository, ProfileViewerGuard, RelationshipsRepository],
 })

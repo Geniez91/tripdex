@@ -110,18 +110,20 @@ export class TravelerProfileRepository {
         WHERE "startDate" < ${scope.before} AND ("userId" = ${viewer} OR
           ("userId" = ${owner.id} AND visibility IN (${scope.tripVisibility}, ${secondVisibility})))
       ), destinations AS (
-        SELECT 'countries' AS kind, d.id, d.name, e.mine FROM eligible e
+        SELECT 'countries' AS kind, d.id, d.name, e.mine, NULL::text AS qid FROM eligible e
         JOIN public."tripCountry" l ON l."tripId"=e.id JOIN public.country d ON d.id=l."countryId"
         UNION ALL
-        SELECT 'cities' AS kind, d.id, d.name, e.mine FROM eligible e
+        SELECT 'cities' AS kind, d.id, d.name, e.mine, d."wikidataId" AS qid FROM eligible e
         JOIN public."tripCity" l ON l."tripId"=e.id JOIN public.city d ON d.id=l."cityId"
         UNION ALL
-        SELECT 'places' AS kind, d.id, d.name, e.mine FROM eligible e
+        SELECT 'places' AS kind, d.id, d.name, e.mine,
+          (SELECT min(m."externalId") FROM public."placeProviderMapping" m WHERE m."placeId"=d.id AND m.provider='wikidata' HAVING count(*)=1) AS qid FROM eligible e
         JOIN public."tripPlace" l ON l."tripId"=e.id JOIN public.place d ON d.id=l."placeId"
-      ) SELECT kind,id,name,bool_or(mine) AS mine,bool_or(NOT mine) AS theirs
+      ) SELECT kind,id,name,min(qid) AS qid,bool_or(mine) AS mine,bool_or(NOT mine) AS theirs
         FROM destinations GROUP BY kind,id,name ORDER BY name,id`
         .returnsRow({
           kind: 'pg/text@1',
+          qid: { codecId:'pg/text@1', nullable:true },
           id: 'pg/text@1',
           name: 'pg/text@1',
           mine: 'pg/bool@1',
@@ -133,6 +135,7 @@ export class TravelerProfileRepository {
         cities: comparisonGroups(),
         places: comparisonGroups(),
       };
+      const identities = new Map<string,string>();
       for await (const row of tx.query(plan)) {
         const kind = row.kind;
         if (kind !== 'countries' && kind !== 'cities' && kind !== 'places')
@@ -141,10 +144,26 @@ export class TravelerProfileRepository {
           result[kind][
             row.mine && row.theirs ? 'common' : row.mine ? 'mine' : 'theirs'
           ];
+        if (row.qid && group.items.length < 6) identities.set(kind + ':' + row.id,row.qid);
         group.items.push({ id: row.id, name: row.name });
         group.count = group.items.length;
       }
-      return result;
+      const members = db.raw.sql`
+        SELECT c.slug,c.name,m."placeId"
+        FROM public.collection c JOIN public."collectionMember" m ON m."collectionId"=c.id
+        ORDER BY c.slug,m.position
+      `.returnsRow({slug:'pg/text@1',name:'pg/text@1',placeId:'pg/text@1'}).build();
+      const mine = new Set([...result.places.common.items, ...result.places.mine.items].map(p => p.id));
+      const theirs = new Set([...result.places.common.items, ...result.places.theirs.items].map(p => p.id));
+      const collections = new Map<string, {name:string; slug:string; total:number; mine:number; theirs:number}>();
+      for await (const member of tx.query(members)) {
+        const collection = collections.get(member.slug) ?? {name:member.name,slug:member.slug,total:0,mine:0,theirs:0};
+        collection.total++;
+        if (mine.has(member.placeId)) collection.mine++;
+        if (theirs.has(member.placeId)) collection.theirs++;
+        collections.set(member.slug, collection);
+      }
+      return { result: { ...result, collections: [...collections.values()] }, identities };
     });
   }
 }

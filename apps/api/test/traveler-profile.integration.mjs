@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { WikimediaPhotoResolver } from '../dist/places/wikimedia-photo.resolver.js';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import pg from 'pg';
@@ -19,7 +20,8 @@ test('traveler pages authorize identity, each page and cover before disclosure',
   const module = await Test.createTestingModule({
     imports: [RelationshipsModule],
   })
-    .overrideProvider(SupabaseAuthService)
+    .overrideProvider(WikimediaPhotoResolver).useValue({resolve:async () => new Map()})
+      .overrideProvider(SupabaseAuthService)
     .useValue({ verifyAccessToken: async (token) => ({ token }) })
     .overrideProvider(UsersService)
     .useValue({ resolveOrCreateUser: async ({ token }) => ({ id: token }) })
@@ -133,7 +135,9 @@ test('traveler pages authorize identity, each page and cover before disclosure',
     ]) {
       // Use stable ids from the seeded canonical catalog; only the fixture Trips are mutated.
       const { rows } = await sql.query(
-        'SELECT id,name FROM public.' + table + ' ORDER BY name,id LIMIT 7',
+        'SELECT id,name FROM public.' + table +
+          (kind === 'places' ? ' WHERE id IN (SELECT "placeId" FROM public."collectionMember")' : '') +
+          ' ORDER BY name,id LIMIT 7',
       );
       assert.equal(rows.length, 7);
       const attach = (trip, index) =>
@@ -172,6 +176,15 @@ test('traveler pages authorize identity, each page and cover before disclosure',
       });
       expected[kind] = { common: group(0), mine: group(1), theirs: group(2) };
       friendsExpected[kind] = { ...expected[kind], theirs: group(2, 3) };
+    }
+    const {rows:members} = await sql.query('SELECT c.slug,c.name,m."placeId" FROM public.collection c JOIN public."collectionMember" m ON m."collectionId"=c.id ORDER BY c.slug');
+    for (const projection of [expected, friendsExpected]) {
+      projection.images = {};
+      projection.collections = [...new Set(members.map(m => m.slug))].map(slug => {
+        const group = members.filter(m => m.slug === slug);
+        const count = side => group.filter(m => [ ...projection.places.common.items, ...projection.places[side].items ].some(p => p.id === m.placeId)).length;
+        return {slug,name:group[0].name,total:group.length,mine:count('mine'),theirs:count('theirs')};
+      });
     }
     await compare()
       .expect('Cache-Control', 'private, no-store')

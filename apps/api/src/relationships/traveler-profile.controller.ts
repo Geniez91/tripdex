@@ -12,6 +12,7 @@ import { Injectable, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
 import { authenticatedUser, type IAuthRequest } from '../auth/auth-request.js';
 import { TravelerProfileRepository } from './traveler-profile.repository.js';
+import { WikimediaPhotoResolver } from '../places/wikimedia-photo.resolver.js';
 import { TripCoversService } from '../trips/trip-covers.service.js';
 
 @Injectable()
@@ -31,14 +32,21 @@ export class ProfileViewerGuard implements CanActivate {
 @UseGuards(ProfileViewerGuard)
 export class TravelerProfileController {
   constructor(
+    private readonly photos: WikimediaPhotoResolver,
     private readonly profiles: TravelerProfileRepository,
     private readonly covers: TripCoversService,
   ) {}
   @Get(':username/comparison')
-  compare(@Param('username') username: string, @Req() req: IAuthRequest) {
+  async compare(@Param('username') username: string, @Req() req: IAuthRequest) {
     const viewer = req[authenticatedUser];
     if (!viewer) throw new UnauthorizedException();
-    return this.profiles.compare(username, viewer.id);
+    const {result,identities} = await this.profiles.compare(username, viewer.id);
+    const photos = await this.photos.resolve([...identities.values()]);
+    const images = Object.fromEntries([...identities].flatMap(([key,qid]) => {
+      const image = photos.get(qid);
+      return image ? [[key,image]] : [];
+    }));
+    return {...result,images};
   }
 
   @Get(':username')

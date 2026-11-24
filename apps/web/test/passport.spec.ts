@@ -740,16 +740,58 @@ for (const width of [1440,390]) {
     await expect(page.getByRole('button',{name:'Demander en ami'})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const empty = {count:0,items:[]};
+    const summary = page.getByText('Comparer nos explorations',{exact:true});
+    const comparison = page.getByRole('region',{name:'Comparer nos explorations'});
+    let scenario = 'shared';
+    const rich = countries.slice(0,18);
     await page.route('**/test-api/profiles/camille/comparison',route=>route.fulfill({json:{
-      countries:{common:{count:1,items:[{id:'jp',name:'Japon'}]},mine:empty,theirs:empty},
-      cities:{common:empty,mine:{count:1,items:[{id:'paris',name:'Paris'}]},theirs:empty},
-      places:{common:empty,mine:empty,theirs:{count:1,items:[{id:'gion',name:'Gion'}]}}
+      images:{'cities:paris':{thumbnailUrl:'/country-flags/fr.svg',attributionUrl:'/source',attributionText:'Crédit test'}},collections:[{slug:'parks',name:'Parcs',total:9,mine:0,theirs:scenario==='empty'?0:1}],
+      countries:{common:scenario==='empty'?empty:scenario==='rich'?{count:rich.length,items:rich}:{count:1,items:[{id:'fixture-JP',name:'Japon'}]},mine:empty,theirs:empty},
+      cities:{common:empty,mine:scenario==='empty'?empty:{count:1,items:[{id:'paris',name:'Paris'}]},theirs:empty},
+      places:{common:empty,mine:empty,theirs:scenario==='empty'?empty:{count:1,items:[{id:'gion',name:'Gion'}]}}
     }}));
-    await page.getByText('Comparer nos voyages',{exact:true}).click();
-    const comparison=page.getByRole('region',{name:'Comparer nos voyages'});
-    for(const name of ['Japon','Paris','Gion']) await expect(comparison.getByText(name,{exact:true})).toBeVisible();
+    await summary.focus();
+    await summary.press('Enter');
+    await expect(comparison.getByRole('link',{name:'Japon'})).toHaveAttribute('href','/countries/japan');
+    await expect(comparison.locator('.ring canvas')).toHaveCount(3);
+    const boxes = await comparison.locator('.summary-grid > div').evaluateAll(nodes=>nodes.map(n=>({top:n.getBoundingClientRect().top,left:n.getBoundingClientRect().left,width:n.getBoundingClientRect().width})));
+    expect(boxes).toHaveLength(3);
+    if (width===1440) expect(boxes[2].top).toBe(boxes[0].top);
+    else expect(boxes[2].top).toBeGreaterThan(boxes[1].top);
+    await expect(page.getByText('1 mai 2026 → 8 mai 2026')).toBeVisible();
+    await expect(comparison.locator('.continent-banner img').first()).toBeVisible();
+    const asia = comparison.locator('.v-card').filter({has:page.getByRole('heading',{name:'Asie',exact:true})});
+    const totalAsia = countries.filter((c:{continentCode:string})=>c.continentCode==='AS').length;
+    await expect(asia.getByRole('img')).toHaveCount(2);
+    await expect(asia.getByRole('img').first()).toHaveAttribute('aria-label',new RegExp('1 sur '+totalAsia+' pays'));
+    await comparison.getByRole('tab',{name:'Villes'}).click();
+    await expect(comparison.getByRole('link',{name:'Crédit test'})).toHaveAttribute('href','/source');
+    await expect(comparison.locator('.destination img[loading=lazy]')).toHaveAttribute('src','/country-flags/fr.svg');
+    await comparison.getByRole('tab',{name:'Lieux'}).click();
+    await expect(comparison.getByText('Gion',{exact:true})).toBeVisible();
+    await comparison.getByRole('tab',{name:'Pays'}).click();
+    await comparison.screenshot({path:info.outputPath('shared.png')});
+    for (const next of ['empty','rich']) {
+      await summary.click();
+      scenario = next;
+      await summary.click();
+      if (next==='empty') {
+        await expect(comparison.locator('.ring canvas')).toHaveCount(0);
+        await expect(comparison.getByText('Aucune destination',{exact:true})).toHaveCount(6);
+      } else {
+        await expect(comparison.getByRole('button',{name:'Afficher davantage'})).toBeVisible();
+        await comparison.getByRole('button',{name:'Afficher davantage'}).click();
+        await expect(comparison.locator('.destination')).toHaveCount(rich.length);
+      }
+      await comparison.screenshot({path:info.outputPath(next+'.png')});
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({path:info.outputPath('comparison.png'),fullPage:true});
+    await page.route('**/test-api/countries', route => route.fulfill({status:503,json:{}}));
+    await summary.click();
+    await summary.click();
+    await expect(comparison.getByText('Catalogue des pays indisponible.')).toBeVisible();
+    await expect(comparison.getByRole('heading',{name:'Nos collections'})).toBeVisible();
   });
   });
 }
