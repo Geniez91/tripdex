@@ -1,6 +1,8 @@
+import type { ICityPhoto } from "./city-exploration";
+
 export interface IInspirationPage {
   hasFriends: boolean;
-  items: { id: string; name: string; friendCount: number }[];
+  items: { id: string; name: string; friendCount: number; countryId?: string; image?: ICityPhoto }[];
   nextOffset: number | null;
 }
 

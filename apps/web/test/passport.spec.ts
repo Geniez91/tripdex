@@ -794,7 +794,9 @@ for (const width of [1440, 390]) {
     }));
     await page.route('**/test-api/me/activity/inspiration/*?*', route => {
       const kind = new URL(route.request().url()).pathname.split('/').pop();
-      const items = kind === 'countries' ? countries : kind === 'places' ? [] : [{id:'city',name:'Kyoto',friendCount:1}];
+      const items = kind === 'countries' ? countries : kind === 'places'
+        ? [{id:'place',name:'Temple',countryId:'fixture-JP',friendCount:2}]
+        : [{id:'city',name:'Kyoto',countryId:'fixture-JP',friendCount:1,image:{thumbnailUrl:'/country-flags/jp.svg',attributionText:'Credit',attributionUrl:'/source'}}];
       return route.fulfill({json:{hasFriends:true,items,nextOffset:null}});
     });
     await page.route('**/test-api/me/activity/inspiration/countries/fixture-JP/trips?*', route => route.fulfill({
@@ -811,9 +813,15 @@ for (const width of [1440, 390]) {
     const section = page.getByRole('region',{name:'Inspiré par mes amis'});
     await section.getByRole('button',{name:'Villes',exact:true}).click();
     await expect(section.getByText('Kyoto')).toBeVisible();
+    await expect(section.getByRole('link',{name:'Voir le pays'})).toHaveAttribute('href','/countries/japan');
+    await expect(section.locator('.country-media img')).toBeVisible();
+    await section.screenshot({path:info.outputPath('cities.png')});
     await expect(section.getByRole('button',{name:'À faire'})).toHaveCount(0);
     await section.getByRole('button',{name:'Lieux',exact:true}).click();
-    await expect(section.getByText(/Aucune nouvelle destination/)).toBeVisible();
+    await expect(section.getByText('Temple')).toBeVisible();
+    await expect(section.locator('.country-media .mdi-map-marker')).toBeVisible();
+    await expect(section.getByRole('link',{name:'Voir le pays'})).toHaveAttribute('href','/countries/japan');
+    await section.screenshot({path:info.outputPath('places.png')});
     await section.getByRole('button',{name:'Pays',exact:true}).click();
     const japan = section.getByRole('article').filter({hasText:'Japon'});
     await expect(japan.getByText('Visité par 3 amis')).toBeVisible();

@@ -22,10 +22,11 @@ const labels = {
 const kind = ref<TPreferenceKind>("countries");
 const page = ref<IInspirationPage | null>(null);
 const cards = computed(() => (page.value?.items ?? []).map(item => {
-  const country = kind.value === "countries" ? byId.value.get(item.id) : undefined;
-  const memory = country ? memories.value[country.slug] : undefined;
+  const country = kind.value === "countries" ? byId.value.get(item.id) : byId.value.get(item.countryId ?? "");
+  const memory = kind.value === "countries" && country ? memories.value[country.slug] : undefined;
   const photo = memory && !failedPhotos.value.has(memory.imageUrl) ? memory : undefined;
-  return { item, country, photo };
+  const image = item.image && !failedPhotos.value.has(item.image.thumbnailUrl) ? item.image : undefined;
+  return { item, country, photo, image };
 }));
 const expanded = ref<string | null>(null);
 const pending = ref(true);
@@ -83,15 +84,18 @@ onMounted(() => load(0));
         {{ offset ? "Aucune destination sur cette page." : "Aucune nouvelle destination à découvrir dans cette catégorie." }}
       </p>
       <VRow v-else dense>
-        <VCol v-for="{ item, country, photo } in cards" :key="item.id" cols="12" sm="6" lg="4">
+        <VCol v-for="{ item, country, photo, image } in cards" :key="item.id" cols="12" sm="6" lg="4">
           <article class="destination pa-4 rounded-lg border">
-            <div v-if="kind === 'countries'" class="country-media">
+            <div class="country-media">
               <img v-if="photo" :src="photo.imageUrl" alt="" loading="lazy" decoding="async" @error="failedPhotos.add(photo.imageUrl)" />
-              <CountryFlag v-else-if="country" :iso2="country.iso2" loading="lazy" aria-hidden="true" />
-              <VIcon v-else icon="mdi-earth" aria-hidden="true" />
+              <img v-else-if="image" :src="image.thumbnailUrl" alt="" loading="lazy" decoding="async" @error="failedPhotos.add(image.thumbnailUrl)" />
+              <CountryFlag v-else-if="country && kind === 'countries'" :iso2="country.iso2" loading="lazy" aria-hidden="true" />
+              <VIcon v-else :icon="kind === 'cities' ? 'mdi-city' : kind === 'places' ? 'mdi-map-marker' : 'mdi-earth'" aria-hidden="true" />
               <small v-if="photo">Souvenir de @{{ photo.user.username }}</small>
+              <small v-if="image"><a :href="image.attributionUrl" target="_blank" rel="noopener noreferrer">{{ image.attributionText }}</a></small>
             </div>
-            <h3><NuxtLink v-if="country" :to="'/countries/' + country.slug">{{ item.name }}</NuxtLink><template v-else>{{ item.name }}</template></h3>
+            <h3><NuxtLink v-if="country && kind === 'countries'" :to="'/countries/' + country.slug">{{ item.name }}</NuxtLink><template v-else>{{ item.name }}</template></h3>
+            <NuxtLink v-if="country && kind !== 'countries'" :to="'/countries/' + country.slug">Voir le pays</NuxtLink>
             <p class="text-medium-emphasis">
               <VIcon icon="mdi-account-multiple-outline" size="17" aria-hidden="true" />
               {{ kind === "cities" ? "Visitée" : "Visité" }} par {{ item.friendCount }}
@@ -155,6 +159,7 @@ onMounted(() => load(0));
 .country-media > img:not(.country-flag) { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; }
 .country-media :deep(.country-flag) { height: 35%; max-width: 30%; }
 .country-media small { position: absolute; bottom: 0; right: 0; padding: 2px 6px; background: #182c40; color: white; }
+.country-media small a { color: inherit; }
 .destination h3 a { color: inherit; text-underline-offset: .14em; }
 .destination { overflow: hidden;
   background: rgb(var(--v-theme-surface));

@@ -72,14 +72,22 @@ export class InspirationRepository {
         FROM (${this.newDestinations(viewer, today, kind)}) candidates GROUP BY id,name
         ORDER BY "friendCount" DESC,name,id LIMIT 7 OFFSET ${offset}
       )
-      SELECT status."hasFriends",r.id,r.name,r."friendCount" FROM
+      SELECT status."hasFriends",r.id,r.name,r."friendCount",
+        COALESCE(c."countryId",p."countryId") AS "countryId",
+        COALESCE(c."wikidataId", (SELECT min(m."externalId") FROM public."placeProviderMapping" m
+          WHERE m."placeId"=p.id AND m.provider='wikidata' HAVING count(*)=1)) AS qid FROM
         (SELECT EXISTS(SELECT 1 FROM (${acceptedPeers(db, viewer)}) peers) AS "hasFriends") status
-      LEFT JOIN ranked r ON true ORDER BY r."friendCount" DESC,r.name,r.id
+      LEFT JOIN ranked r ON true
+      LEFT JOIN public.city c ON ${kind}='cities' AND c.id=r.id
+      LEFT JOIN public.place p ON ${kind}='places' AND p.id=r.id
+      ORDER BY r."friendCount" DESC,r.name,r.id
     `
       .returnsRow({
         hasFriends: 'pg/bool@1',
         id: { codecId: 'pg/text@1', nullable: true },
         name: { codecId: 'pg/text@1', nullable: true },
+        countryId: { codecId: 'pg/text@1', nullable: true },
+        qid: { codecId: 'pg/text@1', nullable: true },
         friendCount: { codecId: 'pg/int4@1', nullable: true },
       })
       .build();
@@ -91,6 +99,8 @@ export class InspirationRepository {
         items.push({
           id: row.id,
           name: row.name,
+          countryId: row.countryId,
+          qid: row.qid,
           friendCount: row.friendCount,
         });
     }

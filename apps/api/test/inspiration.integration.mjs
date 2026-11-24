@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import pg from 'pg';
 import { db } from '../dist/prisma/db.js';
+import { WikimediaPhotoResolver } from '../dist/places/wikimedia-photo.resolver.js';
 import { ActivityModule } from '../dist/activity/activity.module.js';
 import { PreferencesModule } from '../dist/preferences/preferences.module.js';
 import { SupabaseAuthService } from '../dist/auth/supabase-auth.service.js';
@@ -17,11 +18,14 @@ test('friend evidence is authorized before destination aggregation, paging and d
   const [me, first, second] = users;
   const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
   const signed = [];
+  const image = { thumbnailUrl: '/test.jpg', attributionUrl: '/source', attributionText: 'Test' };
   const placeId = randomUUID();
   const app = (
     await Test.createTestingModule({
       imports: [ActivityModule, PreferencesModule],
     })
+      .overrideProvider(WikimediaPhotoResolver)
+      .useValue({ resolve: async qids => new Map(qids.map(qid => [qid, image])) })
       .overrideProvider(SupabaseAuthService)
       .useValue({ verifyAccessToken: async (id) => ({ id }) })
       .overrideProvider(UsersService)
@@ -92,7 +96,7 @@ test('friend evidence is authorized before destination aggregation, paging and d
     const {
       rows: [city],
     } = await sql.query(
-      'SELECT id,"countryId" FROM public.city ORDER BY id LIMIT 1',
+      'SELECT id,"countryId" FROM public.city WHERE "wikidataId" IS NOT NULL ORDER BY id LIMIT 1',
     );
     const place = {
       id: placeId,
@@ -144,15 +148,15 @@ test('friend evidence is authorized before destination aggregation, paging and d
       nextOffset: null,
     });
     assert.deepEqual((await suggestions('places')).items, [
-      { id: place.id, name: place.name, friendCount: 1 },
+      { id: place.id, name: place.name, countryId: city.countryId, friendCount: 1 },
     ]);
     await db.orm.public.TripCity.create({
       tripId: another.id,
       cityId: place.cityId,
     });
     assert.deepEqual(
-      (await suggestions('cities')).items.map((c) => [c.id, c.friendCount]),
-      [[place.cityId, 1]],
+      (await suggestions('cities')).items.map((c) => [c.id, c.friendCount, c.countryId, c.image]),
+      [[place.cityId, 1, city.countryId, image]],
     );
     const evidence = await sources('countries', shared.id);
     assert.deepEqual(

@@ -17,6 +17,7 @@ import { DexRepository } from '../dex/dex.repository.js';
 import { TripCoversService } from '../trips/trip-covers.service.js';
 import { ActivityRepository } from './activity.repository.js';
 
+import { WikimediaPhotoResolver } from '../places/wikimedia-photo.resolver.js';
 import { InspirationRepository } from './inspiration.repository.js';
 
 function destinationKind(value: unknown) {
@@ -36,6 +37,7 @@ function pageOffset(value: unknown) {
 @UseGuards(AuthGuard)
 export class ActivityController {
   constructor(
+    private readonly photos: WikimediaPhotoResolver,
     private readonly inspiration: InspirationRepository,
     private readonly activity: ActivityRepository,
     private readonly achievements: AchievementsService,
@@ -85,17 +87,26 @@ export class ActivityController {
 
   @Get('inspiration/:kind')
   @Header('Cache-Control', 'private, no-store')
-  suggestions(
+  async suggestions(
     @CurrentUser() user: ITripDexUser,
     @Param('kind') kind: string,
     @Query('offset') offset?: string,
   ) {
-    return this.inspiration.suggestions(
+    const page = await this.inspiration.suggestions(
       user.id,
       utcToday(),
       destinationKind(kind),
       pageOffset(offset),
     );
+    const photos = await this.photos.resolve(page.items.flatMap(item => item.qid ? [item.qid] : []));
+    return {
+      ...page,
+      items: page.items.map(({ qid, countryId, ...item }) => ({
+        ...item,
+        ...(countryId ? { countryId } : {}),
+        ...(qid && photos.has(qid) ? { image: photos.get(qid) } : {}),
+      })),
+    };
   }
 
   @Get('inspiration/:kind/:id/trips')
