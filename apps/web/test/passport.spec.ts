@@ -774,8 +774,11 @@ for (const width of [1440,390]) {
     await comparison.getByRole('tab',{name:'Villes'}).click();
     await expect(comparison.getByRole('link',{name:'Crédit test'})).toHaveAttribute('href','/source');
     await expect(comparison.locator('.destination img[loading=lazy]')).toHaveAttribute('src','/country-flags/fr.svg');
+    await comparison.locator('.destination').screenshot({path:info.outputPath('city-media.png')});
     await comparison.getByRole('tab',{name:'Lieux'}).click();
     await expect(comparison.getByText('Gion',{exact:true})).toBeVisible();
+    await expect(comparison.locator('.atlas-fallback')).toBeVisible();
+    await comparison.locator('.destination').screenshot({path:info.outputPath('place-fallback.png')});
     await comparison.getByRole('tab',{name:'Pays'}).click();
     await comparison.screenshot({path:info.outputPath('shared.png')});
     for (const next of ['empty','rich']) {

@@ -78,7 +78,7 @@ onMounted(() => load());
         sm="6"
         :lg="profile.trips.length === 2 ? 6 : 4"
       >
-        <VCard tag="article" variant="tonal" height="100%">
+        <VCard tag="article" variant="elevated" :elevation="1" height="100%">
           <VImg
             v-if="trip.coverUrl"
             :src="trip.coverUrl"

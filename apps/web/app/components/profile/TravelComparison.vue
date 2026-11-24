@@ -25,6 +25,7 @@ const memories = useState<Record<string, CountryMemory>>(
 const broken = ref(new Set<string>());
 const busy = ref(false);
 const failed = ref(false);
+const categoryIcons = { countries:"mdi-earth", cities:"mdi-city", places:"mdi-map-marker-outline" } as const;
 const categories = {
   countries: "Pays",
   cities: "Villes",
@@ -154,7 +155,7 @@ async function load() {
           </VCol>
         </VRow>
         <VTabs v-model="active" class="mt-4" aria-label="Destinations comparées"
-          ><VTab v-for="(label, key) in categories" :key="key" :value="key">{{
+          ><VTab v-for="(label, key) in categories" :key="key" :value="key"><VIcon :icon="categoryIcons[key]" size="18" class="me-1" aria-hidden="true" />{{
             label
           }}</VTab></VTabs
         >
@@ -171,7 +172,7 @@ async function load() {
               :sm="result[active][key].count === 1 ? 12 : 6"
               :lg="result[active][key].count > 2 ? 4 : result[active][key].count === 2 ? 6 : 12"
             >
-              <VCard variant="flat" class="destination">
+              <VCard variant="elevated" :elevation="1" class="destination">
                 <template v-if="active === 'countries' && byId.get(item.id)">
                   <div class="visual">
                     <template v-if="countryPhoto(byId.get(item.id)!.slug)">
@@ -238,11 +239,10 @@ async function load() {
                     >
                   </div>
                 </template>
-                <template v-else
-                  ><VIcon
-                    :icon="active === 'cities' ? 'mdi-city' : 'mdi-map-marker'"
+                <template v-else><div class="visual atlas-fallback"><VIcon
+                    :icon="categoryIcons[active]" size="32"
                     aria-hidden="true"
-                  />
+                  /></div>
                   {{ item.name }}</template
                 >
               </VCard>
@@ -389,6 +389,9 @@ summary {
   height: 100%;
   object-fit: cover;
 }
+.atlas-fallback {color:rgb(var(--v-theme-primary)); background-image:linear-gradient(0deg,transparent 95%,rgba(var(--v-theme-primary),.08) 95%),linear-gradient(90deg,transparent 95%,rgba(var(--v-theme-primary),.08) 95%);background-size:1rem 1rem}
+.destination:focus-within {outline:2px solid rgb(var(--v-theme-primary));outline-offset:1px}
+.destination a:hover {text-decoration-thickness:2px}
 .visual small {
   position: absolute;
   bottom: 0;

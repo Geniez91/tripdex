@@ -17,10 +17,11 @@ test('traveler pages authorize identity, each page and cover before disclosure',
     peer = randomUUID();
   const name = 'profile_' + owner.slice(0, 8);
   const signed = [];
+  const availablePhotos = new Map();
   const module = await Test.createTestingModule({
     imports: [RelationshipsModule],
   })
-    .overrideProvider(WikimediaPhotoResolver).useValue({resolve:async () => new Map()})
+    .overrideProvider(WikimediaPhotoResolver).useValue({resolve:async ids => new Map(ids.filter(id => availablePhotos.has(id)).map(id => [id,availablePhotos.get(id)]))})
       .overrideProvider(SupabaseAuthService)
     .useValue({ verifyAccessToken: async (token) => ({ token }) })
     .overrideProvider(UsersService)
@@ -70,6 +71,7 @@ test('traveler pages authorize identity, each page and cover before disclosure',
         userId: owner,
         visibility,
         startDate: date.toISOString(),
+        ...(title === "started" ? {endDate:tomorrow.toISOString()} : {}),
         title,
       });
     const compare = () =>
@@ -97,6 +99,8 @@ test('traveler pages authorize identity, each page and cover before disclosure',
       'trips',
       'username',
     ]);
+    assert.equal(first.trips[0].startDate, today.toISOString().slice(0,10));
+    assert.equal(first.trips[0].endDate, tomorrow.toISOString().slice(0,10));
     assert.equal(first.relationship, null);
     assert.equal(first.nextOffset, 12);
     assert.deepEqual(Object.keys(first.trips[0]).sort(), [
@@ -234,6 +238,14 @@ test('traveler pages authorize identity, each page and cover before disclosure',
         .set('Authorization', 'Bearer ' + actor)
         .expect(204);
     }
+    const { rows: cities } = await sql.query('SELECT id,"wikidataId" FROM public.city WHERE "wikidataId" IS NOT NULL ORDER BY name,id OFFSET 7 LIMIT 7');
+    assert.equal(cities.length,7);
+    for (const city of cities) {
+      await db.orm.public.TripCity.create({tripId:mine.id,cityId:city.id});
+      availablePhotos.set(city.wikidataId,{thumbnailUrl:'/test/'+city.wikidataId,attributionUrl:'/credits',attributionText:'Test'});
+    }
+    const expanded = (await compare().expect(200)).body;
+    for (const city of cities) assert.deepEqual(expanded.images['cities:'+city.id],availablePhotos.get(city.wikidataId));
   } finally {
     for (const link of ["tripCity","tripCountry","tripPlace"]) {
       await sql.query('DELETE FROM public."'+link+'" WHERE "tripId" IN (SELECT id FROM public.trip WHERE "userId"=ANY($1::text[]))',[[owner,peer]]);

@@ -22,15 +22,17 @@ export class TravelerProfileRepository {
       const { owner, self, relationship, scope, secondVisibility } =
         await this.context(tx, username, viewer);
       const plan = db.raw
-        .sql`SELECT id,title,"startDate","endDate","coverStoragePath" FROM public.trip
+        .sql`SELECT id,title,
+          to_char("startDate" AT TIME ZONE 'UTC','YYYY-MM-DD') AS "startDate",
+          to_char("endDate" AT TIME ZONE 'UTC','YYYY-MM-DD') AS "endDate","coverStoragePath" FROM public.trip
         WHERE "userId"=${owner.id} AND (${self} OR ("startDate"<${scope.before} AND
         visibility IN (${scope.tripVisibility}, ${secondVisibility})))
-        ORDER BY "startDate" DESC,id LIMIT 13 OFFSET ${offset}`
+        ORDER BY trip."startDate" DESC,id LIMIT 13 OFFSET ${offset}`
         .returnsRow({
           id: 'pg/text@1',
           title: 'pg/text@1',
-          startDate: 'pg/timestamptz-string@1',
-          endDate: { codecId: 'pg/timestamptz-string@1', nullable: true },
+          startDate: 'pg/text@1',
+          endDate: { codecId: 'pg/text@1', nullable: true },
           coverStoragePath: { codecId: 'pg/text@1', nullable: true },
         })
         .build();
@@ -144,7 +146,7 @@ export class TravelerProfileRepository {
           result[kind][
             row.mine && row.theirs ? 'common' : row.mine ? 'mine' : 'theirs'
           ];
-        if (row.qid && group.items.length < 6) identities.set(kind + ':' + row.id,row.qid);
+        if (row.qid) identities.set(kind + ':' + row.id,row.qid);
         group.items.push({ id: row.id, name: row.name });
         group.count = group.items.length;
       }
