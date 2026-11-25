@@ -811,10 +811,16 @@ for (const width of [1440,390]) {
     await setup(page);
     await page.setViewportSize({width,height:900});
     const entry={id:'trip-one',kind:'TRIP_STARTED',date:'2026-05-01T00:00:00Z',title:'Carnet de Kyoto'};
-    const friend={...entry,username:'camille',endDate:null,coverUrl:null};
+    const friend={...entry,username:'camille',endDate:'2026-05-04',coverUrl:'/country-flags/jp.svg',rating:4,review:'Les jardins de Kyoto.'};
     await page.route('**/test-api/me/activity?*',route=>route.fulfill({json:{items:[entry,{...entry,kind:'ACHIEVEMENT_UNLOCKED',id:'first',title:'Premier voyage'},{...entry,kind:'COLLECTION_COMPLETED',id:'v1',title:'Disney Parks · 12 lieux'}],nextOffset:null}}));
-    await page.route('**/test-api/me/activity/friends?*',route=>route.fulfill({json:{items:[friend],nextOffset:null}}));
-    await page.route('**/test-api/me/activity/friends/trip-one',route=>route.fulfill({json:friend}));
+    await page.route('**/test-api/community/notebook?*',route=>{
+      const params=new URL(route.request().url()).searchParams;
+      const filter=params.get('filter');
+      expect(params.get('featuredContestId')).toBe(filter==='all'?'featured':null);
+      return route.fulfill({json:{items:filter==='personal'?[]:filter==='all'?[{...entry,kind:'PHOTO_CONTEST_OPENED',id:'second-contest',title:'Italie'},friend,{...friend,id:'other',title:'Retour à Kyoto',coverUrl:null,review:null,rating:null}]:[friend],nextCursor:null}});
+    });
+    await page.route('**/test-api/community/open-contest',route=>route.fulfill({json:{contest:{id:'featured',country:countries[0],status:'OPEN',endsAt:new Date(Date.now()+86400000).toISOString(),submissions:[],totalVotes:0}}}));
+    await page.route('**/test-api/community/notebook/trip-one',route=>route.fulfill({json:friend}));
     await page.route('**/test-api/community/activity*',route=>route.fulfill({json:{activities:[],openContest:null,nextCursor:null}}));
     await page.goto('/profile/activity');
     const timeline=page.getByRole('region',{name:'Mon activité'});
@@ -822,10 +828,22 @@ for (const width of [1440,390]) {
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({path:info.outputPath('personal.png')});
     await page.goto('/');
-    const social=page.getByRole('region',{name:'Voyages de mes amis'});
+    const social=page.getByRole('region',{name:'Carnet commun'});
     await social.scrollIntoViewIfNeeded();
-    await expect(social.getByRole('link',{name:'@camille'})).toHaveAttribute('href','/u/camille');
+    await expect(social.locator('a[href="/community/photo-contests/featured"]')).toHaveCount(1);
+    await expect(social.getByRole('link',{name:'Italie'})).toHaveAttribute('href','/community/photo-contests/second-contest');
+    await expect(social.getByText('Les jardins de Kyoto.')).toBeVisible();
+    await expect(social.getByText('1 mai 2026 → 4 mai 2026').first()).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(social.getByRole('link',{name:'@camille'}).first()).toHaveAttribute('href','/u/camille');
     await social.screenshot({path:info.outputPath('social.png')});
+    await social.getByRole('tab',{name:'Personnel'}).click();
+    await expect(social.getByText('Aucune activité pour ce filtre.')).toBeVisible();
+    await social.screenshot({path:info.outputPath('empty.png')});
+    for(const name of ['Public','Amis']){
+      await social.getByRole('tab',{name,exact:true}).click();
+      await expect(social.getByRole('link',{name:entry.title})).toBeVisible();
+    }
     await social.getByRole('link',{name:entry.title}).click();
     await expect(page.getByRole('heading',{name:entry.title})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -854,7 +872,7 @@ for (const width of [1440, 390]) {
     await page.route('**/test-api/me/activity/inspiration/countries/fixture-JP/trips?*', route => route.fulfill({
       json:{items:[{id:trip.id,title:trip.title,username:trip.username}],nextOffset:null}
     }));
-    await page.route('**/test-api/me/activity/friends/trip-one',route=>route.fulfill({json:trip}));
+    await page.route('**/test-api/community/notebook/trip-one',route=>route.fulfill({json:trip}));
     await page.route('**/test-api/me/preferences', route => route.fulfill({json:{countries:[],cities:[],places:[]}}));
     await page.route('**/test-api/me/preferences/countries/fixture-JP', route => {
       expect(route.request().method()).toBe('PATCH');

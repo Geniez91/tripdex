@@ -1,3 +1,5 @@
+import { NotebookController } from './notebook.controller.js';
+import { ProfileViewerGuard } from '../relationships/traveler-profile.controller.js';
 import { PlacesModule } from '../places/places.module.js';
 import { InspirationRepository } from './inspiration.repository.js';
 import { Module } from '@nestjs/common';
@@ -10,7 +12,7 @@ import { ActivityController } from './activity.controller.js';
 
 @Module({
   imports: [PlacesModule, AuthModule, TripsModule, AchievementsModule, DexModule],
-  controllers: [ActivityController],
-  providers: [ActivityRepository, InspirationRepository],
+  controllers: [ActivityController, NotebookController],
+  providers: [ProfileViewerGuard, ActivityRepository, InspirationRepository],
 })
 export class ActivityModule {}

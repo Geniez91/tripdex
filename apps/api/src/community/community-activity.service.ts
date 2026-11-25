@@ -82,8 +82,8 @@ export class CommunityActivityService {
     return encodeActivityCursor(page[page.length - 1].cursor);
   }
 
-  private async currentOpenContest(
-    cursor: ICommunityActivityQueryDto['cursor'],
+  async currentOpenContest(
+    cursor: ICommunityActivityQueryDto['cursor'], viewer?: string,
   ): Promise<IPhotoContestActivityItemDto | null> {
     if (cursor) {
       return null;
@@ -97,7 +97,7 @@ export class CommunityActivityService {
       return null;
     }
 
-    const detail = await this.contestService.detail(current.id);
+    const detail = await this.contestService.detail(current.id, viewer);
 
     return PhotoContestMapper.activity(detail);
   }

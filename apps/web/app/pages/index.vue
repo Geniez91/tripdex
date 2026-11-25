@@ -166,7 +166,7 @@ function onCreated(trip: CreatedTrip): void {
           </template>
         </div>
       </section>
-      <CommunityActivityFeed />
+      <ClientOnly><CommunityActivityFeed :key="auth.sessionVersion.value" :revision="communityRevision" /></ClientOnly>
     </div>
     <section class="mt-8 pt-5 border-t" aria-labelledby="inspiration-title">
       <h2 id="inspiration-title">Inspiré par mes amis</h2>

@@ -4,7 +4,7 @@ import { PhotoContestController } from './photo-contests/photo-contest.controlle
 import { PhotoContestService, PhotoContestClock } from './photo-contests/photo-contest.service.js';
 import { PhotoContestRepository } from './photo-contests/photo-contest.repository.js';
 import { DatabaseModule } from '../prisma/database.module.js';
-import { CommunityController } from './community.controller.js';
+import { CommunityController, FeaturedContestController } from './community.controller.js';
 import { CommunityService } from './community.service.js';
 import { CommunityRepository } from './repositories/community.repository.js';
 import { CommunityClock } from './community-clock.js';
@@ -19,7 +19,7 @@ import { CommunityCountryExplorerService } from './community-country-explorer.se
 
 @Module({
   imports: [DatabaseModule, TripsModule, AuthModule],
-  controllers: [CommunityController, PhotoContestController],
+  controllers: [FeaturedContestController, CommunityController, PhotoContestController],
   providers: [
     CommunityService,
     CommunityRepository,

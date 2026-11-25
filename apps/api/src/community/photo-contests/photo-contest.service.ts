@@ -20,8 +20,8 @@ export class PhotoContestService {
     if (!await persistence.eligibleCountry(countryId)) throw new BadRequestException('Ce pays ne possède aucun voyage PUBLIC.');
     return persistence.create(countryId, startsAt, endsAt);
   }
-  async detail(id: string) {
-    const record = await this.repository.detail(id, this.clock.now().toISOString().slice(0, 10));
+  async detail(id: string, viewer?: string) {
+    const record = await this.repository.detail(id, this.clock.now().toISOString().slice(0, 10), viewer);
     const urls = new Map<string, string | null>();
     await Promise.all(record.submissions.map(async s => {
       urls.set(s.id, await this.covers.readUrl(s.userId, s.tripId, s.coverStoragePath));

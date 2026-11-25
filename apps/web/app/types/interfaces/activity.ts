@@ -14,3 +14,15 @@ export interface IActivityPage<T extends IActivityItem> {
   items: T[];
   nextOffset: number | null;
 }
+
+export type TNotebookFilter = "all" | "public" | "friends" | "personal";
+export interface INotebookEntry extends Omit<IActivityItem, "kind"> {
+  kind: IActivityItem["kind"] | "PHOTO_CONTEST_OPENED";
+  username: string | null;
+  avatarUrl: string | null;
+  endDate: string | null;
+  coverUrl: string | null;
+  review: string | null;
+  rating: number | null;
+  mine: boolean;
+}

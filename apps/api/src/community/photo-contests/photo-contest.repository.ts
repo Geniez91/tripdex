@@ -36,7 +36,7 @@ export class PhotoContestRepository {
     return (transaction?.orm ?? this.database.client.orm).public.PhotoContest.create({ countryId, startsAt, endsAt, weeklyPeriod });
   }
 
-  private buildCandidatesQuery(contestId: string, today = utcToday()) {
+  private buildCandidatesQuery(contestId: string, today = utcToday(), viewer?: string) {
     const scope = anonymousTripScope(today);
     return this.database.client.raw.sql`
       SELECT
@@ -57,6 +57,8 @@ export class PhotoContestRepository {
         ON vote."contestId" = submission."contestId"
         AND vote."submissionId" = submission.id
       WHERE submission."contestId" = ${contestId}
+        AND (${viewer === undefined} OR NOT EXISTS (SELECT 1 FROM public."userBlock" b
+          WHERE (b."blockerId",b."blockedId") IN ((traveler.id,${viewer ?? ''}),(${viewer ?? ''},traveler.id))))
         AND traveler."profileVisibility" = ${scope.profileVisibility}
         AND trip.visibility = ${scope.tripVisibility}
         AND trip."startDate" < ${scope.before}
@@ -79,19 +81,19 @@ export class PhotoContestRepository {
       .build();
   }
 
-  private async candidates(tx: TTransaction, contestId: string, today = utcToday()): Promise<ICandidateRecord[]> {
+  private async candidates(tx: TTransaction, contestId: string, today = utcToday(), viewer?: string): Promise<ICandidateRecord[]> {
     const candidates: ICandidateRecord[] = [];
-    const plan = this.buildCandidatesQuery(contestId, today);
+    const plan = this.buildCandidatesQuery(contestId, today, viewer);
     for await (const row of tx.query(plan)) candidates.push(row);
     return candidates;
   }
 
-  async detail(id: string, today = utcToday()): Promise<IContestDetailRecord> {
+  async detail(id: string, today = utcToday(), viewer?: string): Promise<IContestDetailRecord> {
     return this.database.client.transaction(async tx => {
       const contest = await tx.orm.public.PhotoContest.where({ id }).first();
       if (!contest) throw new NotFoundException('Concours introuvable.');
       const country = await tx.orm.public.Country.where({ id: contest.countryId }).select('id', 'iso2', 'iso3', 'name').first();
-      return { contest, country: country!, submissions: await this.candidates(tx, id, today) };
+      return { contest, country: country!, submissions: await this.candidates(tx, id, today, viewer) };
     });
   }
 

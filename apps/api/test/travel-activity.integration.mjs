@@ -146,6 +146,16 @@ test('owner observations, versioned factual completions and authorized friends f
           .expect(200)
       ).body.items;
     const detail = (id) => get(viewer, '/me/activity/friends/' + id);
+    const book = async (who,filter,cursor) => {
+      const path='/community/notebook';
+      const result=await (who ? get(who,path) : http.get(path)).query({filter,...(cursor?{cursor}:{})}).expect('Cache-Control','private, no-store').expect(200);
+      return result.body;
+    };
+    const notebookDetail=(who,id)=>who ? get(who,'/community/notebook/'+id) : http.get('/community/notebook/'+id);
+    await http.get('/community/notebook?filter=personal').expect(401);
+    assert.deepEqual((await book(viewer,'friends')).items,[]);
+    await notebookDetail(null,today.id).expect(404);
+    await notebookDetail(viewer,today.id).expect(404);
     assert.deepEqual(await feed(), []);
     assert.deepEqual(signed, []);
     await db.orm.public.Relationship.where({
@@ -161,6 +171,39 @@ test('owner observations, versioned factual completions and authorized friends f
     await detail(today.id).expect(200);
     await detail(future.id).expect(404);
     await detail(yesterday.id).expect(404);
+    const personal=(await book(owner,'personal')).items;
+    assert.ok(personal.some(x=>x.id===yesterday.id && x.mine));
+    assert.ok(personal.some(x=>x.id===unlock.id && Date.parse(x.date)===Date.parse(unlock.date)));
+    assert.ok(!personal.some(x=>x.id===future.id));
+    const friends=(await book(viewer,'friends')).items;
+    assert.deepEqual(friends.map(x=>x.id),[today.id]);
+    assert.equal(friends[0].review,null);
+    assert.equal(friends[0].rating,null);
+    await db.orm.public.User.where({id:owner}).update({profileVisibility:'PUBLIC'});
+    await db.orm.public.Trip.where({id:today.id}).update({visibility:'public',review:'Souvenir du voyage',rating:4});
+    const publicTrip=(await notebookDetail(null,today.id).expect(200)).body;
+    assert.equal(publicTrip.review,'Souvenir du voyage');
+    assert.equal(publicTrip.rating,4);
+    assert.ok(!('coverStoragePath' in publicTrip || 'userId' in publicTrip));
+    for(const filter of ['all','public']){
+      let cursor=null, count=0;
+      do {
+        const page=await book(viewer,filter,cursor);
+        count+=page.items.filter(x=>x.id===today.id).length;
+        assert.ok(!page.items.some(x=>x.id===yesterday.id || x.id===future.id || x.id===unlock.id));
+        cursor=page.nextCursor;
+      } while(cursor);
+      assert.equal(count,1);
+    }
+    const ties=[];
+    for(let i=0;i<12;i++) ties.push((await trip(0,'friends','Même jour')).id);
+    signed.length=0;
+    const firstPage=await book(viewer,'friends');
+    assert.deepEqual(signed,firstPage.items.map(x=>x.id));
+    const lastPage=await book(viewer,'friends',firstPage.nextCursor);
+    assert.equal(firstPage.items.length,12);
+    assert.equal(lastPage.nextCursor,null);
+    assert.deepEqual([...firstPage.items,...lastPage.items].map(x=>x.id),[today.id,...ties].sort().reverse());
     for (const [blocker, blocked] of [
       [owner, viewer],
       [viewer, owner],
@@ -171,6 +214,8 @@ test('owner observations, versioned factual completions and authorized friends f
       });
       signed.length = 0;
       assert.deepEqual(await feed(), []);
+      assert.deepEqual((await book(viewer,'friends')).items,[]);
+      await notebookDetail(viewer,today.id).expect(404);
       await detail(today.id).expect(404);
       assert.deepEqual(signed, []);
       await sql.query(
@@ -183,6 +228,7 @@ test('owner observations, versioned factual completions and authorized friends f
     });
     assert.deepEqual(await feed(), []);
     assert.deepEqual(signed, []);
+    await notebookDetail(viewer,today.id).expect(404);
     for (const table of ['achievementObservation', 'collectionMilestone'])
       for (const role of ['anon', 'authenticated'])
         assert.equal(
