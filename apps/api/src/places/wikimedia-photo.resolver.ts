@@ -26,10 +26,13 @@ interface ICommonsPage {
 }
 
 interface ICommonsResponse {
-  query?: { pages?: Record<string, ICommonsPage> };
+  query?: { pages?: Record<string, ICommonsPage | null> };
 }
 
 export class WikimediaPhotoResolver {
+  // Only public Wikimedia metadata, shared by all callers of this resolver.
+  private readonly recent = new Map<string, { enrichment: IPlaceEnrichment; expires: number }>();
+
   async resolve(qids: string[]): Promise<Map<string, IPlaceImage>> {
     const enrichments = await this.resolveEnrichment(qids);
     return new Map(
@@ -41,30 +44,30 @@ export class WikimediaPhotoResolver {
 
   async resolveEnrichment(qids: string[]): Promise<Map<string, IPlaceEnrichment>> {
     const uniqueQids = [...new Set(qids.filter((qid) => /^Q\d+$/i.test(qid)))];
-    if (!uniqueQids.length) return new Map();
-    try {
-      const wikidata = await this.resolveWikidata(uniqueQids);
-      let images = new Map<string, IPlaceImage>();
-      try {
-        images = await this.resolveCommons(new Map(
-          [...wikidata].flatMap(([qid, data]) => data.filename ? [[qid, data.filename] as const] : []),
-        ));
-      } catch {
-        images = new Map();
-      }
-      return new Map(
-        [...wikidata].flatMap(([qid, data]) => {
-          const image = images.get(qid);
-          if (!image && !data.description) return [];
-          return [[qid, {
-            ...(image ? { image } : {}),
-            ...(data.description ? { description: data.description } : {}),
-          }]];
-        }),
-      );
-    } catch {
-      return new Map();
+    const result = new Map<string, IPlaceEnrichment>();
+    const missing: string[] = [];
+    for (const qid of uniqueQids) {
+      const cached = this.recent.get(qid);
+      if (cached && cached.expires > Date.now()) result.set(qid, cached.enrichment);
+      else missing.push(qid);
     }
+    if (!missing.length) return result;
+    const wikidata = await this.resolveWikidata(missing);
+    const images = await this.resolveCommons(new Map(
+      [...wikidata].flatMap(([qid, data]) => data.filename ? [[qid, data.filename] as const] : []),
+    ));
+    for (const [qid, data] of wikidata) {
+      const image = images.get(qid);
+      if (!image && !data.description) continue;
+      const enrichment = { ...(image && { image }), ...(data.description && { description: data.description }) };
+      result.set(qid, enrichment);
+      if (image) {
+        this.recent.delete(qid);
+        this.recent.set(qid, { enrichment, expires: Date.now() + 3_600_000 });
+        if (this.recent.size > 2000) this.recent.delete(this.recent.keys().next().value!);
+      }
+    }
+    return result;
   }
 
   private async resolveWikidata(qids: string[]): Promise<Map<string, { filename?: string; description?: string }>> {
@@ -72,7 +75,8 @@ export class WikimediaPhotoResolver {
     for (const batch of this.batches(qids)) {
       const response = await this.fetchJson<IWikidataResponse>(WIKIDATA_API_URL, {
         action: 'wbgetentities', ids: batch.join('|'), props: 'claims|descriptions', languages: 'fr|en', format: 'json', origin: '*',
-      });
+      }).catch(() => null);
+      if (!response) continue;
       for (const qid of batch) {
         const value = response.entities?.[qid]?.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
         const descriptions = response.entities?.[qid]?.descriptions;
@@ -92,12 +96,14 @@ export class WikimediaPhotoResolver {
   private async resolveCommons(files: Map<string, string>): Promise<Map<string, IPlaceImage>> {
     if (!files.size) return new Map();
     const imageInfoByFilename = new Map<string, ICommonsImageInfo>();
-    for (const batch of this.batches([...files.values()])) {
+    for (const batch of this.batches([...new Set(files.values())])) {
       const response = await this.fetchJson<ICommonsResponse>(COMMONS_API_URL, {
         action: 'query', titles: batch.map((title) => `File:${title}`).join('|'),
         prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '320', format: 'json', origin: '*',
-      });
+      }).catch(() => null);
+      if (!response) continue;
       for (const [title, page] of Object.entries(response.query?.pages ?? {})) {
+        if (page === null) continue;
         const pageTitle = typeof page.title === 'string' ? page.title : title;
         const filename = pageTitle.replace(/^File:/i, '');
         const info = page.imageinfo?.[0];
