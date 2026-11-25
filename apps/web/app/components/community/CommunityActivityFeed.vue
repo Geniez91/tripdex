@@ -7,6 +7,14 @@ import type {
 import CommunityPhotoContestCard from "./CommunityPhotoContestCard.vue";
 import { formatDate, formatTripPeriod } from "~/utils/dates";
 
+import { travelThemes } from "~/components/progression/achievementPresentation";
+
+const activities = {
+  TRIP_STARTED: { color: "rgb(var(--v-theme-info))", icon: "mdi-airplane-takeoff", label: "a commencé un voyage" },
+  ACHIEVEMENT_UNLOCKED: { color: "rgb(var(--v-theme-success))", icon: "mdi-trophy", label: "Tu as débloqué un succès" },
+  PHOTO_CONTEST_OPENED: { color: "rgb(var(--v-theme-warning))", icon: "mdi-camera", label: "Concours photo" },
+  COLLECTION_COMPLETED: { color: travelThemes.violet.accent, icon: "mdi-book-check", label: "Tu as complété une collection" },
+} satisfies Record<INotebookEntry["kind"], { color: string; icon: string; label: string }>;
 const props = defineProps<{ revision: number }>();
 const api = useTripdexApi();
 const { profile, status, sessionVersion } = useAuth();
@@ -22,6 +30,7 @@ const cursor = ref<string | null>(null);
 const loading = ref(true);
 const error = ref(false);
 const contest = ref<Awaited<ReturnType<typeof openContest>>>();
+const showFeatured = computed(() => filter.value === "all" && !!contest.value?.contest);
 let generation = 0;
 async function load(append = false) {
   const token = ++generation;
@@ -100,7 +109,7 @@ onBeforeUnmount(() => {
       Les voyages partagés et les pages de votre journal.
     </p>
     <CommunityPhotoContestCard
-      v-if="filter === 'all' && contest?.contest"
+      v-if="showFeatured && contest?.contest"
       :contest="contest.contest"
     />
     <VTabs v-model="filter" aria-label="Filtrer le carnet" class="mb-4">
@@ -117,7 +126,7 @@ onBeforeUnmount(() => {
       <VBtn variant="text" @click="load(!!cursor)">Réessayer</VBtn>
     </p>
     <p v-if="loading" role="status">Chargement du carnet…</p>
-    <p v-else-if="!error && !items.length" role="status">
+    <p v-else-if="!error && !items.length && !showFeatured" role="status">
       Aucune activité pour ce filtre.
     </p>
     <VCard
@@ -125,7 +134,8 @@ onBeforeUnmount(() => {
       :key="item.kind + item.id"
       tag="article"
       elevation="1"
-      class="mb-4 overflow-hidden"
+      class="activity-entry mb-4 overflow-hidden"
+      :style="{ '--entry-color': activities[item.kind].color }"
     >
       <VRow v-if="item.kind === 'TRIP_STARTED'" no-gutters>
         <VCol cols="12" md="4" class="cover d-flex align-center justify-center">
@@ -153,6 +163,7 @@ onBeforeUnmount(() => {
         </VCol>
         <VCol cols="12" md="8" class="pa-4 pa-md-6">
           <div class="d-flex align-center ga-2 flex-wrap">
+            <VIcon class="entry-icon" :icon="activities[item.kind].icon" size="20" aria-hidden="true" />
             <VAvatar size="32" color="surface-variant"
               ><VImg v-if="item.avatarUrl" :src="item.avatarUrl" alt="" /><span
                 v-else
@@ -163,7 +174,7 @@ onBeforeUnmount(() => {
             <NuxtLink :to="'/u/' + encodeURIComponent(item.username!)"
               >@{{ item.username }}</NuxtLink
             >
-            <span class="text-medium-emphasis">A commencé un voyage</span>
+            <span class="text-medium-emphasis">{{ activities[item.kind].label }}</span>
           </div>
           <h3 class="my-2">
             <NuxtLink
@@ -184,24 +195,17 @@ onBeforeUnmount(() => {
           <p v-if="item.review" class="mt-1">{{ item.review }}</p>
         </VCol>
       </VRow>
-      <div v-else-if="item.kind === 'PHOTO_CONTEST_OPENED'" class="pa-4">
-        Concours photo · {{ formatDate(item.date, "editorial") }}
-        <h3>
-          <NuxtLink :to="'/community/photo-contests/' + item.id">{{
-            item.title
-          }}</NuxtLink>
-        </h3>
-      </div>
-      <div v-else class="pa-4">
-        <span class="text-medium-emphasis"
-          >{{
-            item.kind === "ACHIEVEMENT_UNLOCKED"
-              ? "Succès obtenu"
-              : "Collection complétée"
-          }}
-          · {{ formatDate(item.date, "editorial") }}</span
-        >
-        <h3>{{ item.title }}</h3>
+      <div v-else class="pa-4 pa-md-5">
+        <div class="d-flex align-center ga-2">
+          <VIcon class="entry-icon" :icon="activities[item.kind].icon" size="20" aria-hidden="true" />
+          <span>{{ activities[item.kind].label }}</span>
+        </div>
+        <h3 class="mt-2">{{ item.title }}</h3>
+        <p class="text-body-2 text-medium-emphasis">{{ formatDate(item.date, "editorial") }}</p>
+        <template v-if="item.kind === 'PHOTO_CONTEST_OPENED'">
+          <p class="mt-2">Découvre le concours photo consacré à ce pays.</p>
+          <NuxtLink class="contest-link" :to="'/community/photo-contests/' + item.id">Voir le concours</NuxtLink>
+        </template>
       </div>
     </VCard>
     <VBtn
@@ -221,6 +225,11 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   min-width: 0;
 }
+.activity-entry { border-inline-start: 4px solid var(--entry-color); }
+.entry-icon { color: var(--entry-color); }
+.contest-link { display: inline-flex; align-items: center; min-height: 44px; color: rgb(var(--v-theme-primary)); }
+.activity-entry a:hover { text-decoration-thickness: 2px; }
+.activity-entry a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .cover {
   min-height: 120px;
   background:

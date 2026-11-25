@@ -79,7 +79,8 @@ test('PHOTO_CONTEST_OPENED dispatches to the premium card with a neutral empty i
   assert.match(html, /contest-card/);
   assert.match(html, /SOUVENIR DE LA SEMAINE/);
   assert.match(html, /Japon/);
-  assert.match(html, /Voir les photos et voter/);
+  assert.match(html, /Propose un souvenir/);
+  assert.match(html, /Voir le concours/);
   assert.match(html, /contest-placeholder/);
   assert.doesNotMatch(html, /contest-hero"><img|124 votes|memory-marker/);
 });
@@ -91,6 +92,10 @@ test('the premium hero and vote count come only from candidate data', async () =
   // Assert
   assert.match(html, /https:\/\/signed.test\/candidate.png/);
   assert.match(html, /3 votes déjà exprimés/);
+  assert.match(html, /photos en lice et vote/);
+  const closed = await render('components/community/CommunityPhotoContestCard.vue', { contest: {...value,status:'CLOSED',acceptsEntries:false} });
+  assert.match(closed, /Consulte les résultats/);
+  assert.doesNotMatch(closed, /photos en lice et vote/);
   assert.doesNotMatch(html, /contest-placeholder/);
 });
 test('only a genuine winner produces a postcard marker', async () => {

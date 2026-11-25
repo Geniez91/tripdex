@@ -813,13 +813,14 @@ for (const width of [1440,390]) {
     const entry={id:'trip-one',kind:'TRIP_STARTED',date:'2026-05-01T00:00:00Z',title:'Carnet de Kyoto'};
     const friend={...entry,username:'camille',endDate:'2026-05-04',coverUrl:'/country-flags/jp.svg',rating:4,review:'Les jardins de Kyoto.'};
     await page.route('**/test-api/me/activity?*',route=>route.fulfill({json:{items:[entry,{...entry,kind:'ACHIEVEMENT_UNLOCKED',id:'first',title:'Premier voyage'},{...entry,kind:'COLLECTION_COMPLETED',id:'v1',title:'Disney Parks · 12 lieux'}],nextOffset:null}}));
+    let featuredOnly=false;
     await page.route('**/test-api/community/notebook?*',route=>{
       const params=new URL(route.request().url()).searchParams;
       const filter=params.get('filter');
       expect(params.get('featuredContestId')).toBe(filter==='all'?'featured':null);
-      return route.fulfill({json:{items:filter==='personal'?[]:filter==='all'?[{...entry,kind:'PHOTO_CONTEST_OPENED',id:'second-contest',title:'Italie'},friend,{...friend,id:'other',title:'Retour à Kyoto',coverUrl:null,review:null,rating:null}]:[friend],nextCursor:null}});
+      return route.fulfill({json:{items:filter==='personal'||(featuredOnly && filter==='all')?[]:filter==='all'?[{...entry,kind:'ACHIEVEMENT_UNLOCKED',title:'Premier voyage'},{...entry,kind:'COLLECTION_COMPLETED',title:'Disney Parks'},{...entry,kind:'PHOTO_CONTEST_OPENED',id:'second-contest',title:'Italie'},friend,{...friend,id:'other',title:'Retour à Kyoto',coverUrl:null,review:null,rating:null}]:[friend],nextCursor:null}});
     });
-    await page.route('**/test-api/community/open-contest',route=>route.fulfill({json:{contest:{id:'featured',country:countries[0],status:'OPEN',endsAt:new Date(Date.now()+86400000).toISOString(),submissions:[],totalVotes:0}}}));
+    await page.route('**/test-api/community/open-contest',route=>route.fulfill({json:{contest:{id:'featured',country:countries[0],status:'OPEN',acceptsEntries:true,endsAt:new Date(Date.now()+86400000).toISOString(),submissions:[],totalVotes:0}}}));
     await page.route('**/test-api/community/notebook/trip-one',route=>route.fulfill({json:friend}));
     await page.route('**/test-api/community/activity*',route=>route.fulfill({json:{activities:[],openContest:null,nextCursor:null}}));
     await page.goto('/profile/activity');
@@ -831,7 +832,26 @@ for (const width of [1440,390]) {
     const social=page.getByRole('region',{name:'Carnet commun'});
     await social.scrollIntoViewIfNeeded();
     await expect(social.locator('a[href="/community/photo-contests/featured"]')).toHaveCount(1);
-    await expect(social.getByRole('link',{name:'Italie'})).toHaveAttribute('href','/community/photo-contests/second-contest');
+    const contestCard=social.getByRole('article').filter({has:page.getByRole('heading',{name:'Italie'})});
+    const contestLink=contestCard.getByRole('link',{name:'Voir le concours'});
+    await expect(contestLink).toHaveAttribute('href','/community/photo-contests/second-contest');
+    await expect(contestCard.getByText('Découvre le concours photo consacré à ce pays.')).toBeVisible();
+    await contestLink.focus();
+    await expect(contestLink).toBeFocused();
+    for(const [title,label,icon,color] of [
+      ['Carnet de Kyoto','a commencé un voyage','airplane-takeoff','rgb(49, 91, 109)'],
+      ['Premier voyage','Tu as débloqué un succès','trophy','rgb(56, 101, 76)'],
+      ['Disney Parks','Tu as complété une collection','book-check','rgb(139, 112, 168)'],
+      ['Italie','Concours photo','camera','rgb(138, 96, 31)'],
+    ]){
+      const card=social.getByRole('article').filter({has:page.getByRole('heading',{name:title,exact:true})});
+      await expect(card.getByText(label,{exact:true})).toBeVisible();
+      await expect(card.locator('.mdi-'+icon)).toBeVisible();
+      await expect(card).toHaveCSS('border-left-color',color);
+      await expect(card).toHaveCSS('border-left-width','4px');
+    }
+    await expect(social.getByLabel('4 sur 5')).toBeVisible();
+    await expect(social.locator('article').filter({hasText:'Retour à Kyoto'}).locator('.mdi-map-outline')).toBeVisible();
     await expect(social.getByText('Les jardins de Kyoto.')).toBeVisible();
     await expect(social.getByText('1 mai 2026 → 4 mai 2026').first()).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -840,6 +860,12 @@ for (const width of [1440,390]) {
     await social.getByRole('tab',{name:'Personnel'}).click();
     await expect(social.getByText('Aucune activité pour ce filtre.')).toBeVisible();
     await social.screenshot({path:info.outputPath('empty.png')});
+    featuredOnly=true;
+    const onlyPage=page.waitForResponse(r=>r.url().includes('/community/notebook?filter=all'));
+    await social.getByRole('tab',{name:'Tout',exact:true}).click();
+    await onlyPage;
+    await expect(social.getByRole('status')).toHaveCount(0);
+    await expect(social.getByRole('link',{name:/Voir le concours/})).toHaveCount(1);
     for(const name of ['Public','Amis']){
       await social.getByRole('tab',{name,exact:true}).click();
       await expect(social.getByRole('link',{name:entry.title})).toBeVisible();

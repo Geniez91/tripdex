@@ -31,7 +31,7 @@ export type AchievementEmblem =
   | { type: "mdi"; icon: string }
   | { type: "asset"; src: string; alt: string };
 
-const travelThemes = {
+export const travelThemes = {
   ocean: { accent: "#397F83", tint: "#BFE3E6", ink: "#205C68" },
   sun: { accent: "#C58A28", tint: "#F6D892", ink: "#8B5A10" },
   terracotta: { accent: "#C5813D", tint: "#EDC69D", ink: "#8C5122" },
