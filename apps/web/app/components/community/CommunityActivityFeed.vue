@@ -171,13 +171,14 @@ onBeforeUnmount(() => {
                 >{{ item.username?.slice(0, 2).toUpperCase() }}</span
               ></VAvatar
             >
-            <NuxtLink :to="'/u/' + encodeURIComponent(item.username!)"
+            <NuxtLink class="journal-link" :to="'/u/' + encodeURIComponent(item.username!)"
               >@{{ item.username }}</NuxtLink
             >
             <span class="text-medium-emphasis">{{ activities[item.kind].label }}</span>
           </div>
           <h3 class="my-2">
             <NuxtLink
+              class="journal-link journal-title-link"
               :to="(item.mine ? '/trips/' : '/community/trips/') + item.id"
               >{{ item.title }}</NuxtLink
             >
@@ -204,7 +205,7 @@ onBeforeUnmount(() => {
         <p class="text-body-2 text-medium-emphasis">{{ formatDate(item.date, "editorial") }}</p>
         <template v-if="item.kind === 'PHOTO_CONTEST_OPENED'">
           <p class="mt-2">Découvre le concours photo consacré à ce pays.</p>
-          <NuxtLink class="contest-link" :to="'/community/photo-contests/' + item.id">Voir le concours</NuxtLink>
+          <VBtn class="contest-link mt-4 px-0" :to="'/community/photo-contests/' + item.id" variant="text" color="primary" append-icon="mdi-arrow-top-right">Voir le concours</VBtn>
         </template>
       </div>
     </VCard>
@@ -227,9 +228,13 @@ onBeforeUnmount(() => {
 }
 .activity-entry { border-inline-start: 4px solid var(--entry-color); }
 .entry-icon { color: var(--entry-color); }
-.contest-link { display: inline-flex; align-items: center; min-height: 44px; color: rgb(var(--v-theme-primary)); }
-.activity-entry a:hover { text-decoration-thickness: 2px; }
-.activity-entry a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.journal-link { color: rgb(var(--v-theme-primary)); text-decoration-color: rgba(var(--v-theme-primary), .42); text-underline-offset: .18em; }
+.journal-title-link { text-decoration-thickness: 1.5px; }
+.journal-link:hover { color: rgb(var(--v-theme-info)); text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+.journal-link:focus-visible { border-radius: 2px; outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 3px; }
+.contest-link { min-height: 44px; font-weight: 650; }
+.contest-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+.contest-link:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 2px; }
 .cover {
   min-height: 120px;
   background:

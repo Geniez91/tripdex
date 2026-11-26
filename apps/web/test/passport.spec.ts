@@ -835,7 +835,12 @@ for (const width of [1440,390]) {
     const contestCard=social.getByRole('article').filter({has:page.getByRole('heading',{name:'Italie'})});
     const contestLink=contestCard.getByRole('link',{name:'Voir le concours'});
     await expect(contestLink).toHaveAttribute('href','/community/photo-contests/second-contest');
+    await expect(contestLink.locator('.mdi-arrow-top-right')).toBeVisible();
+    await expect(contestLink).toHaveCSS('min-height','44px');
     await expect(contestCard.getByText('Découvre le concours photo consacré à ce pays.')).toBeVisible();
+    const descriptionBox=await contestCard.getByText('Découvre le concours photo consacré à ce pays.').boundingBox();
+    const contestLinkBox=await contestLink.boundingBox();
+    expect(contestLinkBox!.y-(descriptionBox!.y+descriptionBox!.height)).toBeGreaterThanOrEqual(12);
     await contestLink.focus();
     await expect(contestLink).toBeFocused();
     for(const [title,label,icon,color] of [
@@ -856,6 +861,9 @@ for (const width of [1440,390]) {
     await expect(social.getByText('1 mai 2026 → 4 mai 2026').first()).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(social.getByRole('link',{name:'@camille'}).first()).toHaveAttribute('href','/u/camille');
+    await expect(social.getByRole('link',{name:'@camille'}).first()).toHaveCSS('color','rgb(49, 91, 109)');
+    await social.getByRole('link',{name:entry.title}).first().focus();
+    await expect(social.getByRole('link',{name:entry.title}).first()).toBeFocused();
     await social.screenshot({path:info.outputPath('social.png')});
     await social.getByRole('tab',{name:'Personnel'}).click();
     await expect(social.getByText('Aucune activité pour ce filtre.')).toBeVisible();

@@ -36,7 +36,7 @@ const invitation = computed(() => {
       <div v-else class="contest-placeholder"><span aria-hidden="true">✧</span><strong>Un pays. Mille souvenirs.</strong><p>La première carte postale reste à écrire.</p></div>
     </div>
     <div class="contest-footer">
-      <NuxtLink :to="`/community/photo-contests/${contest.id}`" class="contest-cta">Voir le concours <span aria-hidden="true">→</span></NuxtLink>
+      <NuxtLink :to="`/community/photo-contests/${contest.id}`" class="contest-cta">Voir le concours <VIcon icon="mdi-arrow-top-right" size="18" aria-hidden="true" /></NuxtLink>
       <span v-if="contest.totalVotes > 0">{{ contest.totalVotes }} vote{{ contest.totalVotes > 1 ? 's' : '' }} déjà exprimé{{ contest.totalVotes > 1 ? 's' : '' }}</span>
       <span v-else>Chaque regard compte.</span>
     </div>
@@ -57,7 +57,7 @@ h3 { font: 30px/1.2 Georgia, serif; margin: 0; } h3 em { color: #27677C; font-we
 .contest-placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background-image: repeating-linear-gradient(0deg, transparent, transparent 29px, #27677c0a 30px), repeating-linear-gradient(90deg, transparent, transparent 29px, #27677c0a 30px); }
 .contest-placeholder > span { font-size: 44px; color: #E8BA59; } .contest-placeholder strong { font: 24px Georgia, serif; } .contest-placeholder p { font-size: 12px; }
 .contest-footer { margin-top: 22px; padding-top: 20px; border-top: 1px solid #27677c40; font-size: 12px; }
-.contest-cta { display: flex; gap: 30px; align-items: center; background: #27677C; color: #FFFEFA; text-decoration: none; padding: 14px 20px; border-radius: 8px; font-size: 13px; font-weight: 650; }
+.contest-cta { display: flex; gap: 12px; align-items: center; min-height: 44px; background: rgb(var(--v-theme-primary)); color: rgb(var(--v-theme-on-primary)); text-decoration: none; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 650; }
 .contest-cta:hover { background: #182C40; }
 .contest-cta:focus-visible { outline: 3px solid #E8BA59; outline-offset: 3px; }
 @media (max-width: 650px) { .contest-card { padding: 20px 16px; } .contest-intro, .contest-footer { flex-direction: column; align-items: start; gap: 10px; } h3 { font-size: 25px; } .contest-hero { aspect-ratio: 1.7; } .contest-description { max-width: none; } }

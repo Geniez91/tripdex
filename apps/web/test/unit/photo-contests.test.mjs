@@ -81,6 +81,7 @@ test('PHOTO_CONTEST_OPENED dispatches to the premium card with a neutral empty i
   assert.match(html, /Japon/);
   assert.match(html, /Propose un souvenir/);
   assert.match(html, /Voir le concours/);
+  assert.match(html, /mdi-arrow-top-right/);
   assert.match(html, /contest-placeholder/);
   assert.doesNotMatch(html, /contest-hero"><img|124 votes|memory-marker/);
 });
