@@ -5,8 +5,9 @@ import { getDex, getDexPhotos } from "~/services/api/dex";
 const api = useTripdexApi();
 const auth = useAuth();
 const { scope } = usePrivateSession();
+const travelFacts = useTravelFactsInvalidation();
 const owner = computed(() => auth.profile.value?.id);
-const key = computed(() => "private-dex:" + scope.value.version + ":" + (owner.value ?? "anonymous"));
+const key = computed(() => "private-dex:" + scope.value.version + ":" + (owner.value ?? "anonymous") + ":" + travelFacts.cacheKey.value);
 const { data, status, refresh } = useAsyncData(
   key,
   async () => {

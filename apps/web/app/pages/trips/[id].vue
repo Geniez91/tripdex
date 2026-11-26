@@ -17,6 +17,7 @@ import {
 const route = useRoute();
 const api = useTripdexApi();
 const tripsCache = useTrips();
+const travelFacts = useTravelFactsInvalidation();
 const {
   data: trip,
   status,
@@ -84,7 +85,7 @@ async function confirmCityAddition(): Promise<void> {
     if (!currentTrip.cities?.some((visited) => visited.id === saved.id)) {
       currentTrip.cities = [...(currentTrip.cities ?? []), saved];
     }
-    tripsCache.invalidate();
+    travelFacts.invalidate();
     cityMessage.value = saved.name + " a été ajoutée aux villes visitées.";
     cityDialog.value = false;
   } catch {
@@ -122,7 +123,7 @@ async function confirmPlaceRemoval(): Promise<void> {
     trip.value.places = (trip.value.places ?? []).filter(
       (place) => place.id !== result.placeId,
     );
-    tripsCache.invalidate();
+    travelFacts.invalidate();
     closePlaceRemoval(true);
   } catch {
     placeError.value =
@@ -133,8 +134,8 @@ async function confirmPlaceRemoval(): Promise<void> {
 }
 
 async function handlePlaceAdded(): Promise<void> {
+  travelFacts.invalidate();
   await refresh();
-  tripsCache.invalidate();
 }
 
 async function changeCover(remove = false): Promise<void> {

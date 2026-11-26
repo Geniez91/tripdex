@@ -190,8 +190,11 @@ test("achievements use the frontend API and share trip invalidation without fron
   assert.match(achievementService, /api\.get<PersonalAchievementsResponse>\("\/me\/achievements"\)/);
   assert.match(achievementsComposable, /getPersonalAchievements\(api\)/);
   assert.match(achievementsComposable, /private-achievements-cache/);
-  assert.match(tripForm, /const achievements = useAchievements\(\)/);
-  assert.match(tripForm, /achievements\.invalidate\(\)/);
+  assert.match(tripForm, /const travelFacts = useTravelFactsInvalidation\(\)/);
+  assert.match(tripForm, /travelFacts\.invalidate\(\)/);
+  const facts = readFileSync(new URL("../../app/composables/useTravelFactsInvalidation.ts", import.meta.url), "utf8");
+  assert.match(facts, /const achievements = useAchievements\(\)/);
+  assert.match(facts, /achievements\.invalidate\(\)/);
   assert.doesNotMatch(presentationSource, /holderCount|eligibleUserCount|unlockedAt/);
   assert.doesNotMatch(achievementTypes, /holderCount|eligibleUserCount|unlockedAt/);
 });

@@ -232,11 +232,11 @@ test("concurrent consumers share HTTP and discard responses invalidated in fligh
 async function form(h, create, upload = async () => ({})) {
   const source = read("components/TripForm.vue").split('<script setup lang="ts">')[1].split("</script>")[0];
   const citySelection = { exports: {} };
+  const facts = { invalidations: 0 };
   vm.runInNewContext(compile(read("services/tripCitySelection.ts")), citySelection);
-  return vm.runInNewContext(`(async () => { ${compile(source)}; return { submit, visibility, countryIds, cover }; })()`, {
+  const result = await vm.runInNewContext(`(async () => { ${compile(source)}; return { submit, visibility, countryIds, cover }; })()`, {
     ...h.globals, exports: {}, FormData, watch,
-    useProgression: () => ({ invalidate() {} }),
-    useAchievements: () => ({ invalidate() {} }),
+    useTravelFactsInvalidation: () => ({ invalidate() { facts.invalidations++; h.trips.invalidate(); } }),
     useCommunityActivity: h.useCache,
     useTrips: h.useTrips,
     useTripdexApi: () => ({}),
@@ -250,7 +250,10 @@ async function form(h, create, upload = async () => ({})) {
       if (name.endsWith("errors")) return { statusCodeFrom: () => 500 };
       throw new Error(name);
     },
+    facts,
+    h,
   });
+  return { ...result, facts };
 }
 
 for (const visibility of ["public", "friends", "private"]) {
@@ -277,6 +280,7 @@ for (const visibility of ["public", "friends", "private"]) {
     // Assert
     assert.equal(h.cache.invalidated.value, visibility === "public");
     assert.equal(h.trips.invalidated.value, true);
+    assert.equal(f.facts.invalidations, 1);
     assert.equal(h.tripCalls.length, 1);
     assert.equal(h.calls.length, 1);
   });
@@ -294,6 +298,7 @@ test("rejected creation does not invalidate", async () => {
   // Assert
   assert.equal(h.cache.invalidated.value, false);
   assert.equal(h.trips.invalidated.value, false);
+  assert.equal(f.facts.invalidations, 0);
 });
 
 test("confirmed PUBLIC creation invalidates even if the subsequent cover upload fails", async () => {
@@ -309,6 +314,7 @@ test("confirmed PUBLIC creation invalidates even if the subsequent cover upload 
   // Assert
   assert.equal(h.cache.invalidated.value, true);
   assert.equal(h.trips.invalidated.value, true);
+  assert.equal(f.facts.invalidations, 1);
 });
 
 test("Trips first load calls /me/trips and another Journal consumer reuses the cache", async () => {

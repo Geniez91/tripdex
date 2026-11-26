@@ -14,8 +14,7 @@ const emit = defineEmits<{ persisted: []; created: [trip: CreatedTrip] }>();
 const api = useTripdexApi();
 const communityActivity = useCommunityActivity();
 const tripsCache = useTrips();
-const progression = useProgression();
-const achievements = useAchievements();
+const travelFacts = useTravelFactsInvalidation();
 const title = ref("");
 const startDate = ref("");
 const endDate = ref("");
@@ -89,9 +88,7 @@ async function submit(): Promise<void> {
     if (!savedTrip.value) {
       savedTrip.value = trip;
       emit("persisted");
-      tripsCache.invalidate();
-      progression.invalidate();
-      achievements.invalidate();
+      travelFacts.invalidate();
       if (trip.visibility === "public") communityActivity.invalidate();
     }
     if (cover.value) {

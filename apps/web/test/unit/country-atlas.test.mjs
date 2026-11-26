@@ -569,6 +569,7 @@ test("Country identity and section entry points render while community and owner
     useRuntimeConfig: () => ({ public: { apiBase: "" } }),
     useAuth: () => ({ profile: Vue.ref({ id: "owner" }) }),
     useTripdexApi: () => ({}),
+    useTravelFactsInvalidation: () => ({ cacheKey: Vue.ref("1:0") }),
     useAsyncData: unresolved,
     useLazyAsyncData: unresolved,
   }, {

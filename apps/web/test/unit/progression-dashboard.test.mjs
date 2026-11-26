@@ -343,8 +343,10 @@ test("Trip creation invalidates progression without coupling it to cover uploads
   )?.[1];
   assert.ok(createBranch);
   assert.ok(coverBranch);
-  assert.match(createBranch, /progression\.invalidate\(\)/);
-  assert.doesNotMatch(coverBranch, /progression\.invalidate\(\)/);
+  assert.match(createBranch, /travelFacts\.invalidate\(\)/);
+  assert.doesNotMatch(coverBranch, /travelFacts\.invalidate\(\)/);
+  const invalidation = readApp("composables/useTravelFactsInvalidation.ts");
+  assert.match(invalidation, /progression\.invalidate\(\)/);
 });
 
 test("progression is cached and reloads after a Trip invalidates it", async () => {

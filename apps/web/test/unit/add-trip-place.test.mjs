@@ -81,5 +81,13 @@ test("Trip detail exposes Add Place while preserving the owner Places section", 
   assert.match(source, /<AddTripPlaceDialog/);
   assert.match(source, /@added="handlePlaceAdded"/);
   assert.match(source, /await refresh\(\)/);
-  assert.match(source, /tripsCache\.invalidate\(\)/);
+  assert.match(source, /travelFacts\.invalidate\(\)/);
+});
+
+test("Add Place emits its factual confirmation only after TripPlace persistence", () => {
+  const source = read("components/trips/AddTripPlaceDialog.vue");
+  const persisted = source.indexOf("await addTripPlace(api, props.trip.id, placeId)");
+  const confirmed = source.indexOf('emit("added")');
+  assert.ok(persisted >= 0);
+  assert.ok(confirmed > persisted);
 });

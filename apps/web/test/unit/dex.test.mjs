@@ -36,9 +36,10 @@ function mount(collections, status = "success") {
       : { getDexPhotos: (_, slug) => new Promise((resolve, reject) => requests.push({ slug, resolve, reject })) },
     useAuth: () => ({ profile: Vue.ref({ id: "owner" }) }),
     usePrivateSession: () => ({ scope }),
+    useTravelFactsInvalidation: () => ({ cacheKey: Vue.ref("1:0") }),
     useTripdexApi: () => ({}),
     useAsyncData: () => ({
-      data: Vue.computed(() => ({ requestKey: "private-dex:1:owner", collections: states.value })),
+      data: Vue.computed(() => ({ requestKey: "private-dex:1:owner:1:0", collections: states.value })),
       status: Vue.ref(status), refresh() {},
     }),
   });

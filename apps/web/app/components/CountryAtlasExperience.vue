@@ -10,9 +10,10 @@ const props = defineProps<{ country: Country }>();
 const config = useRuntimeConfig();
 const auth = useAuth();
 const api = useTripdexApi();
+const travelFacts = useTravelFactsInvalidation();
 const owner = computed(() => auth.profile.value?.id);
 const { data: visited, status: visitStatus } = useAsyncData(
-  computed(() => "private-preference-country-visits:" + (owner.value ?? "anonymous")),
+  computed(() => "private-preference-country-visits:" + (owner.value ?? "anonymous") + ":" + travelFacts.cacheKey.value),
   () => owner.value ? getVisitedCountries(api) : Promise.resolve([]),
   { server: false },
 );

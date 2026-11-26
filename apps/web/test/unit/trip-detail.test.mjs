@@ -56,7 +56,7 @@ function load(path, data = trip, harness = {}) {
   const filename = new URL("../../app/" + path, import.meta.url);
   const source = readFileSync(filename, "utf8");
   const { descriptor } = parse(harness.expose
-    ? source.replace("</script>", "defineExpose({ openCityAddition, selectCityCountry, cityCountryId, cityId, availableCities, confirmCityAddition, cityDialog, cityError, addingCity });</script>")
+    ? source.replace("</script>", "defineExpose({ openCityAddition, selectCityCountry, cityCountryId, cityId, availableCities, confirmCityAddition, cityDialog, cityError, addingCity, selectedPlaceId, confirmPlaceRemoval, handlePlaceAdded, changeCover });</script>")
     : source);
   const compiled = compileScript(descriptor, {
     id: path,
@@ -88,8 +88,8 @@ function load(path, data = trip, harness = {}) {
                       getTrip: async () => data,
                       addTripCity: harness.addTripCity,
                       addTripPlace: async () => ({ placeId: "place-a" }),
-                      removeTripPlace: async () => ({ placeId: "place-a" }),
-                      removeTripCover: async () => ({}),
+                      removeTripPlace: harness.removeTripPlace ?? (async () => ({ placeId: "place-a" })),
+                      removeTripCover: harness.removeTripCover ?? (async () => ({})),
                       updateTripCover: async () => ({}),
                     }
                   : id === "~/components/trips/AddTripPlaceDialog.vue"
@@ -103,12 +103,13 @@ function load(path, data = trip, harness = {}) {
       })),
       useRoute: () => ({ params: { id: data.id } }),
       useTripdexApi: () => ({}),
-      useTrips: () => ({ invalidate: () => {} }),
+      useTrips: harness.useTrips ?? (() => ({ invalidate: () => {} })),
+      useTravelFactsInvalidation: harness.useTravelFactsInvalidation ?? (() => ({ invalidate: () => {} })),
       useAsyncData: async () => ({
         data: Vue.ref(data),
         status: Vue.ref("success"),
         error: Vue.ref(null),
-        refresh: () => {},
+        refresh: harness.refresh ?? (() => {}),
       }),
     },
   );
@@ -371,7 +372,7 @@ test("Place removal stays in the Trip detail service boundary and waits for conf
     "@click=\"confirmPlaceRemoval\"",
     "@click=\"closePlaceRemoval\"",
     "place.id !== result.placeId",
-    "tripsCache.invalidate()",
+    "travelFacts.invalidate()",
     "Retrait non confirmé.",
   ])
     assert.ok(source.includes(value), value);
@@ -389,6 +390,7 @@ test("Trip detail preserves a failed City selection, guards confirmation and upd
   let state;
   let placeTrip;
   let complete;
+  let factInvalidations = 0;
   await render("pages/trips/[id].vue", data, {}, {
     expose: exposed => { state = exposed; },
     useCountryCities: () => ({
@@ -399,6 +401,7 @@ test("Trip detail preserves a failed City selection, guards confirmation and upd
       if (calls.length === 1) throw new Error("unavailable");
       return new Promise(resolve => { complete = () => resolve(city); });
     },
+    useTravelFactsInvalidation: () => ({ invalidate: () => { factInvalidations++; } }),
     placeDialog: {
       props: ["trip"],
       setup: props => { placeTrip = props.trip; return () => null; },
@@ -413,6 +416,7 @@ test("Trip detail preserves a failed City selection, guards confirmation and upd
   await state.confirmCityAddition();
   assert.equal(state.cityDialog.value, true);
   assert.match(state.cityError.value, /Ajout non confirm/);
+  assert.equal(factInvalidations, 0);
   assert.equal(state.cityId.value, city.id);
   assert.equal(placeTrip.cities.length, 0);
 
@@ -425,6 +429,58 @@ test("Trip detail preserves a failed City selection, guards confirmation and upd
   assert.equal(state.cityDialog.value, false);
   assert.deepEqual(Array.from(placeTrip.cities, item => item.id), [city.id]);
   assert.equal(state.availableCities.value.length, 0);
+  assert.equal(factInvalidations, 1);
+});
+
+test("Place additions and removals invalidate derived factual caches", async () => {
+  const data = { ...trip, places: [...trip.places] };
+  let state;
+  let factInvalidations = 0;
+  let detailRefreshes = 0;
+  await render("pages/trips/[id].vue", data, {}, {
+    expose: exposed => { state = exposed; },
+    useTravelFactsInvalidation: () => ({ invalidate: () => { factInvalidations++; } }),
+    refresh: async () => { detailRefreshes++; },
+  });
+
+  state.selectedPlaceId.value = "place-a";
+  await state.confirmPlaceRemoval();
+  assert.equal(factInvalidations, 1);
+
+  await state.handlePlaceAdded();
+  assert.equal(detailRefreshes, 1);
+  assert.equal(factInvalidations, 2);
+});
+
+test("a persisted Place invalidates facts before a suspended detail refresh completes", async () => {
+  let state;
+  let factInvalidations = 0;
+  let finishRefresh;
+  const suspendedRefresh = new Promise(resolve => { finishRefresh = resolve; });
+  await render("pages/trips/[id].vue", { ...trip }, {}, {
+    expose: exposed => { state = exposed; },
+    useTravelFactsInvalidation: () => ({ invalidate: () => { factInvalidations++; } }),
+    refresh: () => suspendedRefresh,
+  });
+
+  const handling = state.handlePlaceAdded();
+  assert.equal(factInvalidations, 1);
+  finishRefresh();
+  await handling;
+  assert.equal(factInvalidations, 1);
+});
+
+test("a failed detail refresh cannot undo the persisted Place invalidation", async () => {
+  let state;
+  let factInvalidations = 0;
+  await render("pages/trips/[id].vue", { ...trip }, {}, {
+    expose: exposed => { state = exposed; },
+    useTravelFactsInvalidation: () => ({ invalidate: () => { factInvalidations++; } }),
+    refresh: async () => { throw new Error("detail unavailable"); },
+  });
+
+  await assert.rejects(state.handlePlaceAdded(), /detail unavailable/);
+  assert.equal(factInvalidations, 1);
 });
 
 test("Journal and Trip detail keep future Trips visible without factual stamps", async () => {
