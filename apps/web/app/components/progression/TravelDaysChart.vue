@@ -32,7 +32,7 @@ const chartOptions = computed<ChartOptions<"bar">>(() => ({
     legend: { display: false },
     tooltip: {
       callbacks: {
-        label: (context) => `${formatter.format(context.parsed.y)} jours`,
+        label: (context) => context.parsed.y === null ? "" : `${formatter.format(context.parsed.y)} jours`,
       },
     },
   },

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { VAutocomplete } from "vuetify/components";
 import { searchTravelers } from "~/services/api/traveler-profile";
 import type { ITravelerSearchPage } from "~/types/interfaces/traveler-profile";
 
@@ -57,7 +58,7 @@ function more() {
       <VAutocomplete v-model:search="search" :model-value="null" @update:model-value="select"
         :menu="menuVisible" @update:menu="menu = $event"
         @keydown.esc.capture="dismissed = true" @keydown.down.capture="dismissed = false" @mousedown="dismissed = false"
-        :menu-props="{ attach: true, absolute: true, location: 'top' }"
+        :menu-props="{ attach: true, location: 'top' }"
         variant="outlined" color="primary" density="comfortable"
         label="Rechercher un voyageur" hint="Les 3 premiers caractères du pseudo, au minimum." persistent-hint
         :items="page?.items ?? []" :item-title="person => '@' + person.username" item-value="username"

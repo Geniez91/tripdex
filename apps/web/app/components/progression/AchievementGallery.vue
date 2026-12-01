@@ -7,7 +7,6 @@ import type {
 import {
   achievementCategoryLabels,
   achievementEmblem,
-  achievementIcon,
   achievementRarityLabels,
   achievementTheme,
   communityLabel,
@@ -37,7 +36,7 @@ const groups = computed(() =>
       (data.value?.achievements ?? []).filter(
         (achievement) => achievement.category === category,
       ),
-    ),
+    ).map((achievement) => ({ ...achievement, emblem: achievementEmblem(achievement) })),
   })),
 );
 
@@ -127,15 +126,15 @@ function rarityLabel(achievement: PersonalAchievement): string | null {
             <div class="achievement-emblem" aria-hidden="true">
               <span class="emblem-ring">
                 <VIcon
-                  v-if="achievementEmblem(achievement).type === 'mdi'"
-                  :icon="achievementIcon(achievement)"
+                  v-if="achievement.emblem.type === 'mdi'"
+                  :icon="achievement.emblem.icon"
                   size="36"
                 />
                 <img
                   v-else
                   class="emblem-asset"
-                  :src="achievementEmblem(achievement).src"
-                  :alt="achievementEmblem(achievement).alt"
+                  :src="achievement.emblem.src"
+                  :alt="achievement.emblem.alt"
                 />
               </span>
             </div>

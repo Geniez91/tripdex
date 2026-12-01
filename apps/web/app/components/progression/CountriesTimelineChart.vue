@@ -39,7 +39,7 @@ const chartOptions = computed<ChartOptions<"line">>(() => ({
     tooltip: {
       callbacks: {
         label: (context) =>
-          `${formatter.format(context.parsed.y)} pays explorés`,
+          context.parsed.y === null ? "" : `${formatter.format(context.parsed.y)} pays explorés`,
       },
     },
   },

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FeatureCollection, Geometry } from "geojson";
-import type { FilterSpecification, Map as MapLibreMap } from "maplibre-gl";
+import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import type { ICityMapFeatureProperties, ICityMapResponse } from "~/types/interfaces/city-map";
 import {
   EGeographicMapContext,
@@ -34,7 +34,7 @@ let mapReady = false;
 let lastCameraSelection: string | null | undefined;
 let countryProjection = false;
 
-const MAP_STYLE = { version: 8, projection: { type: "globe" }, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#eaf5f8" } }] };
+const MAP_STYLE = { version: 8, projection: { type: "globe" }, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#eaf5f8" } }] } satisfies StyleSpecification;
 const MAP_COLORS = { land: "#f7f3e8", outline: "#9bb0b6", selected: "#27677c", cityText: "#102f3c", cityHalo: "#fffefa" };
 const MAPLIBRE_WORLD_CIRCUMFERENCE = 512;
 const WORLD_GLOBE_OCCUPANCY = .82;
@@ -85,28 +85,29 @@ function resolveColor(color: string): string | undefined {
   context.fillStyle = resolved;
   context.fillRect(0, 0, 1, 1);
   const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
-  if (alpha === 0) return;
+  if (red === undefined || green === undefined || blue === undefined || alpha === undefined || alpha === 0) return;
   return "rgba(" + [red, green, blue, alpha / 255].join(", ") + ")";
 }
 
 function mapCountryData(world: FeatureCollection<Geometry, MapProperties>): FeatureCollection<Geometry, MapProperties> {
   return {
     ...world,
-    features: world.features.map((feature) => ({
-      ...feature,
-      properties: {
-        ...feature.properties,
-        mapFill: feature.properties.iso3
-          ? props.countryAppearances?.[feature.properties.iso3]
-            ? resolveColor(props.countryAppearances[feature.properties.iso3].fill)
-            : undefined
-          : undefined,
-      },
-    })),
+    features: world.features.map((feature) => {
+      const appearance = feature.properties.iso3
+        ? props.countryAppearances?.[feature.properties.iso3]
+        : undefined;
+      return {
+        ...feature,
+        properties: {
+          ...feature.properties,
+          mapFill: appearance ? resolveColor(appearance.fill) : undefined,
+        },
+      };
+    }),
   };
 }
 function setSourceData(id: string, data: FeatureCollection): void {
-  const source = map?.getSource(id);
+  const source = map?.getSource<GeoJSONSource>(id);
   if (source?.type === "geojson") source.setData(data);
 }
 
@@ -115,6 +116,7 @@ function worldMemoryData(): FeatureCollection { return { type: "FeatureCollectio
 async function loadMemoryImages(): Promise<void> { if (!map) return; await Promise.all((props.communityMemories ?? []).map(async (memory, index) => { const imageId = "community-memory-" + index; if (map?.hasImage?.(imageId)) return; try { const image = await map?.loadImage?.(memory.imageUrl); if (image && !map?.hasImage(imageId)) map?.addImage?.(imageId, image.data, { pixelRatio: 2 }); } catch {} })); }
 
 function countryBounds(feature: { geometry: Geometry }): [[number, number], [number, number]] | null {
+  if (feature.geometry.type === "GeometryCollection") return null;
   const coordinates: [number, number][] = [];
   const visit = (value: unknown): void => { if (!Array.isArray(value)) return; if (typeof value[0] === "number" && typeof value[1] === "number") coordinates.push([value[0], value[1]]); else value.forEach(visit); };
   visit(feature.geometry.coordinates);
@@ -200,7 +202,6 @@ onMounted(async () => {
   maplibre.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
   map = new maplibre.Map({
     container: element.value,
-    projection: { type: "globe" },
     center: [0, 18],
     zoom: worldInitialZoom(),
     attributionControl: false,

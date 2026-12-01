@@ -19,6 +19,29 @@ const countriesChart = readApp(
 const daysChart = readApp("components/progression/TravelDaysChart.vue");
 const progressionType = readApp("types/interfaces/progression.ts");
 
+for (const [name, source, field, suffix] of [
+  ["countries", countriesChart, "visitedCountries", "pays explorés"],
+  ["travel days", daysChart, "travelDays", "jours"],
+]) {
+  test(`${name} tooltips omit missing values and preserve real zeroes`, () => {
+    const { descriptor } = parse(source);
+    const script = descriptor.scriptSetup.content.replace(/import[\s\S]*?from\s+["'][^"']+["'];|import\s+["'][^"']+["'];/g, "");
+    const chart = vm.runInNewContext(ts.transpileModule(`(() => { ${script}; return { chartData, chartOptions }; })()`, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText, {
+      ...Vue, Intl,
+      defineProps: () => ({ points: [{ year: 2026, [field]: 0 }] }),
+      useTheme: () => ({ current: Vue.ref({ colors: {} }) }),
+      countriesAxisMax: loadPresentationModule("timelineScale").countriesAxisMax,
+    });
+    const label = chart.chartOptions.value.plugins.tooltip.callbacks.label;
+    assert.equal(label({ parsed: { y: null } }), "");
+    assert.equal(label({ parsed: { y: 0 } }), `0 ${suffix}`);
+    assert.equal(label({ parsed: { y: 12 } }), `12 ${suffix}`);
+    assert.equal(chart.chartData.value.datasets[0].data[0], 0);
+  });
+}
+
 function loadPresentationModule(file) {
   const module = { exports: {} };
   vm.runInNewContext(

@@ -1,16 +1,18 @@
 export type TPlaceDiscoveryGroup = "sights-landmarks" | "culture-museums" | "nature-parks" | "heritage";
 
+export interface IPlaceImage {
+  thumbnailUrl: string;
+  attributionUrl: string;
+  attributionText: string;
+}
+
 export interface IPlaceDiscoveryCandidate {
   provider: "geoapify";
   externalId: string;
   name: string;
   address: string | null;
   description?: string;
-  image?: {
-    thumbnailUrl: string;
-    attributionUrl: string;
-    attributionText: string;
-  };
+  image?: IPlaceImage;
 }
 
 export interface IPlaceDiscoveryResponse {
