@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import type { FeatureCollection, Geometry } from "geojson";
 import {
   EGeographicMapContext,
-  type MapProperties,
 } from "~/types/interfaces/map";
 import type { Country } from "~/types/tripdex";
 import {
@@ -10,7 +8,6 @@ import {
   reconcileCountryAtlasSelection,
   visitedCountryCityCards,
 } from "~/services/countryAtlasCities";
-import { getWorldGeometry } from "~/services/api/geography";
 import CountryPersonalHistory from "~/components/CountryPersonalHistory.vue";
 import CityPlaceExploration from "~/components/CityPlaceExploration.vue";
 
@@ -30,11 +27,7 @@ const { cities: catalogCities, loading, failed, reload } = useCountryCities(
   countryId,
   config.public.apiBase,
 );
-const { data: world, error: worldError, refresh: refreshWorld } = useLazyAsyncData<FeatureCollection<Geometry, MapProperties>>(
-  "country-atlas-world",
-  (_nuxtApp, { signal }) => getWorldGeometry(signal),
-  { server: false },
-);
+const { data: world, error: worldError, refresh: refreshWorld } = useWorldGeometry();
 const {
   visits: ownerVisits,
   loading: ownerLoading,

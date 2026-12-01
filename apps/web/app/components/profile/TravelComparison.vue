@@ -5,17 +5,14 @@ import "../progression/chartRegistry";
 import { continentVisuals } from "../progression/continentVisuals";
 import ProgressDonut from "../progression/ProgressDonut.vue";
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
-import { getCountries } from "~/services/api/countries";
 import { readComparison } from "~/services/api/traveler-profile";
-import type { Country } from "~/types/tripdex";
 import type { CountryMemory } from "~/types/interfaces/photo-contests";
 
 const props = defineProps<{ username: string }>();
 const api = useTripdexApi();
-const config = useRuntimeConfig();
 const theme = useTheme();
 const result = ref<Awaited<ReturnType<typeof readComparison>>>();
-const countries = ref<Country[]>([]);
+const { data: countries } = useCountryCatalog();
 const regionNames = new Intl.DisplayNames("fr", { type: "region" });
 const byId = computed(() => new Map(countries.value.map((c) => [c.id, c])));
 const memories = useState<Record<string, CountryMemory>>(
@@ -98,10 +95,7 @@ async function load() {
   busy.value = true;
   failed.value = false;
   try {
-    [result.value, countries.value] = await Promise.all([
-      readComparison(api, props.username),
-      getCountries(config.public.apiBase).catch(() => []),
-    ]);
+    result.value = await readComparison(api, props.username);
   } catch {
     result.value = undefined;
     failed.value = true;

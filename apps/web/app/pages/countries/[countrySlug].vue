@@ -1,27 +1,14 @@
 <script setup lang="ts">
-import type { Country } from "~/types/tripdex";
-import { getCountries } from "~/services/api/countries";
 import CountryAtlasExperience from "~/components/CountryAtlasExperience.vue";
 
-const config = useRuntimeConfig();
 const route = useRoute();
-const { data: explorerCountries } = useNuxtData<Country[]>("explorer-countries");
 const {
   data: countries,
   status,
   refresh,
-} = useLazyAsyncData<Country[]>(
-  "country-atlas-countries",
-  (_nuxtApp, { signal }) => {
-    const catalog = explorerCountries.value;
-    return catalog?.some(item => item.slug === route.params.countrySlug)
-      ? Promise.resolve(catalog)
-      : getCountries(config.public.apiBase, signal);
-  },
-  { server: false },
-);
+} = useCountryCatalog();
 const country = computed(() =>
-  (countries.value ?? explorerCountries.value)?.find(item => item.slug === route.params.countrySlug),
+  countries.value.find(item => item.slug === route.params.countrySlug),
 );
 
 watch([country, status, () => route.params.countrySlug], ([resolved, state]) => {

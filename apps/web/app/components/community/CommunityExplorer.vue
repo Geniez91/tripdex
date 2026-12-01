@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
-import type { FeatureCollection, Geometry } from "geojson";
 import type { Country } from "~/types/tripdex";
 import type { ICityMapFeatureProperties, ICityMapResponse } from "~/types/interfaces/city-map";
 import type {
@@ -14,7 +13,6 @@ import type {
 import {
   EGeographicMapContext,
   type MapCountryAppearance,
-  type MapProperties,
 } from "~/types/interfaces/map";
 import { getCommunityStatistics } from "~/services/api/community";
 import {
@@ -27,7 +25,6 @@ import CommunityCountryPreview from "~/components/community/CommunityCountryPrev
 import MapLibreGeographicMap from "~/components/maps/MapLibreGeographicMap.vue";
 import CityPlaceExploration from "~/components/CityPlaceExploration.vue";
 import { getCityMap } from "~/services/api/city-map";
-import { getWorldGeometry } from "~/services/api/geography";
 import { getCountryMemories } from "~/services/api/photo-contests";
 import type { CountryMemory } from "~/types/interfaces/photo-contests";
 const props = defineProps<{
@@ -54,11 +51,7 @@ const { data: cities, error: citiesError, refresh: refreshCities } = await useAs
   (_nuxtApp, { signal }) => getCityMap(config.public.apiBase, signal),
   { server: false, default: () => [] },
 );
-const { data: world, error: worldError, refresh: refreshWorld } = await useAsyncData<FeatureCollection<Geometry, MapProperties>>(
-  "community-map-world",
-  (_nuxtApp, { signal }) => getWorldGeometry(signal),
-  { server: false },
-);
+const { data: world, error: worldError, refresh: refreshWorld } = useWorldGeometry();
 const selectedCity = ref<ICityMapFeatureProperties | null>(null);
 const selectedMemory = ref<CountryMemory | null>(null);
 const hoveredIso3 = ref<string | null>(null);

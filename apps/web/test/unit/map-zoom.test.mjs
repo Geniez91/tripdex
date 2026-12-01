@@ -125,8 +125,8 @@ test("tiny and wide geometries produce finite bounded focus", () => {
   const state = await vm.runInNewContext(body, { ...Vue, ...module.exports, geoNaturalEarth1, geoPath, createWorldProjection, projectCityCoordinates,
     geoGraticule10: () => ({ type: 'MultiLineString', coordinates: [] }),
     defineProps: () => props, defineEmits: () => (...args) => emitted.push(args),
-    useAsyncData: async () => ({ data: Vue.ref({ features: [feature] }), error: Vue.ref(null), status: Vue.ref('success'), refresh() {} }),
-    getWorldGeometry() {}, onBeforeUnmount() {}, cancelAnimationFrame() {},
+    useWorldGeometry: () => ({ data: Vue.ref({ features: [feature] }), error: Vue.ref(null), status: Vue.ref('success'), refresh() {} }),
+    onBeforeUnmount() {}, cancelAnimationFrame() {},
     window: { matchMedia: () => ({ matches: true }) },
   });
   props.selectedIso3 = 'TST';

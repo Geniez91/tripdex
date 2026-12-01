@@ -23,11 +23,20 @@ async function harness(width) {
   features.push({ type: 'Feature', properties: { iso3: null, name: 'Somaliland', label: [46, 10] },
     geometry: { type: 'Point', coordinates: [46, 10] } });
   const scope = Vue.effectScope();
+  const createWorldProjection = viewport => geoNaturalEarth1().fitExtent(
+    [[0, 0], [viewport.width, viewport.height]],
+    { type: 'Sphere' },
+  );
+  const projectCityCoordinates = (projection, longitude, latitude) =>
+    Number.isFinite(longitude) && Number.isFinite(latitude)
+      ? projection([longitude, latitude])
+      : null;
   const state = await scope.run(() => vm.runInNewContext(source, {
     ...Vue, ...utils.exports, geoNaturalEarth1, geoPath, geoGraticule10,
+    createWorldProjection, projectCityCoordinates,
     defineProps: () => props, defineEmits: () => (_event, code) => { props.selectedIso3 = code; },
-    useAsyncData: async () => ({ data: Vue.ref({ features }), error: Vue.ref(null), status: Vue.ref('success'), refresh() {} }),
-    getWorldGeometry() {}, onBeforeUnmount() {},
+    useWorldGeometry: () => ({ data: Vue.ref({ features }), error: Vue.ref(null), status: Vue.ref('success'), refresh() {} }),
+    onBeforeUnmount() {},
     window: { matchMedia: () => ({ matches: false }) }, performance: { now: () => now },
     requestAnimationFrame: frame => { frames.set(++id, frame); return id; },
     cancelAnimationFrame: key => frames.delete(key),

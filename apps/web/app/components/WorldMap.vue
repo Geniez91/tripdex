@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { geoGraticule10, geoPath } from "d3-geo";
-import type { FeatureCollection, Geometry } from "geojson";
 import type {
   MapProperties,
   MapShape,
@@ -8,7 +7,6 @@ import type {
 } from "~/types/interfaces/map";
 import type { Country } from "~/types/tripdex";
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
-import { getWorldGeometry } from "~/services/api/geography";
 import {
   createWorldProjection,
   projectCityCoordinates,
@@ -98,12 +96,7 @@ const renderedZoomTransform = computed(
   () =>
     `translate(${zoomTransform.value.x} ${zoomTransform.value.y}) scale(${zoomTransform.value.k})`,
 );
-const { data, error, status, refresh } = await useAsyncData<
-  FeatureCollection<Geometry, MapProperties>
->("world-geometry", (_nuxtApp, { signal }) => getWorldGeometry(signal), {
-  server: false,
-  deep: false,
-});
+const { data, error, status, refresh } = useWorldGeometry();
 const visited = computed<Set<string>>(() => new Set(props.visitedIso3));
 // Keep the raw geometry identity used by the selected-state comparisons.
 const active = shallowRef<MapProperties | null>(null);

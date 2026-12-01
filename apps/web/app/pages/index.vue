@@ -5,19 +5,12 @@ import CommunityExplorer from "~/components/community/CommunityExplorer.vue";
 import FriendInspiration from "~/components/community/FriendInspiration.vue";
 import TravelerSearch from "~/components/community/TravelerSearch.vue";
 import CommunityActivityFeed from "~/components/community/CommunityActivityFeed.vue";
-import { getCountries } from "~/services/api/countries";
-
-const config = useRuntimeConfig();
 const {
   data: countries,
   status: countriesStatus,
   error: countriesError,
   refresh: refreshCountries,
-} = await useAsyncData<Country[]>(
-  "explorer-countries",
-  (_nuxtApp, { signal }) => getCountries(config.public.apiBase, signal),
-  { server: false, default: () => [] },
-);
+} = await useCountryCatalog();
 const auth = useAuth();
 const api = useTripdexApi();
 await auth.initialize();

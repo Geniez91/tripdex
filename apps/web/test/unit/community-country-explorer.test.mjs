@@ -206,6 +206,7 @@ test('Community Explorer keeps country map context independent of city browsing'
       if (event === 'update:selected-country-iso3') componentProps.selectedCountryIso3 = value;
     },
     useRuntimeConfig: () => ({ public: { apiBase: 'https://api.test' } }),
+    useWorldGeometry: () => ({ data: Vue.ref(null), error: Vue.ref(null), refresh: async () => {} }),
     useAsyncData: async key => {
       const value = typeof key === 'string' ? key : key.value;
       return value === 'community-memories'
@@ -265,8 +266,8 @@ test('WorldMap preview responds to mouse and keyboard focus, never touch hover',
     ...Vue, ...zoom.exports, geoNaturalEarth1, geoPath, geoGraticule10,
     defineProps: () => ({ zoomable: false, selectedIso3: null, visitedIso3: [] }),
     defineEmits: () => (...args) => emitted.push(args),
-    useAsyncData: async () => ({ data: Vue.ref({ features: [] }), error: Vue.ref(null), status: Vue.ref('success'), refresh() {} }),
-    getWorldGeometry() {}, onBeforeUnmount() {},
+    useWorldGeometry: () => ({ data: Vue.ref({ features: [] }), error: Vue.ref(null), status: Vue.ref('success'), refresh() {} }),
+    onBeforeUnmount() {},
   });
   state.previewPointer('JPN', { pointerType: 'touch', clientX: 30, clientY: 40 });
   assert.equal(emitted.length, 0);

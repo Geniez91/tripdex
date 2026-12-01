@@ -1,14 +1,7 @@
 <script setup lang="ts">
-import type { Country } from "~/types/tripdex";
-import { getCountries } from "~/services/api/countries";
 import ProgressionDashboard from "~/components/progression/ProgressionDashboard.vue";
 
-const config = useRuntimeConfig();
-const { data: countries, error: catalogError, refresh: refreshCatalog } = useLazyAsyncData<Country[]>(
-  "atlas-country-catalog",
-  (_app, { signal }) => getCountries(config.public.apiBase, signal),
-  { server: false, default: () => [] },
-);
+const { data: countries, error: catalogError, refresh: refreshCatalog } = useCountryCatalog();
 const { visitedCountries, loading, status, error, refresh } = useAtlasVisitedCountries();
 const visitedIso3 = computed(() => visitedCountries.value.map(country => country.iso3));
 </script>

@@ -292,12 +292,11 @@ test("visited city card selects the existing Explorer city and scrolls to it", a
     useAuth: () => ({ status: Vue.ref("authenticated"), profile: Vue.ref(undefined) }),
     useCountryAtlasMapCities: () => ({ cities: Vue.ref([]), failed: Vue.ref(false) }),
     useCountryCities: () => ({ cities: catalogCities, loading: Vue.ref(false), failed: Vue.ref(false), reload: () => {} }),
-    useLazyAsyncData: () => ({ data: Vue.ref(null), error: Vue.ref(null), refresh: () => {} }),
+    useWorldGeometry: () => ({ data: Vue.ref(null), error: Vue.ref(null), refresh: () => {} }),
     useCountryAtlasOwnerVisits: () => ({ visits: Vue.ref([]), loading: Vue.ref(false), failed: Vue.ref(false), reload: () => {} }),
     mergeCountryAtlasCities: () => [],
     reconcileCountryAtlasSelection: (cityId) => cityId,
     visitedCountryCityCards: () => [],
-    getWorldGeometry: () => ({}),
   });
   state.cityExplorer.value = { scrollIntoView: () => { scrolls++; } };
 
@@ -530,13 +529,11 @@ test("Country entry renders before the catalog, then resolves slugs without fals
   const countries = [{ id: "fr", iso3: "FRA", slug: "france", name: "France" },
     { id: "jp", iso3: "JPN", slug: "japan", name: "Japon" }];
   const errors = [];
-  async function render(slug, status, data, explorer) {
+  async function render(slug, status, data) {
     const page = countryComponent("pages/countries/[countrySlug].vue", {
       useRoute: () => ({ params: { countrySlug: slug } }),
-      useRuntimeConfig: () => ({ public: { apiBase: "" } }),
-      useNuxtData: () => ({ data: Vue.ref(explorer) }),
-      useLazyAsyncData: () => Object.assign(new Promise(() => {}), {
-        data: Vue.ref(data), status: Vue.ref(status), refresh() {},
+      useCountryCatalog: () => Object.assign(new Promise(() => {}), {
+        data: Vue.ref(data ?? []), status: Vue.ref(status), refresh() {},
       }),
       showError: error => errors.push(error.statusCode),
       createError: error => error,
@@ -555,7 +552,7 @@ test("Country entry renders before the catalog, then resolves slugs without fals
   assert.match(await render("france", "idle"), /Ouverture du pays/);
   assert.match(await render("france", "pending"), /Ouverture du pays/);
   assert.match(await render("france", "success", countries), /<h1>France<\/h1>/);
-  assert.match(await render("japan", "pending", undefined, countries), /<h1>Japon<\/h1>/);
+  assert.match(await render("japan", "pending", countries), /<h1>Japon<\/h1>/);
   assert.doesNotMatch(await render("usa", "pending"), /France|Japon/);
   assert.match(await render("france", "error"), /Impossible de charger ce pays/);
   assert.deepEqual(errors, []);

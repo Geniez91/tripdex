@@ -1,19 +1,12 @@
 <script setup lang="ts">
-import type { Country } from "~/types/tripdex";
 import { updateResidence } from "~/services/api/profile";
-import { getCountries } from "~/services/api/countries";
 
-const config = useRuntimeConfig();
 const api = useTripdexApi();
 const {
   data: countries,
   error: countriesError,
   refresh: refreshCountries,
-} = await useAsyncData<Country[]>(
-  "public-residence-countries",
-  (_nuxtApp, { signal }) => getCountries(config.public.apiBase, signal),
-  { server: false, default: () => [] },
-);
+} = await useCountryCatalog();
 const { data, status, error, refresh } = await useResidence();
 const selected = ref<string | null>(null);
 const saving = ref(false);
