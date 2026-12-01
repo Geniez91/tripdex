@@ -18,6 +18,7 @@ const activities = {
 const props = defineProps<{ revision: number }>();
 const api = useTripdexApi();
 const { profile, status, sessionVersion } = useAuth();
+const social = useSocialDataInvalidation();
 const filter = ref<TNotebookFilter>("all");
 const labels = {
   all: "Tout",
@@ -31,6 +32,7 @@ const loading = ref(true);
 const error = ref(false);
 const contest = ref<Awaited<ReturnType<typeof openContest>>>();
 const showFeatured = computed(() => filter.value === "all" && !!contest.value?.contest);
+const projection = computed(() => `${filter.value}:${status.value}:${sessionVersion.value}:${props.revision}:${filter.value === "personal" ? "owner" : social.projectionKey.value}`);
 let generation = 0;
 async function load(append = false) {
   const token = ++generation;
@@ -89,12 +91,20 @@ function refresh() {
 }
 onMounted(() => {
   watch(
-    [filter, status, sessionVersion, () => props.revision],
+    projection,
     () => void load(),
-    { immediate: true, flush: "sync" },
+    { immediate: true },
   );
   document.addEventListener("visibilitychange", refresh);
 });
+watch(projection, () => {
+  generation++;
+  contestGeneration++;
+  items.value = [];
+  cursor.value = null;
+  contest.value = null;
+  clearTimeout(expiryTimer);
+}, { flush: "sync" });
 onBeforeUnmount(() => {
   generation++;
   contestGeneration++;

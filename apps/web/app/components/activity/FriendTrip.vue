@@ -4,18 +4,30 @@ import type { IFriendTrip } from "~/types/interfaces/activity";
 import { formatTripPeriod } from "~/utils/dates";
 const props = defineProps<{ id: string }>(),
   api = useTripdexApi();
+const social = useSocialDataInvalidation();
 const trip = ref<IFriendTrip>(),
   failed = ref(false);
+let generation = 0;
 async function load() {
+  const token = ++generation;
   failed.value = false;
   try {
-    trip.value = await friendTrip(api, props.id);
+    const result = await friendTrip(api, props.id);
+    if (token === generation) trip.value = result;
   } catch {
+    if (token !== generation) return;
     trip.value = undefined;
     failed.value = true;
   }
 }
-onMounted(load);
+const projection = computed(() => `${props.id}:${social.projectionKey.value}`);
+watch(projection, () => {
+  generation++;
+  trip.value = undefined;
+  failed.value = false;
+}, { flush: "sync" });
+onMounted(() => watch(projection, () => void load(), { immediate: true }));
+onBeforeUnmount(() => { generation++; });
 </script>
 <template>
   <article v-if="trip">

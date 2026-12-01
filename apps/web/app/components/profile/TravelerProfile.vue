@@ -9,28 +9,60 @@ import type { ITravelerProfile } from "~/types/interfaces/traveler-profile";
 import { formatTripPeriod } from "~/utils/dates";
 const props = defineProps<{ username: string }>();
 const api = useTripdexApi();
+const { scope } = usePrivateSession();
+const social = useSocialDataInvalidation();
 const profile = ref<ITravelerProfile>();
-const busy = ref(false);
+const loading = ref(false);
+const mutating = ref(false);
+const busy = computed(() => loading.value || mutating.value);
 const failed = ref(false);
 const currentOffset = ref(0);
-async function load(offset = 0, action?: "request" | "accept" | "remove") {
-  if (busy.value) return;
-  busy.value = true;
+let generation = 0;
+const projection = computed(() => `${props.username}:${social.relationshipsKey.value}:${social.visibilityKey.value}`);
+async function load(offset = 0) {
+  const token = ++generation;
+  loading.value = true;
   failed.value = false;
   try {
-    if (action === "request") await requestFriendship(api, props.username);
-    else if (action) await changeConnection(api, action, props.username);
     const page = await readTraveler(api, props.username, offset);
+    if (token !== generation) return;
     currentOffset.value = offset;
     profile.value = page;
   } catch {
+    if (token !== generation) return;
     profile.value = undefined;
     failed.value = true;
   } finally {
-    busy.value = false;
+    if (token === generation) loading.value = false;
   }
 }
-onMounted(() => load());
+async function mutate(action: "request" | "accept" | "remove") {
+  if (busy.value) return;
+  const version = scope.value.version;
+  const accessChanged = action === "accept" || (action === "remove" && profile.value?.relationship === "friends");
+  mutating.value = true;
+  try {
+    if (action === "request") await requestFriendship(api, props.username);
+    else await changeConnection(api, action, props.username);
+    if (version === scope.value.version) social.invalidateRelationships(accessChanged);
+  } catch {
+    if (version === scope.value.version) {
+      profile.value = undefined;
+      failed.value = true;
+    }
+  } finally {
+    if (version === scope.value.version) mutating.value = false;
+  }
+}
+watch(projection, () => {
+  generation++;
+  profile.value = undefined;
+  failed.value = false;
+  loading.value = false;
+}, { flush: "sync" });
+watch(() => scope.value.version, () => { mutating.value = false; }, { flush: "sync" });
+onMounted(() => watch(projection, () => void load(currentOffset.value), { immediate: true }));
+onBeforeUnmount(() => { generation++; });
 </script>
 <template>
   <section v-if="profile" class="traveler-profile">
@@ -39,13 +71,13 @@ onMounted(() => load());
       <VBtn
         v-if="profile.relationship === 'none'"
         :disabled="busy"
-        @click="load(0, 'request')"
+        @click="mutate('request')"
         >Demander en ami</VBtn
       >
       <VBtn
         v-if="profile.relationship === 'incoming'"
         :disabled="busy"
-        @click="load(0, 'accept')"
+        @click="mutate('accept')"
         >Accepter la demande</VBtn
       >
       <VBtn
@@ -56,7 +88,7 @@ onMounted(() => load());
         "
         variant="text"
         :disabled="busy"
-        @click="load(0, 'remove')"
+        @click="mutate('remove')"
       >
         {{
           profile.relationship === "incoming"

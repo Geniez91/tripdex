@@ -14,6 +14,7 @@ const byId = computed(() => new Map(props.countries.map(country => [country.id, 
 const memories = useState<Record<string, CountryMemory>>("public-country-memory-by-slug", () => ({}));
 const failedPhotos = ref(new Set<string>());
 const api = useTripdexApi();
+const social = useSocialDataInvalidation();
 const labels = {
   countries: "Pays",
   cities: "Villes",
@@ -49,9 +50,18 @@ async function load(start: number) {
     if (generation === current) pending.value = false;
   }
 }
-watch(kind, () => load(0));
-watch(() => props.revision, () => load(offset));
-onMounted(() => load(0));
+const projection = computed(() => `${kind.value}:${props.revision}:${social.projectionKey.value}`);
+watch(projection, () => {
+  generation++;
+  page.value = null;
+  expanded.value = null;
+  pending.value = true;
+}, { flush: "sync" });
+onMounted(() => watch(projection, (key, previous) => {
+  const sameKind = previous?.split(":")[0] === kind.value;
+  void load(sameKind ? offset : 0);
+}, { immediate: true }));
+onBeforeUnmount(() => { generation++; });
 </script>
 
 <template>

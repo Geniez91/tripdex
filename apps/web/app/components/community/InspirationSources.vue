@@ -5,29 +5,40 @@ import type { TPreferenceKind } from "~/types/interfaces/preferences";
 
 const props = defineProps<{ kind: TPreferenceKind; destination: string }>();
 const api = useTripdexApi();
+const social = useSocialDataInvalidation();
 const page = ref<ISourceTripPage | null>(null);
 const pending = ref(true);
 const failed = ref(false);
 let offset = 0;
+let generation = 0;
 async function load(start: number) {
+  const token = ++generation;
   offset = start;
   pending.value = true;
   page.value = null;
   failed.value = false;
   try {
-    page.value = await inspirationSources(
+    const result = await inspirationSources(
       api,
       props.kind,
       props.destination,
       start,
     );
+    if (token === generation) page.value = result;
   } catch {
-    failed.value = true;
+    if (token === generation) failed.value = true;
   } finally {
-    pending.value = false;
+    if (token === generation) pending.value = false;
   }
 }
-onMounted(() => load(0));
+const projection = computed(() => `${props.kind}:${props.destination}:${social.projectionKey.value}`);
+watch(projection, () => {
+  generation++;
+  page.value = null;
+  pending.value = true;
+}, { flush: "sync" });
+onMounted(() => watch(projection, () => void load(offset), { immediate: true }));
+onBeforeUnmount(() => { generation++; });
 </script>
 <template>
   <div class="mt-2">

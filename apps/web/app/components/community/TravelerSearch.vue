@@ -3,6 +3,7 @@ import { searchTravelers } from "~/services/api/traveler-profile";
 import type { ITravelerSearchPage } from "~/types/interfaces/traveler-profile";
 
 const api = useTripdexApi();
+const social = useSocialDataInvalidation();
 const search = ref("");
 const prefix = computed(() => (search.value ?? "").trim().toLowerCase());
 const valid = computed(() => /^[a-z0-9_]{3,30}$/.test(prefix.value));
@@ -30,7 +31,8 @@ async function load(after?: string) {
     if (current === generation) pending.value = false;
   }
 }
-watch(prefix, (_, __, cleanup) => {
+const projection = computed(() => `${prefix.value}:${social.relationshipsKey.value}`);
+watch(projection, (_, __, cleanup) => {
   generation++;
   dismissed.value = false;
   failed.value = false;
@@ -40,6 +42,7 @@ watch(prefix, (_, __, cleanup) => {
   const timer = setTimeout(() => load(), 300);
   cleanup(() => clearTimeout(timer));
 }, { flush: "sync" });
+onBeforeUnmount(() => { generation++; });
 function select(username: string | null) {
   if (username) return navigateTo("/u/" + encodeURIComponent(username));
 }

@@ -40,9 +40,16 @@ export function useCommunityActivity() {
   }
   const coordination = request;
 
-  function invalidate(): void {
+  function invalidate(discard = false): void {
     coordination.version++;
     state.value.invalidated = true;
+    if (discard) {
+      state.value.activities = [];
+      state.value.openContest = null;
+      state.value.nextCursor = null;
+      state.value.hasLoaded = false;
+      state.value.error = null;
+    }
   }
 
   function response(): CommunityActivityResponse {

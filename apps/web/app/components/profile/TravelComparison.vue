@@ -10,6 +10,7 @@ import type { CountryMemory } from "~/types/interfaces/photo-contests";
 
 const props = defineProps<{ username: string }>();
 const api = useTripdexApi();
+const social = useSocialDataInvalidation();
 const theme = useTheme();
 const result = ref<Awaited<ReturnType<typeof readComparison>>>();
 const { data: countries } = useCountryCatalog();
@@ -22,6 +23,8 @@ const memories = useState<Record<string, CountryMemory>>(
 const broken = ref(new Set<string>());
 const busy = ref(false);
 const failed = ref(false);
+const opened = ref(false);
+let generation = 0;
 const categoryIcons = { countries:"mdi-earth", cities:"mdi-city", places:"mdi-map-marker-outline" } as const;
 const categories = {
   countries: "Pays",
@@ -92,21 +95,33 @@ function countryPhoto(slug: string) {
 }
 async function load() {
   if (busy.value) return;
+  const token = ++generation;
   busy.value = true;
   failed.value = false;
   try {
-    result.value = await readComparison(api, props.username);
+    const page = await readComparison(api, props.username);
+    if (token === generation) result.value = page;
   } catch {
+    if (token !== generation) return;
     result.value = undefined;
     failed.value = true;
   } finally {
-    busy.value = false;
+    if (token === generation) busy.value = false;
   }
 }
+const projection = computed(() => `${props.username}:${social.projectionKey.value}`);
+watch(projection, () => {
+  generation++;
+  result.value = undefined;
+  busy.value = false;
+  failed.value = false;
+}, { flush: "sync" });
+watch(projection, () => { if (opened.value) void load(); });
+onBeforeUnmount(() => { generation++; });
 </script>
 <template>
   <section class="my-6 comparison" aria-label="Comparer nos explorations">
-    <details @toggle="($event.target as HTMLDetailsElement).open && load()">
+    <details @toggle="opened = ($event.target as HTMLDetailsElement).open; opened && load()">
       <summary>Comparer nos explorations</summary>
       <p v-if="busy" role="status">Chargement de la comparaison…</p>
       <p v-else-if="failed" role="alert">

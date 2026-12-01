@@ -10,9 +10,13 @@ import type {
 } from "~/types/interfaces/connections";
 
 const api = useTripdexApi();
+const { scope } = usePrivateSession();
+const social = useSocialDataInvalidation();
 const communityActivity = useCommunityActivity();
 const data = ref<Awaited<ReturnType<typeof getConnections>>>();
-const busy = ref(false);
+const loading = ref(false);
+const mutating = ref(false);
+const busy = computed(() => loading.value || mutating.value);
 const accepting = ref<string | null>(null);
 const error = ref("");
 const sections = [
@@ -25,34 +29,66 @@ const sections = [
   { key: "friends", title: "Amis", empty: "Aucun ami pour le moment." },
   { key: "blocked", title: "Comptes bloqués", empty: "Aucun compte bloqué." },
 ] as const;
-async function refresh(change?: () => Promise<unknown>) {
-  if (busy.value) return;
-  busy.value = true;
+let generation = 0;
+const projection = computed(() => `${social.relationshipsKey.value}:${social.visibilityKey.value}`);
+async function refresh() {
+  const token = ++generation;
+  loading.value = true;
   error.value = "";
   try {
-    if (change) await change();
-    data.value = await getConnections(api);
+    const result = await getConnections(api);
+    if (token === generation) data.value = result;
   } catch {
+    if (token !== generation) return;
     data.value = undefined;
     error.value =
       "Impossible de mettre à jour tes relations. Recharge les informations.";
   } finally {
-    busy.value = false;
+    if (token === generation) loading.value = false;
   }
 }
 async function act(action: TConnectionAction, username: string) {
   if (busy.value) return;
-  if (action === "accept") accepting.value = username;
-  try { await refresh(() => changeConnection(api, action, username)); }
-  finally { accepting.value = null; }
+  const accessChanged = action !== "remove" || !!data.value?.friends.includes(username);
+  await persist(() => changeConnection(api, action, username), () => social.invalidateRelationships(accessChanged), action === "accept" ? username : null);
+}
+async function persist(change: () => Promise<unknown>, invalidate: () => void, username: string | null = null) {
+  if (busy.value) return;
+  const version = scope.value.version;
+  mutating.value = true;
+  accepting.value = username;
+  error.value = "";
+  try {
+    await change();
+    if (version === scope.value.version) invalidate();
+  } catch {
+    if (version === scope.value.version) error.value = "Modification non confirmée. Réessayez.";
+  } finally {
+    if (version === scope.value.version) {
+      mutating.value = false;
+      accepting.value = null;
+    }
+  }
 }
 function saveVisibility(value: TProfileVisibility) {
-  return refresh(async () => {
-    await setVisibility(api, value);
-    communityActivity.invalidate();
+  if (data.value?.visibility === value) return;
+  return persist(() => setVisibility(api, value), () => {
+    communityActivity.invalidate(true);
+    social.invalidateVisibility();
   });
 }
-onMounted(() => refresh());
+watch(projection, () => {
+  generation++;
+  data.value = undefined;
+  error.value = "";
+  loading.value = false;
+}, { flush: "sync" });
+watch(() => scope.value.version, () => {
+  mutating.value = false;
+  accepting.value = null;
+}, { flush: "sync" });
+onMounted(() => watch(projection, () => void refresh(), { immediate: true }));
+onBeforeUnmount(() => { generation++; });
 </script>
 <template>
   <section aria-labelledby="connections-title" :aria-busy="busy">
