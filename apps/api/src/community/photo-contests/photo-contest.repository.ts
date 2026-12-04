@@ -126,6 +126,21 @@ export class PhotoContestRepository {
         vote: async (userId, submissionId, authorId) => {
           await lockPair(this.database.client, tx, userId, authorId);
           if (await isBlocked(tx, userId, authorId)) throw new BadRequestException('Photo absente de ce concours.');
+          const scope = anonymousTripScope(utcToday());
+          // Keep the Trip/profile public until this vote commits. A revocation
+          // that already committed must be observed after the initial candidate read.
+          const eligible = this.database.client.raw.sql`
+            SELECT submission.id FROM public."photoContestSubmission" submission
+            JOIN public.trip trip ON trip.id = submission."tripId"
+            JOIN public."user" author ON author.id = submission."userId"
+            WHERE submission.id = ${submissionId} AND submission."contestId" = ${id}
+              AND author.id = ${authorId} AND author."profileVisibility" = ${scope.profileVisibility}
+              AND trip.visibility = ${scope.tripVisibility} AND trip."startDate" < ${scope.before}
+            FOR SHARE OF trip, author
+          `.returnsRow({ id: 'pg/text@1' }).build();
+          let visible = false;
+          for await (const row of tx.query(eligible)) visible = row.id === submissionId;
+          if (!visible) throw new BadRequestException('Photo absente de ce concours.');
           const existing = await tx.orm.public.PhotoContestVote.where({ contestId: id, userId }).first();
           if (existing) await tx.orm.public.PhotoContestVote.where({ id: existing.id }).update({ submissionId });
           else await tx.orm.public.PhotoContestVote.create({ contestId: id, userId, submissionId });
