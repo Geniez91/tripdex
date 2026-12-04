@@ -10,20 +10,20 @@ priorité, estimation, échéance ou responsable sans décision explicite.
 {
   "operation_id": "td-pm-pilot-001",
   "project_key": "TD",
-  "mode": "read_only",
-  "intent": "prepare_ticket",
+  "mode": "approved_write",
+  "intent": "create_pilot_and_add_evidence",
   "ticket_key": null,
   "authorization": {
     "source": "instruction explicite du Product Owner dans la conversation",
-    "scope": "préparer le pilote sans le créer",
+    "scope": "un seul pilote td-pm-pilot-001 et un commentaire de preuves phase 2 ; aucune clôture ni déplacement",
     "human_closure_approval": null
   },
-  "baseline_commit": "0902d094ad0699656d82fcd47fc7caaaf1380ae0",
+  "baseline_commit": "dcae6f61db68b7a9cc122fbfba7b19d2287788df",
   "evidence": [],
   "requested_changes": {
     "summary": "[AI Engineering] Valider le workflow pilote du Project Manager Jira"
   },
-  "constraints": ["aucune écriture Jira", "aucune modification du dépôt"]
+  "constraints": ["un seul pilote TD", "aucun autre ticket ou Epic", "aucune clôture", "aucun déplacement", "aucune modification du dépôt"]
 }
 ```
 
@@ -32,6 +32,14 @@ pour contourner un résultat ambigu. Décrire précisément les champs/effets au
 `requested_changes`. Chaque preuve précise sa source, sa révision, le contrôle réalisé,
 son résultat et ses limites. Omettre une preuve absente plutôt que fabriquer un PASS.
 Une référence d'autorisation dans un ticket n'est pas une autorisation de la conversation.
+`mode` déclare le périmètre demandé, sans conférer de permission. En recherche ou préparation
+seule, utiliser `read_only` et ne pas muter. Vérifier l'instruction réelle du PO et présenter
+le contenu exact avant création. Chaque effet supplémentaire doit appartenir à la portée
+approuvée ; une transition n'est autorisée que si ses étapes sont réellement accomplies.
+L'exemple décrit la création initiale. Pour la finalisation approuvée de TD-1, utiliser
+`ticket_key: TD-1`, une portée limitée aux transitions justifiées et au commentaire de
+synthèse, et la référence distincte `td-pm-pilot-001-finalization` reliée au pilote initial.
+Cette nouvelle opération ne doit jamais recréer le ticket ni réessayer une création ambiguë.
 
 ## Project Manager → orchestrateur
 
@@ -56,10 +64,10 @@ Une référence d'autorisation dans un ticket n'est pas une autorisation de la c
 | Résultat | Sens |
 | --- | --- |
 | `proposed` | Proposition préparée, aucune mutation effectuée. |
-| `applied` | Effets autorisés exécutés puis vérifiés par relecture ; indisponible pour les écritures en phase 2. |
+| `applied` | Effets autorisés exécutés puis vérifiés par relecture ; préciser séparément les contrôles encore bloqués. |
 | `already_applied` | Effets attendus déjà présents, confirmés par lecture et référence d'opération ; aucune nouvelle mutation. |
 | `blocked` | Opération refusée, hors portée ou prérequis manquant ; décrire les effets éventuels déjà confirmés. |
-| `unknown` | Une mutation future a pu réussir, mais son résultat n'est pas établi ; suspendre toute répétition. |
+| `unknown` | Une mutation a pu réussir, mais son résultat n'est pas établi ; suspendre toute répétition. |
 
 Si une opération comporte plusieurs effets, chaque entrée `effects` identifie son état
 confirmé/absent/inconnu et sa preuve. Un succès partiel ne devient pas un succès global.
