@@ -93,6 +93,14 @@ export class PlaceMaterializationRepository implements IPlaceMaterializationRepo
       });
     } catch (error) {
       if (uniqueConstraint(error) === 'placeProviderMapping_pkey') {
+        // The rejected transaction has rolled back. Resolve the committed
+        // winner using fresh reads, giving the submitted provider identity priority.
+        if (input.wikidataQid) {
+          const submitted = await this.findProviderMapping(input.provider, input.externalId);
+          if (!submitted && await this.findProviderMapping('wikidata', input.wikidataQid)) {
+            throw new PlaceIdentityConflictError();
+          }
+        }
         throw new PlaceMaterializationConflictError();
       }
       throw error;

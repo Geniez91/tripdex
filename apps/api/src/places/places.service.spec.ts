@@ -342,6 +342,14 @@ describe('PlacesService', () => {
       .resolves.toEqual({ placeId: 'place-winner' });
   });
 
+  it('keeps a known collision without a committed winner as a technical error', async () => {
+    const conflict = new PlaceMaterializationConflictError();
+    materialization.createWithMapping.mockRejectedValueOnce(conflict);
+    materialization.findProviderMapping.mockResolvedValue(null);
+    await expect(service.materialize({ provider: 'geoapify', externalId: 'geo-id', expectedCountryId: countryScope.countryId }))
+      .rejects.toBe(conflict);
+  });
+
   it('preserves provider Country verification as a semantic 422', async () => {
     geoapify.details.mockRejectedValue(new GeoapifyPlaceDetailsError('invalid-country'));
 
