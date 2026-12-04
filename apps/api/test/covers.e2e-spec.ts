@@ -37,6 +37,7 @@ describe('Cover multipart HTTP contract', () => {
         {
           provide: TripCoversRepository,
           useValue: {
+            isSubmitted: jest.fn<TripCoversRepository['isSubmitted']>().mockResolvedValue(false),
             findOwned: (userId: string, tripId: string) =>
               Promise.resolve(
                 userId === 'owner' && tripId === 'trip'

@@ -157,7 +157,7 @@ describe('Photo contest service orchestration', () => {
   it('PUBLIC country can be explicitly scheduled', async () => {
     // Arrange
     eligibleCountry.mockResolvedValue(true);
-    create.mockResolvedValue(contest);
+    create.mockResolvedValue({ ...contest, weeklyPeriod: null });
     // Act
     await service.create('jp', contest.startsAt, contest.endsAt);
     // Assert

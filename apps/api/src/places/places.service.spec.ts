@@ -22,6 +22,11 @@ class FakeGeoapifyPlacesService extends GeoapifyPlacesService {
   override details = jest.fn<GeoapifyPlacesService['details']>();
 }
 
+class FakeWikimediaPhotoResolver extends WikimediaPhotoResolver {
+  override resolve = jest.fn<WikimediaPhotoResolver['resolve']>();
+  override resolveEnrichment = jest.fn<WikimediaPhotoResolver['resolveEnrichment']>();
+}
+
 describe('PlacesService', () => {
   const countryScope = {
     countryId: 'country-es', countryIso2: 'ES', cityId: null, latitude: null, longitude: null,
@@ -40,11 +45,8 @@ describe('PlacesService', () => {
     findProviderMapping: jest.fn(),
     createWithMapping: jest.fn(),
   };
-  const wikimedia = {
-    resolve: jest.fn<WikimediaPhotoResolver['resolve']>(),
-    resolveEnrichment: jest.fn<WikimediaPhotoResolver['resolveEnrichment']>(),
-  };
-  const service = new PlacesService(geography, geoapify, materialization, wikimedia as WikimediaPhotoResolver);
+  const wikimedia = new FakeWikimediaPhotoResolver();
+  const service = new PlacesService(geography, geoapify, materialization, wikimedia);
   const namedFeature = {
     properties: { place_id: 'geoapify-sagrada', name: 'Sagrada Família', country_code: 'es', formatted: 'Otsu, Japan' },
     geometry: { coordinates: [2.1744, 41.4036] },

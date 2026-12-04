@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
 import { DatabaseService } from '../../prisma/database.service.js';
 import { ProgressionRepository } from './progression.repository.js';
+import type { ICountryRecord } from '../types/trip-records.js';
 
 describe('ProgressionRepository', () => {
   it('loads the full country denominator and all owned trips without a visibility filter', async () => {
@@ -17,7 +18,7 @@ describe('ProgressionRepository', () => {
         continentCode: 'AS',
       },
     ];
-    const countryAll = jest.fn().mockResolvedValue(countryRows);
+    const countryAll = jest.fn<() => Promise<ICountryRecord[]>>().mockResolvedValue(countryRows);
     const countryOrderBy = jest.fn(() => ({ all: countryAll }));
     const countrySelect = jest.fn(() => ({ orderBy: countryOrderBy }));
     const tripRow = {

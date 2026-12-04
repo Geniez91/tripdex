@@ -45,7 +45,7 @@ describe('TripRepository visited cities', () => {
 
   it('uses composite-key conflict suppression for add and targets only one TripPlace for remove', async () => {
     const statements: Array<{ text: string; values: unknown[] }> = [];
-    const execute = jest.fn().mockResolvedValue(undefined);
+    const execute = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
     const sql = (strings: TemplateStringsArray, ...values: unknown[]) => {
       const statement = { text: strings.join(' ? '), values };
       statements.push(statement);

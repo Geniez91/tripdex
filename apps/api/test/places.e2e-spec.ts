@@ -71,7 +71,7 @@ describe('Place discovery HTTP contract', () => {
   it('keeps country-only Search and its candidate contract unchanged', async () => {
     search.mockResolvedValue([{
       provider: 'geoapify', externalId: 'geoapify-country-search', name: 'Country result',
-      latitude: 41.4, longitude: 2.1, countryId: 'country-es', cityId: null,
+      latitude: 41.4, longitude: 2.1, countryId: 'country-es', requestedCityId: null,
       groups: [EPlaceDiscoveryGroup.SIGHTS_LANDMARKS], address: null,
     }]);
     await request(app.getHttpServer())
@@ -79,7 +79,7 @@ describe('Place discovery HTTP contract', () => {
       .expect(200)
       .expect([{
         provider: 'geoapify', externalId: 'geoapify-country-search', name: 'Country result',
-        latitude: 41.4, longitude: 2.1, countryId: 'country-es', cityId: null,
+        latitude: 41.4, longitude: 2.1, countryId: 'country-es', requestedCityId: null,
         groups: [EPlaceDiscoveryGroup.SIGHTS_LANDMARKS], address: null,
       }]);
     expect(search).toHaveBeenCalledWith({ countryId: 'country-es', cityId: null, q: 'result' });

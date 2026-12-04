@@ -1,6 +1,7 @@
 import { AchievementsService } from './achievements.service.js';
 import { jest } from '@jest/globals';
-import type { AchievementsRepository } from './achievements.repository.js';
+import { AchievementsRepository } from './achievements.repository.js';
+import { Test } from '@nestjs/testing';
 import { createAchievementTestSnapshot } from '../../test/achievements.fixtures.js';
 
 describe('AchievementsService', () => {
@@ -14,8 +15,11 @@ describe('AchievementsService', () => {
       communityStats: async () => ({ eligibleUserCount: 0, contestEligibleUserCount: 2,
         holderCounts: { LA_VOIX_DU_VOYAGEUR: 1, PHOTOGRAPHE_TRIPDEX: 1 } }),
     } satisfies Pick<AchievementsRepository, 'snapshot' | 'communityCounts' | 'communityStats' | 'observeUnlocked'>;
-    const result = await new AchievementsService(repository as AchievementsRepository)
-      .forUser('traveler', '2026-11-12');
+    const module = await Test.createTestingModule({
+      providers: [AchievementsService, { provide: AchievementsRepository, useValue: repository }],
+    }).compile();
+    const result = await module.get(AchievementsService).forUser('traveler', '2026-11-12');
+    await module.close();
     expect(result.achievements.filter((item) => item.category !== 'COMMUNITY')
       .every((item) => item.current === 0 && !item.unlocked)).toBe(true);
     expect(result.achievements.filter((item) => item.category === 'COMMUNITY')
