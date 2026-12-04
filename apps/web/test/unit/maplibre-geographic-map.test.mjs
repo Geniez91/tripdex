@@ -29,10 +29,15 @@ function createHarness(selectedCountryId = null, mapContext = 'country-atlas', b
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const props = Vue.reactive({
-    cities: [], countries: [france, japan], world, selectedCountryId, countryAppearances: {}, mapContext,
+    cities: [], countries: [france, japan], world, selectedCountryId, countryAppearances: {}, mapContext, communityMemories: [],
   });
+  const emitted = [];
   const map = {
-    commands: [], projections: [], sources: new Map(), handlers: new Map(), layers: [], filters: new Map(), layouts: new Map(),
+    commands: [], projections: [], sources: new Map(), handlers: new Map(), layerHandlers: new Map(), layers: [], filters: new Map(), layouts: new Map(), images: new Map(), imageLoads: [], removed: false,
+    hasImage(id) { return this.images.has(id); },
+    async loadImage(url) { this.imageLoads.push(url); return { data: url }; },
+    addImage(id, data) { assert.equal(this.removed, false); this.images.set(id, data); },
+    removeImage(id) { this.images.delete(id); },
     addControl() {},
     addSource(id, value) { this.sources.set(id, { ...value, setData: data => { this.sources.get(id).data = data; } }); },
     addLayer(layer) { this.layers.push(layer); },
@@ -44,10 +49,11 @@ function createHarness(selectedCountryId = null, mapContext = 'country-atlas', b
     fitBounds(bounds, options) { this.commands.push({ bounds, options }); },
     getZoom() { return 2; },
     getCanvas() { return { style: {} }; },
-    on(event, layerOrHandler, handler) { this.handlers.set(event, handler ?? layerOrHandler); },
-    remove() {},
+    on(event, layerOrHandler, handler) { if (handler) this.layerHandlers.set(`${event}:${layerOrHandler}`, handler); else this.handlers.set(event, layerOrHandler); },
+    remove() { this.removed = true; },
   };
   let mounted;
+  let beforeUnmount;
   const scope = Vue.effectScope();
   const state = scope.run(() => vm.runInNewContext(exposed, {
     ...Vue,
@@ -56,10 +62,10 @@ function createHarness(selectedCountryId = null, mapContext = 'country-atlas', b
     mapContainer: { appendChild() {} },
     ...browser,
     defineProps: () => props,
-    defineEmits: () => () => {},
+    defineEmits: () => (...args) => emitted.push(args),
     EGeographicMapContext: { WorldExplorer: 'world-explorer', CountryAtlas: 'country-atlas' },
     onMounted: callback => { mounted = callback; },
-    onBeforeUnmount: () => {},
+    onBeforeUnmount: callback => { beforeUnmount = callback; },
     toCityMapGeoJson: cities => ({ type: 'FeatureCollection', features: cities }),
     require: name => name === 'maplibre-gl' ? {
       Map: class { constructor() { return map; } }, NavigationControl: class {},
@@ -68,9 +74,10 @@ function createHarness(selectedCountryId = null, mapContext = 'country-atlas', b
   return {
     props,
     map,
+    emitted,
     async load() { await state; await mounted(); map.handlers.get('load')(); await Vue.nextTick(); },
     async tick() { await Vue.nextTick(); },
-    dispose() { scope.stop(); },
+    dispose() { beforeUnmount?.(); scope.stop(); },
   };
 }
 
@@ -199,4 +206,101 @@ test('Explorer converts browser color-mix output to MapLibre color and falls bac
   } finally {
     harness.dispose();
   }
+});
+
+const memory = (id, countryCode = 'FRA', imageUrl = `https://images.test/${id}?signature=initial`) => ({
+  countryCode, countryName: countryCode, contestId: `contest-${id}`, winnerSubmissionId: id,
+  imageUrl, user: { username: id, avatarUrl: null }, trip: { id: `trip-${id}`, title: id },
+});
+const features = h => h.map.sources.get('community-memories').data.features;
+const displayedImages = h => features(h).map(feature => h.map.images.get(feature.properties.imageId));
+const clickMemory = (h, feature) => h.map.layerHandlers.get('click:community-memories')({ features: [feature] });
+function deferredImage() {
+  let resolve;
+  const promise = new Promise(yes => { resolve = data => yes({ data }); });
+  return { promise, resolve };
+}
+async function settleImages(h) {
+  for (let i = 0; i < 5; i++) await h.tick();
+}
+
+test('memory replacement at the same index replaces its image and rejects the removed feature click', async t => {
+  const h = createHarness(); t.after(() => h.dispose());
+  const a = memory('a'), b = memory('b');
+  h.props.communityMemories = [a]; await h.load(); await settleImages(h);
+  const previous = features(h)[0];
+  h.props.communityMemories = [b]; await settleImages(h);
+  assert.deepEqual(displayedImages(h), [b.imageUrl]);
+  assert.equal(h.map.images.size, 1);
+  clickMemory(h, previous); assert.equal(h.emitted.at(-1)[1], null);
+  clickMemory(h, features(h)[0]); assert.equal(h.emitted.at(-1)[1].winnerSubmissionId, 'b');
+});
+
+test('reordering, adding and removing memories preserves identity and cleans unused images', async t => {
+  const h = createHarness(); t.after(() => h.dispose());
+  const a = memory('a'), b = memory('b', 'JPN'), c = memory('c');
+  h.props.communityMemories = [a, b]; await h.load(); await settleImages(h);
+  const oldA = features(h)[0];
+  h.props.communityMemories = [b, a, c]; await settleImages(h);
+  assert.deepEqual(displayedImages(h), [b.imageUrl, a.imageUrl, c.imageUrl]);
+  assert.equal(h.map.imageLoads.length, 3, 'reordering does not refetch unchanged signed URLs');
+  clickMemory(h, oldA); assert.equal(h.emitted.at(-1)[1].winnerSubmissionId, 'a');
+  h.props.communityMemories = [c]; await settleImages(h);
+  assert.deepEqual([...h.map.images.values()], [c.imageUrl]);
+  h.props.communityMemories = []; await settleImages(h);
+  assert.equal(features(h).length, 0); assert.equal(h.map.images.size, 0);
+});
+
+test('in-place signed URL renewal removes the old photo and never serializes the URL into features', async t => {
+  const h = createHarness(); t.after(() => h.dispose());
+  h.props.communityMemories = [memory('a')]; await h.load(); await settleImages(h);
+  const old = features(h)[0];
+  const pending = deferredImage(); h.map.loadImage = () => pending.promise;
+  h.props.communityMemories[0].imageUrl = 'https://images.test/new-photo?signature=renewed';
+  await settleImages(h);
+  assert.equal(h.map.images.size, 0, 'old media is discarded while the current URL loads');
+  assert.doesNotMatch(JSON.stringify(features(h)), /https:|signature/);
+  clickMemory(h, old); assert.equal(h.emitted.at(-1)[1], null);
+  pending.resolve('renewed-image'); await settleImages(h);
+  assert.deepEqual(displayedImages(h), ['renewed-image']);
+  clickMemory(h, features(h)[0]); assert.equal(h.emitted.at(-1)[1].imageUrl, h.props.communityMemories[0].imageUrl);
+});
+
+test('inverse image resolutions and successive URL updates cannot restore obsolete photos', async t => {
+  const h = createHarness(); t.after(() => h.dispose());
+  const first = deferredImage(), second = deferredImage(), third = deferredImage();
+  const responses = [first, second, third];
+  h.map.loadImage = () => responses.shift().promise;
+  h.props.communityMemories = [memory('a')]; await h.load();
+  h.props.communityMemories[0].imageUrl = 'https://images.test/a?v=2'; await settleImages(h);
+  h.props.communityMemories[0].imageUrl = 'https://images.test/a?v=3'; await settleImages(h);
+  third.resolve('current'); await settleImages(h);
+  second.resolve('obsolete-2'); first.resolve('obsolete-1'); await settleImages(h);
+  assert.deepEqual(displayedImages(h), ['current']); assert.equal(h.map.images.size, 1);
+});
+
+test('a removed memory cannot install an image when its pending load completes', async t => {
+  const h = createHarness(); t.after(() => h.dispose());
+  const pending = deferredImage(); h.map.loadImage = () => pending.promise;
+  h.props.communityMemories = [memory('a')]; await h.load();
+  h.props.communityMemories = []; await settleImages(h);
+  pending.resolve('removed'); await settleImages(h);
+  assert.equal(h.map.images.size, 0); assert.equal(features(h).length, 0);
+});
+
+test('unmount removes loaded images and rejects outstanding image completions', async () => {
+  const h = createHarness();
+  h.props.communityMemories = [memory('a')]; await h.load(); await settleImages(h);
+  const pending = deferredImage(); h.map.loadImage = () => pending.promise;
+  h.props.communityMemories = [memory('a'), memory('b')]; await settleImages(h);
+  h.dispose(); pending.resolve('after-unmount'); await settleImages(h);
+  assert.equal(h.map.removed, true); assert.equal(h.map.images.size, 0);
+});
+
+test('a failed current photo stays absent rather than displaying a previously authorized image', async t => {
+  const h = createHarness(); t.after(() => h.dispose());
+  h.props.communityMemories = [memory('a')]; await h.load(); await settleImages(h);
+  h.map.loadImage = async () => { throw new Error('unavailable image'); };
+  h.props.communityMemories = [memory('a', 'FRA', 'https://images.test/new?signature=renewed')];
+  await settleImages(h); assert.equal(h.map.images.size, 0);
 });

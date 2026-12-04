@@ -33,6 +33,10 @@ let map: MapLibreMap | null = null;
 let mapReady = false;
 let lastCameraSelection: string | null | undefined;
 let countryProjection = false;
+let disposed = false;
+let memoryImageVersion = 0;
+let selectedMemoryImageId: string | null = null;
+const memoryImages = new Map<string, { imageId: string; imageUrl: string }>();
 
 const MAP_STYLE = { version: 8, projection: { type: "globe" }, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#eaf5f8" } }] } satisfies StyleSpecification;
 const MAP_COLORS = { land: "#f7f3e8", outline: "#9bb0b6", selected: "#27677c", cityText: "#102f3c", cityHalo: "#fffefa" };
@@ -112,8 +116,68 @@ function setSourceData(id: string, data: FeatureCollection): void {
 }
 
 function worldFlowData(): FeatureCollection { return { type: "FeatureCollection", features: (props.worldFlows ?? []).flatMap((flow) => { const origin = props.world.features.find((feature) => feature.properties.iso3 === flow.originIso3); const destination = props.world.features.find((feature) => feature.properties.iso3 === flow.destinationIso3); return origin && destination && flow.originIso3 !== flow.destinationIso3 ? [{ type: "Feature", geometry: { type: "LineString", coordinates: [origin.properties.label, destination.properties.label] }, properties: { travelers: flow.travelers } }] : []; }) }; }
-function worldMemoryData(): FeatureCollection { return { type: "FeatureCollection", features: (props.communityMemories ?? []).flatMap((memory, index) => { const country = props.world.features.find((feature) => feature.properties.iso3 === memory.countryCode); return country ? [{ type: "Feature", geometry: { type: "Point", coordinates: country.properties.label }, properties: { memoryIndex: index, imageId: "community-memory-" + index } }] : []; }) }; }
-async function loadMemoryImages(): Promise<void> { if (!map) return; await Promise.all((props.communityMemories ?? []).map(async (memory, index) => { const imageId = "community-memory-" + index; if (map?.hasImage?.(imageId)) return; try { const image = await map?.loadImage?.(memory.imageUrl); if (image && !map?.hasImage(imageId)) map?.addImage?.(imageId, image.data, { pixelRatio: 2 }); } catch {} })); }
+function memoryKey(memory: CountryMemory): string {
+  return JSON.stringify([memory.countryCode, memory.contestId, memory.winnerSubmissionId]);
+}
+
+function worldMemoryData(): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: (props.communityMemories ?? []).flatMap((memory) => {
+      const country = props.world.features.find((feature) => feature.properties.iso3 === memory.countryCode);
+      const key = memoryKey(memory);
+      const image = memoryImages.get(key);
+      return country && image ? [{
+        type: "Feature",
+        geometry: { type: "Point", coordinates: country.properties.label },
+        properties: { memoryKey: key, imageId: image.imageId },
+      }] : [];
+    }),
+  };
+}
+
+function synchronizeMemoryImages(): void {
+  const instance = map;
+  if (!instance || !mapReady || disposed) return;
+  const current = new Map((props.communityMemories ?? []).map((memory) => [memoryKey(memory), memory]));
+
+  // A renewed URL replaces the previous image immediately; never fall back to
+  // media retained from an older projection, even if the new load fails.
+  for (const [key, image] of memoryImages) {
+    if (current.get(key)?.imageUrl === image.imageUrl) continue;
+    memoryImages.delete(key);
+    if (instance.hasImage(image.imageId)) instance.removeImage(image.imageId);
+  }
+  if (selectedMemoryImageId && ![...memoryImages.values()].some((image) => image.imageId === selectedMemoryImageId)) {
+    selectedMemoryImageId = null;
+    emit("select-memory", null);
+  }
+
+  for (const [key, memory] of current) {
+    if (memoryImages.has(key)) continue;
+    // Opaque local versions keep signed URLs out of feature properties and IDs.
+    const image = { imageId: `community-memory-${++memoryImageVersion}`, imageUrl: memory.imageUrl };
+    memoryImages.set(key, image);
+    void instance.loadImage(image.imageUrl).then((loaded) => {
+      if (disposed || map !== instance || memoryImages.get(key) !== image) return;
+      instance.addImage(image.imageId, loaded.data, { pixelRatio: 2 });
+    }).catch(() => {
+      // Photo enrichment is optional; failed current media remains absent.
+    });
+  }
+  setSourceData("community-memories", worldMemoryData());
+}
+
+function selectMemory(properties: Record<string, unknown> | undefined): void {
+  const key = properties?.memoryKey;
+  const imageId = properties?.imageId;
+  const image = typeof key === "string" ? memoryImages.get(key) : undefined;
+  const memory = image && image.imageId === imageId
+    ? props.communityMemories?.find((item) => memoryKey(item) === key)
+    : undefined;
+  selectedMemoryImageId = memory && typeof imageId === "string" ? imageId : null;
+  emit("select-memory", memory ?? null);
+}
 
 function countryBounds(feature: { geometry: Geometry }): [[number, number], [number, number]] | null {
   if (feature.geometry.type === "GeometryCollection") return null;
@@ -199,6 +263,7 @@ function synchronizeSelectedCountry(countryId: string | null): void {
 onMounted(async () => {
   if (!element.value) return;
   const maplibre = await import("maplibre-gl");
+  if (disposed || !element.value) return;
   maplibre.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
   map = new maplibre.Map({
     container: element.value,
@@ -208,7 +273,9 @@ onMounted(async () => {
     style: MAP_STYLE,
   });
   map.addControl(new maplibre.NavigationControl(), "top-right");
+  const instance = map;
   map.on("load", () => {
+    if (disposed || map !== instance) return;
     map?.addSource("countries", { type: "geojson", data: mapCountryData(props.world) });
     map?.addLayer({ id: "countries", type: "fill", source: "countries", paint: { "fill-color": ["to-color", ["get", "mapFill"], MAP_COLORS.land], "fill-opacity": 1 } });
     map?.addLayer({ id: "country-outline", type: "line", source: "countries", paint: { "line-color": MAP_COLORS.outline, "line-width": .8 } });
@@ -242,7 +309,6 @@ onMounted(async () => {
     map?.addLayer({ id: "community-flows", type: "line", source: "community-flows", paint: { "line-color": MAP_COLORS.selected, "line-opacity": .6, "line-width": 2 } });
     map?.addSource("community-memories", { type: "geojson", data: worldMemoryData() });
     map?.addLayer({ id: "community-memories", type: "symbol", source: "community-memories", layout: { "icon-image": ["get", "imageId"], "icon-size": .32, "icon-allow-overlap": true }, paint: { "icon-halo-color": "#e8ba59", "icon-halo-width": 2 } });
-    void loadMemoryImages();
     map?.on("click", "countries", (event) => emit("select-country", countryIdForIso3(event.features?.[0]?.properties?.iso3)));
     map?.on("mouseenter", "countries", () => { if (map) map.getCanvas().style.cursor = "pointer"; });
     map?.on("mousemove", "countries", (event) => {
@@ -258,8 +324,9 @@ onMounted(async () => {
       if (typeof city?.id !== "string" || typeof city.countryId !== "string" || typeof city.name !== "string" || typeof city.slug !== "string" || !["major", "regional", "local"].includes(city.mapTier)) return;
       emit("select-city", { id: city.id, countryId: city.countryId, name: city.name, slug: city.slug, mapTier: city.mapTier });
     });
-    map?.on("click", "community-memories", (event) => { const index = Number(event.features?.[0]?.properties?.memoryIndex); emit("select-memory", props.communityMemories?.[index] ?? null); });
+    map?.on("click", "community-memories", (event) => selectMemory(event.features?.[0]?.properties));
     mapReady = true;
+    synchronizeMemoryImages();
     synchronizeSelectedCountry(props.selectedCountryId);
   });
 });
@@ -270,8 +337,19 @@ watch(() => props.world, (world) => setSourceData("countries", mapCountryData(wo
 watch(() => props.countryAppearances, () => setSourceData("countries", mapCountryData(props.world)));
 watch(() => props.cities, (cities) => setSourceData("cities", toCityMapGeoJson(cities)));
 watch(() => props.worldFlows, () => setSourceData("community-flows", worldFlowData()));
-watch(() => props.communityMemories, () => { setSourceData("community-memories", worldMemoryData()); void loadMemoryImages(); }, { deep: false });
-onBeforeUnmount(() => map?.remove());
+watch(() => props.communityMemories, synchronizeMemoryImages, { deep: true, flush: "sync" });
+onBeforeUnmount(() => {
+  disposed = true;
+  mapReady = false;
+  for (const image of memoryImages.values()) {
+    if (map?.hasImage(image.imageId)) map.removeImage(image.imageId);
+  }
+  memoryImages.clear();
+  if (selectedMemoryImageId) emit("select-memory", null);
+  selectedMemoryImageId = null;
+  map?.remove();
+  map = null;
+});
 </script>
 
 <template><div ref="element" class="maplibre-geographic-map" :class="{ 'country-atlas-map': isCountryAtlas() }" /></template>
