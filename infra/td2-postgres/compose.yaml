@@ -1,0 +1,56 @@
+name: tripdex-td2-pg
+services:
+  postgres:
+    image: ${TD2_POSTGRES_IMAGE:?Run prepare and pin-image before starting PostgreSQL}
+    container_name: tripdex-td2-pg
+    labels:
+      com.tripdex.purpose: td2-pg-qualification
+      com.tripdex.cluster-marker: ${TD2_CLUSTER_MARKER:?Run prepare first}
+    environment:
+      POSTGRES_USER: td2_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin-password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/10-td2.sql:ro
+    secrets:
+      - admin-password
+      - runtime-password
+      - cluster-marker
+    restart: "no"
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U td2_admin -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    networks:
+      - isolated
+networks:
+  isolated:
+    name: tripdex-td2-pg-isolated
+    internal: false
+    labels:
+      com.tripdex.purpose: td2-pg-qualification
+volumes:
+  data:
+    name: tripdex-td2-pg-data
+    labels:
+      com.tripdex.purpose: td2-pg-qualification
+secrets:
+  admin-password:
+    file: ../../artifacts/td2-postgres/admin-password
+  runtime-password:
+    file: ../../artifacts/td2-postgres/runtime-password
+  cluster-marker:
+    file: ../../artifacts/td2-postgres/cluster-marker
