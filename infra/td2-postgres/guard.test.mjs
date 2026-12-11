@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { childEnvironment, config, containerIdentity, isolatedNetwork, localContext,
-  GuardError, parseCommand, pinnedImage, safeWorkerCode, sqlIdentity, sqlSessions, targetUrl, workerFailure } from './guard.mjs';
+  GuardError, parseCommand, pinnedImage, safeWorkerCode, sqlIdentity, sqlPostInitIdentity, sqlSessions, targetUrl, workerFailure } from './guard.mjs';
 
 const password = '1'.repeat(64);
 const id = 'a'.repeat(64);
@@ -157,6 +157,15 @@ test('SQL qualification denies runtime CREATE and client CONNECT privileges', ()
     row[flag] = true;
     assert.throws(() => sqlIdentity(row, 'tripdex_fresh', state.marker));
   }
+});
+
+test('postinit qualification is separate and never allows populated schemas through the empty guard', () => {
+  const populated = { ...sqlRow(), appRelations: 20, wrongOwners: 0 };
+  assert.throws(() => sqlIdentity(populated, 'tripdex_fresh', state.marker));
+  assert.doesNotThrow(() => sqlPostInitIdentity(populated, 'tripdex_fresh', state.marker));
+  for (const patch of [{ appRelations: 0 }, { wrongOwners: 1 }, { username: 'td2_admin' }, { runtimeCreate: true },
+    { marker: 'different' }, { owner: 'td2_runtime' }, { memberships: 1 }])
+    assert.throws(() => sqlPostInitIdentity({ ...populated, ...patch }, 'tripdex_fresh', state.marker));
 });
 
 test('SQL sessions require two independent connections and their separate observer with known isolation', () => {

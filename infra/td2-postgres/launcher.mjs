@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { childEnvironment, config, containerIdentity, GuardError, isolatedNetwork, localContext,
   parseCommand, pinnedImage, requireSafe, safeWorkerCode, targetUrl } from './guard.mjs';
+import { maintenanceCommands } from './maintenance-plan.mjs';
+import { runMaintenance } from './maintenance-launcher.mjs';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const workspace = resolve(directory, '../..');
@@ -78,7 +80,7 @@ async function inspectIdentity(value, id) {
   isolatedNetwork(await dockerJson(['network', 'inspect', `${config.project}-isolated`]), id);
 }
 
-async function sqlQualification(target, marker) {
+async function sqlQualification(target, marker, mode = 'empty') {
   return new Promise((resolveResult, reject) => {
     // Only this fixed qualification worker can be launched. No generic command,
     // dotenv, application import, test opt-in, or inherited Node loader is used.
@@ -96,11 +98,14 @@ async function sqlQualification(target, marker) {
       if (code === 0 && response?.ok === true && response.database === target.database) resolveResult(response);
       else reject(new GuardError(safeWorkerCode(response?.code)));
     });
-    child.send({ ...target, marker });
+    child.send({ ...target, marker, mode });
   });
 }
 
 async function main() {
+  if (Object.hasOwn(maintenanceCommands, process.argv[2])) return runMaintenance(process.argv.slice(2), {
+    workspace, local, environment, loadState: state, inspectIdentity, explicitUrl, sqlQualification,
+  });
   const { command, parameters } = parseCommand(process.argv.slice(2));
   if (command === 'prepare') return prepare();
   const value = await state();

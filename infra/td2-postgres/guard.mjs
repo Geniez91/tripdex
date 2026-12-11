@@ -8,13 +8,26 @@ export const config = Object.freeze({
 
 export class GuardError extends Error {}
 const sqlStates = new Set(['28P01', '28000', '42501', '3D000', '3F000', '42P01', '42703', '42883', '42601',
-  '08001', '08006', '53300', '57P03', '57014', '25006', '25P02']);
+  '08001', '08006', '53300', '57P03', '57014', '25006', '25P02', '23502', '23503', '23505', '23514']);
 const workerCodes = new Set(['DATABASE_REJECTED', 'EXPECTED_SECRET_REJECTED', 'URL_REQUIRED', 'URL_REJECTED',
   'URL_PROTOCOL_REJECTED', 'URL_DESTINATION_REJECTED', 'URL_IDENTITY_REJECTED', 'URL_PASSWORD_REJECTED', 'URL_OPTIONS_REJECTED',
   'MARKER_REJECTED', 'SQL_IDENTITY_REJECTED', 'SQL_CLUSTER_MARKER_REJECTED', 'SQL_VERSION_REJECTED',
   'SQL_EMPTY_DATABASE_REJECTED', 'SQL_PRIVILEGES_REJECTED', 'SQL_ADMIN_ROLE_REJECTED', 'SQL_RUNTIME_ROLE_REJECTED',
   'SQL_SESSIONS_REJECTED', 'SQL_SESSION_STATE_REJECTED', 'SQL_OBSERVATION_REJECTED', 'SQL_IMPORT_FAILED',
   'SQL_QUALIFICATION_REJECTED', ...[...sqlStates].map(code => `SQLSTATE_${code}`)]);
+for (const code of ['MAINTENANCE_COMMAND_REJECTED', 'MAINTENANCE_TARGET_REJECTED', 'MAINTENANCE_CLI_FAILED',
+  'MAINTENANCE_ALREADY_RUNNING', 'MAINTENANCE_CLEANUP_REQUIRED', 'BOOTSTRAP_IDENTITY_REJECTED',
+  'MIGRATOR_ROLE_REJECTED', 'MIGRATOR_IDENTITY_REJECTED', 'PREVIEW_INPUT_CHANGED', 'PREVIEW_RECEIPT_MISMATCH',
+  'PREVIEW_RECEIPT_REQUIRED', 'DATABASE_ALREADY_INITIALIZED', 'MIGRATION_MARKER_REJECTED', 'MIGRATION_PHASE_REJECTED',
+  'SEED_SELECTION_REJECTED', 'SEED_BUILD_REJECTED', 'STAGE_PATH_REJECTED', 'SQL_POSTINIT_REJECTED',
+  'MAINTENANCE_LOCKED', 'MAINTENANCE_LOCK_CHANGED', 'RUNTIME_PRISMA_IDENTITY_REJECTED', 'RUNTIME_PROOF_FAILED',
+  'MIGRATION_HISTORY_REJECTED', 'CURRENT_INVALID_INDEX', 'CURRENT_UNVALIDATED_CONSTRAINT', 'DIRECT_CLIENT_ACCESS_REJECTED',
+  'HISTORICAL_FIXTURE_SNAPSHOT_MISSING', 'HISTORICAL_FIXTURES_REQUIRE_EMPTY_TABLES', 'PROGRESSION_FIXTURE_SNAPSHOT_MISSING',
+  'PROGRESSION_FIXTURES_REQUIRE_EMPTY_TABLES', 'SEEDS_CHANGED_HISTORICAL_FACTS', 'SEEDS_NOT_IDEMPOTENT',
+  'UNIVERSAL_FIXTURE_COUNTRY_MISSING', 'UPGRADE_DEFAULTS_REJECTED', 'HISTORICAL_FIXTURE_CHANGED',
+  'ACHIEVEMENT_BACKFILL_REJECTED', 'PROGRESSION_FIXTURE_CHANGED', 'COLLECTION_BACKFILL_REJECTED',
+  'CURRENT_TABLE_OWNERSHIP_OR_RLS_REJECTED', 'COUNTRY_CATALOG_MISMATCH', 'CITY_CATALOG_MISMATCH',
+  'COLLECTION_CATALOG_MISMATCH', 'MAINTENANCE_CLI_INTERRUPTED', 'RUNTIME_METADATA_GRANTS_REJECTED']) workerCodes.add(code);
 
 export function safeWorkerCode(code) {
   return typeof code === 'string' && workerCodes.has(code) ? code : 'SQL_QUALIFICATION_REJECTED';
@@ -101,11 +114,11 @@ export function isolatedNetwork(network, containerId) {
   requireSafe(Object.keys(network.Containers ?? {}).join() === containerId, 'DOCKER_NETWORK_MEMBERS_REJECTED');
 }
 
-export function sqlIdentity(row, database, marker) {
+function sqlCommonIdentity(row, database, marker) {
   requireSafe(row?.database === database && row.username === config.user && row.sessionUser === config.user, 'SQL_IDENTITY_REJECTED');
   requireSafe(row.marker === marker && row.markerCount === 1 && row.purpose === config.purpose, 'SQL_CLUSTER_MARKER_REJECTED');
   requireSafe(row.version >= 170000 && row.version < 180000 && row.recovery === false, 'SQL_VERSION_REJECTED');
-  requireSafe(row.owner === 'td2_owner' && row.appRelations === 0 && row.memberships === 0, 'SQL_EMPTY_DATABASE_REJECTED');
+  requireSafe(row.owner === 'td2_owner' && row.memberships === 0, 'SQL_EMPTY_DATABASE_REJECTED');
   requireSafe(row.runtimeCreate === false && row.guardCreate === false && row.anonConnect === false &&
     row.authenticatedConnect === false, 'SQL_PRIVILEGES_REJECTED');
   const roles = new Map((row.roles ?? []).map(role => [role.rolname, role]));
@@ -116,6 +129,16 @@ export function sqlIdentity(row, database, marker) {
       role.rolcreaterole === false && role.rolreplication === false && role.rolinherit === false &&
       role.rolcanlogin === (name === config.user), 'SQL_RUNTIME_ROLE_REJECTED');
   }
+}
+
+export function sqlIdentity(row, database, marker) {
+  sqlCommonIdentity(row, database, marker);
+  requireSafe(row.appRelations === 0, 'SQL_EMPTY_DATABASE_REJECTED');
+}
+
+export function sqlPostInitIdentity(row, database, marker) {
+  sqlCommonIdentity(row, database, marker);
+  requireSafe(Number.isInteger(row.appRelations) && row.appRelations > 0 && row.wrongOwners === 0, 'SQL_POSTINIT_REJECTED');
 }
 
 export function sqlSessions(sessions, observations, database) {

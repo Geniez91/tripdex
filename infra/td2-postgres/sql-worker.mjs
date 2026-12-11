@@ -1,4 +1,4 @@
-import { requireSafe, sqlIdentity, sqlSessions, targetUrl, workerFailure } from './guard.mjs';
+import { requireSafe, sqlIdentity, sqlPostInitIdentity, sqlSessions, targetUrl, workerFailure } from './guard.mjs';
 
 // Direct execution cannot connect. The parent supplies an IPC payload only after
 // validating the explicit URL and the pinned local Docker/container identity.
@@ -8,6 +8,7 @@ else process.once('message', async payload => {
   let importing = false;
   try {
     const target = targetUrl(payload?.raw, payload?.database, payload?.password);
+    requireSafe(['empty', 'postinit'].includes(payload.mode ?? 'empty'), 'SQL_POSTINIT_REJECTED');
     requireSafe(/^[a-f0-9-]{36}$/.test(payload.marker), 'MARKER_REJECTED');
     importing = true;
     const { default: pg } = await import('pg');
@@ -41,6 +42,8 @@ else process.once('message', async payload => {
         (SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname=current_database()) AS owner,
         (SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
           WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f')) AS "appRelations",
+        (SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f') AND pg_get_userbyid(c.relowner)<>'td2_owner') AS "wrongOwners",
         (SELECT count(*)::int FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.member
           WHERE r.rolname IN ('td2_runtime','td2_owner','anon','authenticated')) AS memberships,
         has_schema_privilege(current_user,'public','CREATE') AS "runtimeCreate",
@@ -52,7 +55,8 @@ else process.once('message', async payload => {
           'rolreplication',rolreplication,'rolinherit',rolinherit)) FROM pg_roles
           WHERE rolname IN ('td2_admin','td2_owner','td2_runtime','anon','authenticated')) AS roles
     `);
-    sqlIdentity(row, target.database, payload.marker);
+    if (payload.mode === 'postinit') sqlPostInitIdentity(row, target.database, payload.marker);
+    else sqlIdentity(row, target.database, payload.marker);
     for (const connection of clients) await connection.query('ROLLBACK');
     await Promise.all(clients.map(connection => connection.end()));
     process.send({ ok: true, database: target.database, version: row.version,
