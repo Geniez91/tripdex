@@ -79,7 +79,7 @@ export async function runMaintenance(args, context) {
   const fingerprint = await sourceFingerprint(workspace);
   const phase = command.startsWith('upgrade-migration') || command === 'upgrade-migrate' ? parameters[2] : undefined;
   const stage = await makeStage(workspace, local, command.startsWith('upgrade-') && !phase || phase === 'foundation', environment);
-  const payload = { command, database, phase, suite: command === 'fresh-integration' ? parameters[2] : undefined, raw, password, runtime, marker: state.marker, containerId: state.containerId,
+  const payload = { command, database, phase, suite: ['fresh-integration', 'fresh-concurrency'].includes(command) ? parameters[2] : undefined, raw, password, runtime, marker: state.marker, containerId: state.containerId,
     sourceFingerprint: fingerprint, stage: stage.directory, workspace, local,
     approval: ['fresh-init', 'upgrade-init', 'upgrade-migrate'].includes(command) ? parameters.at(-1) : undefined };
   const result = await new Promise((resolveResult, reject) => {

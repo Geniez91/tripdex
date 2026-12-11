@@ -35,14 +35,15 @@ test('materialization reconciles provider and Wikidata uniqueness races after ro
     return result;
   }
 
-  async function waitForLock(pid) {
+  async function waitForLock(pid, blocker) {
     const deadline = Date.now() + 5_000;
     while (Date.now() < deadline) {
       // Autocommit observer, separate from the two contending transactions.
       const [row] = await rows(db.runtime(), db.raw.sql`
-        SELECT cardinality(pg_blocking_pids(${pid}::int)) > 0 AS blocked
-      `.returnsRow({ blocked: 'pg/bool@1' }).build());
-      if (row.blocked) return;
+        SELECT ${blocker}::int = ANY(pg_blocking_pids(${pid}::int)) AS blocked, pg_backend_pid() AS observer
+      `.returnsRow({ blocked: 'pg/bool@1', observer: 'pg/int4@1' }).build());
+      assert.equal(new Set([pid, blocker, row.observer]).size, 3);
+      if (row.blocked) return row.observer;
       await new Promise(resolve => setTimeout(resolve, 10));
     }
     assert.fail('Expected the losing identity insert to wait for the winner');
@@ -55,8 +56,14 @@ test('materialization reconciles provider and Wikidata uniqueness races after ro
         await tx.execute(db.raw.sql`SET TRANSACTION ISOLATION LEVEL READ COMMITTED`.affectedCount().build());
         await tx.execute(db.raw.sql`SET LOCAL lock_timeout = '10s'`.affectedCount().build());
         await tx.execute(db.raw.sql`SET LOCAL statement_timeout = '15s'`.affectedCount().build());
-        const [backend] = await rows(tx, db.raw.sql`SELECT pg_backend_pid() AS pid`
-          .returnsRow({ pid: 'pg/int4@1' }).build());
+        const [backend] = await rows(tx, db.raw.sql`SELECT pg_backend_pid() AS pid,
+          current_setting('transaction_isolation') AS isolation, current_database()::text AS database,
+          current_user::text AS role, session_user::text AS login`
+          .returnsRow({ pid: 'pg/int4@1', isolation: 'pg/text@1', database: 'pg/text@1', role: 'pg/text@1', login: 'pg/text@1' }).build());
+        assert.equal(backend.isolation, 'read committed');
+        assert.equal(backend.database, 'tripdex_fresh');
+        assert.equal(backend.role, 'td2_owner');
+        assert.equal(backend.login, 'td2_migrator');
         started(backend.pid);
         return operation({ orm: { public: {
           Place: tx.orm.public.Place,
@@ -80,25 +87,28 @@ test('materialization reconciles provider and Wikidata uniqueness races after ro
     assert.ok(country, 'The qualified isolated fixture database needs a canonical country');
     for (const [index, sameProvider] of [true, false].entries()) {
       await t.test(sameProvider ? 'same Geoapify identity returns one canonical Place' :
-        'different Geoapify identities sharing a QID return 409 without a merge', async () => {
+        'different Geoapify identities sharing a QID return 409 without a merge', async scenario => {
         const inserted = barrier(), commitWinner = barrier(), loserPid = barrier();
         const winnerId = externalIds[index * 2];
         const loserId = sameProvider ? winnerId : externalIds[index * 2 + 1];
         const qid = qids[index];
         const name = names[index];
+        let winnerPid;
         const winningService = service(country, name, qid, async mapping => {
           if (mapping.provider === (sameProvider ? 'geoapify' : 'wikidata')) {
             inserted.release();
             await commitWinner.promise;
           }
-        });
+        }, pid => { winnerPid = pid; });
         const winning = outcome(winningService.materialize({ provider: 'geoapify', externalId: winnerId, expectedCountryId: country.id }));
         let losing;
         try {
           await reached(inserted, winning);
           const losingService = service(country, name, qid, async () => {}, pid => loserPid.release(pid));
           losing = outcome(losingService.materialize({ provider: 'geoapify', externalId: loserId, expectedCountryId: country.id }));
-          await waitForLock(await reached(loserPid, losing));
+          const loser = await reached(loserPid, losing);
+          const observer = await waitForLock(loser, winnerPid);
+          scenario.diagnostic(`READ COMMITTED: loser pid=${loser} blocked by winner pid=${winnerPid}; observer pid=${observer}`);
         } finally {
           commitWinner.release();
           await Promise.all([winning, losing]);

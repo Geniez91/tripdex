@@ -44,7 +44,7 @@ async function preflight(client, payload) {
     }
     if (command === 'upgrade-fixtures') requireSafe(origin === hashes.legacy, 'MIGRATION_MARKER_REJECTED');
     if (command === 'progression-fixtures') requireSafe(origin === hashes.foundation, 'MIGRATION_MARKER_REJECTED');
-    if (['qualify-postinit', 'seed-catalogs', 'fresh-integration'].includes(command)) requireSafe(origin === hashes.current, 'MIGRATION_MARKER_REJECTED');
+    if (['qualify-postinit', 'seed-catalogs', 'fresh-integration', 'fresh-concurrency'].includes(command)) requireSafe(origin === hashes.current, 'MIGRATION_MARKER_REJECTED');
     await client.query('COMMIT');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   const destination = phase ? hashes[phase === 'foundation' ? 'foundation' : 'current'] : command.startsWith('upgrade-') ? hashes.legacy : hashes.current;
@@ -111,7 +111,8 @@ async function integrationChecks(admin, owner, payload, url, secrets) {
   args.push(join(workspace, 'apps/api/test', suite + '.integration.mjs'));
   const cleanup = await prepareIntegrationFixture(owner, suite, workspace);
   let success = true;
-  try { await runClosedNode(workspace, stage, args, process.env, url, secrets, 'integration'); }
+  try { await runClosedNode(workspace, stage, args, process.env, url, secrets, 'integration',
+    payload.command === 'fresh-concurrency' ? suite : undefined); }
   catch (error) {
     // An interrupted process may still own a session: retain its lock and fixture.
     if (error.message !== 'MAINTENANCE_CLI_FAILED') throw error;
@@ -222,7 +223,7 @@ async function execute(payload) {
   const parameters = ['qualify-postinit', 'seed-catalogs'].includes(command) ? [database, 'runtime-file', 'admin-file'] :
     ['upgrade-migrate', 'upgrade-migrations-preview'].includes(command) ? ['runtime-file', 'admin-file', phase,
       ...(command === 'upgrade-migrate' ? [payload.approval] : [])] :
-      ['runtime-file', 'admin-file', ...(command === 'fresh-integration' ? [payload.suite] :
+      ['runtime-file', 'admin-file', ...(['fresh-integration', 'fresh-concurrency'].includes(command) ? [payload.suite] :
         ['fresh-init', 'upgrade-init'].includes(command) ? [payload.approval] : [])];
   maintenanceCommand([command, ...parameters]);
   requireSafe(operationTarget(command, parameters) === database && !['artifacts-check'].includes(command), 'MAINTENANCE_COMMAND_REJECTED');
@@ -295,7 +296,7 @@ async function execute(payload) {
       requireSafe(await marker(owner) === destination, 'MIGRATION_MARKER_REJECTED');
       if (!phase || phase === 'progression') await runPrisma('verify', 'verify');
       result = { origin, destination, applied: true };
-    } else if (command === 'fresh-integration') {
+    } else if (['fresh-integration', 'fresh-concurrency'].includes(command)) {
       result = await integrationChecks(admin, owner, payload, migrationUrl, secrets);
       const after = await preflight(admin, payload);
       result.fixtureIntegrity = after.receiptContent.stateFingerprint === receiptContent.stateFingerprint;

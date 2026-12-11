@@ -21,6 +21,12 @@ export const maintenanceCommands = Object.freeze({
   'upgrade-migrations-preview': 3, 'upgrade-migrate': 4,
   'qualify-postinit': 3, 'seed-catalogs': 3,
   'fresh-integration': 3,
+  'fresh-concurrency': 3,
+});
+
+export const concurrencyFlags = Object.freeze({
+  'photo-contest-vote-concurrency': 'RUN_PHOTO_CONTEST_CONCURRENCY',
+  'place-materialization-concurrency': 'RUN_PLACE_MATERIALIZATION_CONCURRENCY',
 });
 
 export const integrationSuites = Object.freeze([
@@ -36,6 +42,7 @@ export function maintenanceCommand(args) {
   requireSafe(Object.hasOwn(maintenanceCommands, command) && parameters.length === maintenanceCommands[command], 'MAINTENANCE_COMMAND_REJECTED');
   if (['qualify-postinit', 'seed-catalogs'].includes(command)) requireSafe(config.databases.includes(parameters[0]), 'DATABASE_REJECTED');
   if (command === 'fresh-integration') requireSafe(integrationSuites.includes(parameters[2]), 'INTEGRATION_SUITE_REJECTED');
+  if (command === 'fresh-concurrency') requireSafe(Object.hasOwn(concurrencyFlags, parameters[2]), 'CONCURRENCY_SUITE_REJECTED');
   if (command.startsWith('upgrade-migration') || command === 'upgrade-migrate')
     requireSafe(['foundation', 'progression'].includes(parameters[2]), 'MIGRATION_PHASE_REJECTED');
   if (['fresh-init', 'upgrade-init', 'upgrade-migrate'].includes(command))
