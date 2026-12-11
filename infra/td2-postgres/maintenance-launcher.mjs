@@ -7,6 +7,7 @@ import { cliArguments, maintenanceCommand, maintenanceTarget, operationTarget } 
 import { makeStage, sourceFingerprint } from './maintenance-stage.mjs';
 import { prismaEntry, runClosedNode } from './maintenance-cli.mjs';
 import { acquireMaintenanceLock } from './maintenance-lock.mjs';
+import { integrationVerdict } from './integration-result.mjs';
 
 const normalizeNewlines = text => text.replaceAll('\r\n', '\n');
 
@@ -98,6 +99,10 @@ export async function runMaintenance(args, context) {
     });
     child.send(payload);
   });
+  const verdict = ['fresh-integration', 'fresh-concurrency'].includes(command)
+    ? integrationVerdict(parameters[2], result) : { release: true, error: null };
+  cleanupComplete = cleanupComplete && verdict.release;
   process.stdout.write(JSON.stringify({ operation: command, database, ...result }) + '\n');
+  requireSafe(!verdict.error, verdict.error);
   } finally { await finish(cleanupComplete); }
 }

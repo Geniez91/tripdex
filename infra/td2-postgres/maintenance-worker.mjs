@@ -7,6 +7,7 @@ import { requireSafe, workerFailure } from './guard.mjs';
 import { cliArguments, digest, hashes, maintenanceCommand, maintenanceTarget, migratorUrl, operationTarget, validateReceipt } from './maintenance-plan.mjs';
 import { buildSeedStage, sourceFingerprint } from './maintenance-stage.mjs';
 import { prismaEntry, processEnvironment, runClosedNode } from './maintenance-cli.mjs';
+import { parseIntegrationCounts } from './integration-result.mjs';
 
 async function marker(client) {
   const { rows: [probe] } = await client.query("SELECT to_regclass('prisma_contract.marker') AS present");
@@ -44,7 +45,7 @@ async function preflight(client, payload) {
     }
     if (command === 'upgrade-fixtures') requireSafe(origin === hashes.legacy, 'MIGRATION_MARKER_REJECTED');
     if (command === 'progression-fixtures') requireSafe(origin === hashes.foundation, 'MIGRATION_MARKER_REJECTED');
-    if (['qualify-postinit', 'seed-catalogs', 'fresh-integration', 'fresh-concurrency'].includes(command)) requireSafe(origin === hashes.current, 'MIGRATION_MARKER_REJECTED');
+    if (['qualify-postinit', 'verify-upgrade-preseed', 'seed-catalogs', 'fresh-integration', 'fresh-concurrency'].includes(command)) requireSafe(origin === hashes.current, 'MIGRATION_MARKER_REJECTED');
     await client.query('COMMIT');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   const destination = phase ? hashes[phase === 'foundation' ? 'foundation' : 'current'] : command.startsWith('upgrade-') ? hashes.legacy : hashes.current;
@@ -120,8 +121,7 @@ async function integrationChecks(admin, owner, payload, url, secrets) {
   }
   await cleanup?.();
   const output = await readFile(join(stage, 'integration.out'), 'utf8');
-  const counts = Object.fromEntries([...output.matchAll(/^# (tests|pass|fail|skipped|cancelled|todo) (\d+)\r?$/gm)]
-    .map(([, name, count]) => [name, Number(count)]));
+  const counts = parseIntegrationCounts(output);
   return { suite, success, counts, log: join(stage, 'integration.out') };
 }
 
@@ -297,9 +297,15 @@ async function execute(payload) {
       if (!phase || phase === 'progression') await runPrisma('verify', 'verify');
       result = { origin, destination, applied: true };
     } else if (['fresh-integration', 'fresh-concurrency'].includes(command)) {
-      result = await integrationChecks(admin, owner, payload, migrationUrl, secrets);
-      const after = await preflight(admin, payload);
-      result.fixtureIntegrity = after.receiptContent.stateFingerprint === receiptContent.stateFingerprint;
+      try {
+        result = await integrationChecks(admin, owner, payload, migrationUrl, secrets);
+        const after = await preflight(admin, payload);
+        result.fixtureIntegrity = after.receiptContent.stateFingerprint === receiptContent.stateFingerprint;
+      } catch (error) {
+        // No post-run proof: keep the durable checkpoint even if the role was retired.
+        if (error.message === 'MAINTENANCE_CLI_INTERRUPTED') throw error;
+        requireSafe(false, 'MAINTENANCE_CLEANUP_REQUIRED');
+      }
     } else {
       const data = await import('./lot5c-data.mjs');
       if (command === 'upgrade-fixtures') {
@@ -314,11 +320,10 @@ async function execute(payload) {
         if (command === 'qualify-postinit') {
           result = await data.verifyCurrentSchema(owner, { database, targetHash: hashes.current });
           result.runtimePrisma = await runtimeProofWithMetadata(owner, payload);
-          if (database === 'tripdex_upgrade') {
-            result.preservation = await data.verifyUpgradePreservation(owner, { baselineHash: hashes.legacy, targetHash: hashes.current });
-            await runPrisma('log', 'migration-log');
-            result.history = await migrationHistory(owner, stage);
-          }
+        } else if (command === 'verify-upgrade-preseed') {
+          const preservation = await data.verifyUpgradePreservation(owner, { baselineHash: hashes.legacy, targetHash: hashes.current });
+          await runPrisma('log', 'migration-log');
+          result = { preservation, history: await migrationHistory(owner, stage) };
         } else {
           const seedDirectory = await buildSeedStage(workspace, stage);
           let seedPass = 0;
@@ -356,7 +361,7 @@ if (typeof process.send !== 'function') process.exitCode = 1;
 else process.once('message', async payload => {
   try {
     const result = await execute(payload);
-    process.send({ ok: true, result: { ...result, maintenanceRoleRetired: true }, cleanupComplete: true }, () => process.disconnect());
+    process.send({ ok: true, result: { ...result, maintenanceRoleRetired: true }, cleanupComplete: result.fixtureIntegrity !== false }, () => process.disconnect());
   } catch (error) {
     process.exitCode = 1;
     process.send({ ok: false, code: workerFailure(error), cleanupComplete: !['MAINTENANCE_CLEANUP_REQUIRED', 'MAINTENANCE_CLI_INTERRUPTED'].includes(error.message) }, () => process.disconnect());

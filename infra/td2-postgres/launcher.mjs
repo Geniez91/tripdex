@@ -10,6 +10,7 @@ import { childEnvironment, config, containerIdentity, GuardError, isolatedNetwor
   parseCommand, pinnedImage, requireSafe, safeWorkerCode, targetUrl } from './guard.mjs';
 import { maintenanceCommands } from './maintenance-plan.mjs';
 import { runMaintenance } from './maintenance-launcher.mjs';
+import { acquireMaintenanceLock } from './maintenance-lock.mjs';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const workspace = resolve(directory, '../..');
@@ -108,6 +109,12 @@ async function main() {
   });
   const { command, parameters } = parseCommand(process.argv.slice(2));
   if (command === 'prepare') return prepare();
+  const finish = await acquireMaintenanceLock(local, command);
+  try { await runLegacy(command, parameters); }
+  finally { await finish(true); }
+}
+
+async function runLegacy(command, parameters) {
   const value = await state();
   if (command === 'pin-image') {
     requireSafe(!value.digest && !value.containerId, 'IMAGE_ALREADY_PINNED');

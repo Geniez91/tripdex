@@ -20,6 +20,7 @@ export const maintenanceCommands = Object.freeze({
   'upgrade-fixtures': 2, 'progression-fixtures': 2,
   'upgrade-migrations-preview': 3, 'upgrade-migrate': 4,
   'qualify-postinit': 3, 'seed-catalogs': 3,
+  'verify-upgrade-preseed': 2,
   'fresh-integration': 3,
   'fresh-concurrency': 3,
 });
