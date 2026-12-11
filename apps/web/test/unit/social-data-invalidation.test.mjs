@@ -104,12 +104,76 @@ function harness() {
 }
 const connections = h => h.mount("components/profile/ConnectionsPanel.vue", ["act", "saveVisibility", "data", "busy", "error"]);
 const traveler = h => h.mount("components/profile/TravelerProfile.vue", ["mutate", "load", "profile", "busy", "currentOffset"], { username: "bob" });
-const notebook = h => h.mount("components/community/CommunityActivityFeed.vue", ["items", "cursor", "filter", "load", "contest"], { revision: 0 });
+const notebook = h => h.mount("components/community/CommunityActivityFeed.vue", ["items", "cursor", "filter", "load", "contest", "error", "loading"], { revision: 0 });
 const inspiration = h => h.mount("components/community/FriendInspiration.vue", ["page", "expanded", "load", "kind"], { revision: 0, countries: [] });
 const comparison = h => h.mount("components/profile/TravelComparison.vue", ["result", "opened", "load", "busy"], { username: "bob" });
 const friendTrip = h => h.mount("components/activity/FriendTrip.vue", ["trip", "load", "failed"], { id: "trip-b" });
 const sources = h => h.mount("components/community/InspirationSources.vue", ["page", "load"], { kind: "countries", destination: "jp" });
 const count = (h, prefix) => h.calls.filter(call => call.method === "get" && call.path.startsWith(prefix)).length;
+
+function notebookTrip(title, coverUrl) {
+  return {
+    id: "trip-b", kind: "TRIP_STARTED", title, date: "2026-05-01",
+    username: "bob", avatarUrl: null, endDate: null, coverUrl,
+    rating: null, review: null, mine: false,
+  };
+}
+
+test("malformed notebook pages enter the recoverable error state, not the empty state", async t => {
+  const h = harness();
+  t.after(() => h.close());
+  let response = [];
+  h.respond((method, path, options, fallback) =>
+    path.startsWith("/community/notebook?") ? response : fallback(method, path, options),
+  );
+  const feed = notebook(h);
+  await settle();
+
+  assert.equal(feed.error.value, true);
+  assert.equal(feed.loading.value, false);
+  assert.equal(feed.items.value.length, 0);
+  assert.equal(feed.cursor.value, null);
+
+  response = { items: [], nextCursor: null };
+  await feed.load();
+
+  assert.equal(feed.error.value, false);
+  assert.equal(feed.loading.value, false);
+  assert.equal(feed.items.value.length, 0);
+});
+
+test("malformed notebook pagination preserves the accepted page and its retry cursor", async t => {
+  const h = harness();
+  t.after(() => h.close());
+  let response = { items: [notebookTrip("Confirmed trip", null)], nextCursor: "page-2" };
+  h.respond((method, path, options, fallback) =>
+    path.startsWith("/community/notebook?") ? response : fallback(method, path, options),
+  );
+  const feed = notebook(h);
+  await settle();
+
+  for (const malformed of [
+    { items: [null], nextCursor: null },
+    { items: [{ ...notebookTrip("Unknown event", null), kind: "UNKNOWN" }], nextCursor: null },
+    { items: [], nextCursor: 2 },
+  ]) {
+    response = malformed;
+    await feed.load(true);
+
+    assert.equal(feed.error.value, true);
+    assert.equal(feed.items.value.length, 1);
+    assert.equal(feed.items.value[0].title, "Confirmed trip");
+    assert.equal(feed.cursor.value, "page-2");
+  }
+
+  response = { items: [{ ...notebookTrip("Next trip", null), id: "trip-c" }], nextCursor: null };
+  await feed.load(true);
+
+  assert.equal(feed.error.value, false);
+  assert.equal(feed.items.value.length, 2);
+  assert.equal(feed.items.value[1].title, "Next trip");
+  assert.equal(feed.cursor.value, null);
+});
 
 test("accepted friendship refreshes each active projection exactly once, not before persistence", async t => {
   const h = harness(); t.after(() => h.close());
@@ -117,7 +181,7 @@ test("accepted friendship refreshes each active projection exactly once, not bef
   let accepted = false;
   h.respond(async (method, path, options, fallback) => {
     if (method === "post") { await saved.promise; accepted = true; return; }
-    if (path.startsWith("/community/notebook?")) return { items: accepted ? [{ title: "FRIENDS", coverUrl: "signed" }] : [], nextCursor: null };
+    if (path.startsWith("/community/notebook?")) return { items: accepted ? [notebookTrip("FRIENDS", "signed")] : [], nextCursor: null };
     return fallback(method, path, options);
   });
   const panel = connections(h), feed = notebook(h), suggestions = inspiration(h), profile = traveler(h), compare = comparison(h);
@@ -143,7 +207,7 @@ for (const action of ["remove", "block", "unblock"]) {
       if (path === "/me/relationships") return { incoming: [], outgoing: [], friends: ["bob"] };
       if (path.startsWith("/community/notebook?")) {
         if (delay) { delay = false; return delayed.promise; }
-        return { items: revoked ? [] : [{ title: "secret", coverUrl: "signed" }], nextCursor: revoked ? null : "page-2" };
+        return { items: revoked ? [] : [notebookTrip("secret", "signed")], nextCursor: revoked ? null : "page-2" };
       }
       if (path === "/community/notebook/trip-b") { if (revoked) throw new Error("404"); return { title: "secret", coverUrl: "signed" }; }
       if (path.includes("/inspiration/")) return { items: revoked ? [] : [{ id: "jp", title: "secret", friendCount: 1 }], nextOffset: null, hasFriends: !revoked };
@@ -163,7 +227,7 @@ for (const action of ["remove", "block", "unblock"]) {
     assert.equal(compare.result.value, undefined);
     assert.equal(trip.trip.value, undefined);
     assert.equal(source.page.value, null);
-    delayed.resolve({ items: [{ title: "obsolete", coverUrl: "obsolete-signed" }], nextCursor: "obsolete" });
+    delayed.resolve({ items: [notebookTrip("obsolete", "obsolete-signed")], nextCursor: "obsolete" });
     await oldPage; await settle();
     assert.equal(feed.items.value.length, 0);
     assert.equal(trip.trip.value, undefined);
@@ -196,7 +260,7 @@ for (const visibility of ["PRIVATE", "FRIENDS"]) {
     h.respond(async (method, path, options, fallback) => {
       if (method === "put") { privateProfile = true; return; }
       if (path === "/me/relationships" && privateProfile) throw new Error("offline");
-      if (path.startsWith("/community/notebook?")) return { items: privateProfile ? [] : [{ title: "public", coverUrl: "signed" }], nextCursor: null };
+      if (path.startsWith("/community/notebook?")) return { items: privateProfile ? [] : [notebookTrip("public", "signed")], nextCursor: null };
       return fallback(method, path, options);
     });
     const panel = connections(h), feed = notebook(h); await h.cache.load(); await settle();
@@ -376,7 +440,7 @@ for (const direction of ["viewer blocks traveler", "traveler has also blocked vi
     h.respond(async (method, path, options, fallback) => {
       if (method === "put" || method === "delete") { restricted = true; return; }
       if (restricted && (path.startsWith("/profiles/") || path.startsWith("/community/notebook/trip-b"))) throw new Error("404");
-      if (path.startsWith("/community/notebook?")) return { items: restricted ? [] : [{ title: "shared", coverUrl: "signed" }], nextCursor: null };
+      if (path.startsWith("/community/notebook?")) return { items: restricted ? [] : [notebookTrip("shared", "signed")], nextCursor: null };
       return fallback(method, path, options);
     });
     const panel = connections(h), feed = notebook(h), profile = traveler(h), trip = friendTrip(h); await settle();

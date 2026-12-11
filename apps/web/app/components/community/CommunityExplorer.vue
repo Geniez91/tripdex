@@ -18,7 +18,7 @@ import { getCommunityStatistics } from "~/services/api/community";
 import {
   communityAppearances,
   isCommunityYear,
-  worldFlows,
+  selectedFlows,
 } from "~/services/communityMap";
 import CommunityMapControls from "~/components/community/CommunityMapControls.vue";
 import CommunityCountryPreview from "~/components/community/CommunityCountryPreview.vue";
@@ -101,7 +101,7 @@ const appearances = computed<Record<string, MapCountryAppearance>>(() =>
 );
 const inWorldContext = computed<boolean>(() => selectedIso3.value === null);
 const flows = computed<CommunityFlow[]>(() =>
-  mode.value === "flows" ? worldFlows(statistics.value) : [],
+  mode.value === "flows" ? selectedFlows(selectedCountry.value) : [],
 );
 const hasTrending = computed<boolean>(() =>
   statistics.value.some((item) => item.trending),
@@ -265,9 +265,6 @@ function setHoveredCountry(
         <p v-if="selectedCity" class="community-empty" role="status">
           Ville canonique selectionnee : {{ selectedCity.name }} ({{ selectedCity.slug }})
         </p>
-        <p v-if="mode === 'flows'" class="community-empty" role="status">
-          Les flux communautaires ne sont pas affiches sur cette carte pour le moment.
-        </p>
         <CommunityCountryPreview
           v-if="hoveredCountry"
           class="country-preview-position"
@@ -278,14 +275,24 @@ function setHoveredCountry(
         />
       </div>
     </div>
+    <section
+      v-if="mode === 'flows' && selectedCountry && flows.length"
+      class="mt-4"
+      aria-labelledby="community-origins-title"
+    >
+      <h3 id="community-origins-title">Origines des voyageurs vers {{ selectedCountry.country.name }}</h3>
+      <ul class="pl-5">
+        <li v-for="origin in selectedCountry.topOrigins" :key="origin.country.id">
+          {{ origin.country.name }} : {{ origin.travelers }}
+          {{ origin.travelers === 1 ? "voyageur" : "voyageurs" }}
+        </li>
+      </ul>
+    </section>
     <CityPlaceExploration :city="selectedCity" class="community-city-places" />
     <slot name="atlas" />
     <p class="mobile-map-note">
       Faites glisser la carte ou utilisez la recherche pour choisir un
-      pays.<span v-if="mode === 'flows'">
-        Les trois premiers flux sont tracés ; toutes les origines disponibles
-        figurent ci-dessous.</span
-      >
+      pays.
     </p>
     <VTooltip location="top">
       <template #activator="{ props: tooltipProps }">

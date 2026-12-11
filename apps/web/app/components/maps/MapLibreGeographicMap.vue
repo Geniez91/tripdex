@@ -208,7 +208,7 @@ function focusWorldCountry(countryId: string): void {
   const country = props.countries.find((item) => item.id === countryId);
   const feature = country && props.world.features.find((item) => item.properties.iso3 === country.iso3);
   if (!feature || !map) return;
-  map.flyTo({ center: feature.properties.label, zoom: map.getZoom(), essential: true });
+  map.flyTo({ center: feature.properties.label, zoom: map.getZoom() });
 }
 
 function focusCountry(countryId: string | null): void {

@@ -136,27 +136,24 @@ function onCreated(trip: CreatedTrip): void {
           :revision="communityRevision"
         />
         <div class="map-footer">
-          <template>
-            <span class="footer-symbol" aria-hidden="true"
-              ><VIcon icon="mdi-map-marker-outline" size="22"
-            /></span>
-            <div>
-              <strong>Une destination. Le début d’une histoire.</strong>
-              <p>
-                Sélectionnez un pays sur la carte, puis gardez une trace de vos
-                voyages dans votre carnet.
-              </p>
-            </div>
-            <button
-              type="button"
-              class="explorer-log-link"
-              @click="logDialog = true"
-            >
-              Logger un voyage
-              <VIcon icon="mdi-arrow-down" size="16" aria-hidden="true"
-            />
-            </button>
-          </template>
+          <span class="footer-symbol" aria-hidden="true">
+            <VIcon icon="mdi-map-marker-outline" size="22" />
+          </span>
+          <div>
+            <strong>Une destination. Le début d’une histoire.</strong>
+            <p>
+              Sélectionnez un pays sur la carte, puis gardez une trace de vos
+              voyages dans votre carnet.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="explorer-log-link"
+            @click="logDialog = true"
+          >
+            Logger un voyage
+            <VIcon icon="mdi-arrow-down" size="16" aria-hidden="true" />
+          </button>
         </div>
       </section>
       <ClientOnly><CommunityActivityFeed :key="auth.sessionVersion.value" :revision="communityRevision" /></ClientOnly>

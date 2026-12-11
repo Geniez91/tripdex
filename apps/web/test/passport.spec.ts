@@ -1,16 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./browser-api-fixtures";
+import { communityCountries as countries } from "./community-fixtures";
 
 // Isolated browser fixtures, never persisted in TripDex or sent to a live API.
-const countries = JSON.parse(
-  readFileSync(
-    new URL("../../api/src/prisma/data/countries.json", import.meta.url),
-    "utf8",
-  ),
-).map((country: { iso2: string }) => ({
-  ...country,
-  id: `fixture-${country.iso2}`,
-}));
 const profile = {
   id: "passport-test",
   username: "validation_passport",
@@ -145,7 +137,7 @@ for (const count of [0, 1, 7]) {
         await page.emulateMedia({ reducedMotion: "no-preference" });
       }
       await page.screenshot({
-        path: `../../artifacts/passport-${count}-${width}.png`,
+        path: test.info().outputPath(`passport-${count}-${width}.png`),
         fullPage: true,
       });
     });
@@ -224,7 +216,7 @@ test("shared stamp remains coherent in journal and trip detail; revisits stay se
     await expect(page.locator(".revisit-stamp")).toHaveCount(1);
     await expect(page.locator(".travel-stamp")).toContainText("2026");
     await page.screenshot({
-      path: `../../artifacts/passport-journal-${width}.png`,
+      path: test.info().outputPath(`passport-journal-${width}.png`),
       fullPage: true,
     });
     await page.goto("/trips/passport-trip");
@@ -239,7 +231,7 @@ test("shared stamp remains coherent in journal and trip detail; revisits stay se
       ),
     ).toBe(true);
     await page.screenshot({
-      path: `../../artifacts/passport-detail-${width}.png`,
+      path: test.info().outputPath(`passport-detail-${width}.png`),
       fullPage: true,
     });
   }
@@ -380,7 +372,18 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/\/map$/);
     await openProfile(page);
     await expect(page.getByRole("heading", { name: "@validation_passport" })).toBeVisible();
-    await expect(profileNav.locator("a [aria-hidden=true]")).toHaveCount(3);
+    const destinations = [
+      ["Aperçu", "/profile"],
+      ["Favoris", "/profile/favorites"],
+      ["À faire", "/profile/want-to-go"],
+      ["Activité", "/profile/activity"],
+      ["Relations", "/profile/connections"],
+    ] as const;
+    await expect(profileNav.getByRole("link")).toHaveCount(destinations.length);
+    for (const [label, path] of destinations) {
+      await expect(profileNav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", path);
+    }
+    await expect(profileNav.getByRole("link", { name: "Aperçu" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByText("@validation_passport")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Pays de résidence" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Se déconnecter" })).toBeVisible();
@@ -403,11 +406,13 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: test.info().outputPath("overview.png") });
 
     await profileNav.getByRole("link", { name: "Favoris" }).click();
+    await expect(profileNav.getByRole("link", { name: "Favoris" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("button", { name: "Mon compte et mes raccourcis" })).toHaveAttribute("aria-current", "location");
     await page.getByRole("link", { name: /Villes/ }).click();
     await expect(page.getByText("Orlando", { exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("favorites.png") });
     await profileNav.getByRole("link", { name: "À faire" }).click();
+    await expect(profileNav.getByRole("link", { name: "À faire" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Villes" })).toHaveCount(0);
     await page.getByRole("link", { name: /Lieux/ }).click();
     await expect(page).toHaveURL(/\/profile\/want-to-go\?category=places$/);
@@ -446,6 +451,22 @@ for (const width of [1440, 390]) {
     await expect(dialog).toBeHidden();
     await nav.getByRole("link", { name: "Logger un voyage" }).click();
     await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Fermer" }).click();
+
+    await page.route("**/test-api/me/activity?*", route => route.fulfill({ json: { items: [], nextOffset: null } }));
+    await page.route("**/test-api/me/relationships", route => route.fulfill({ json: { incoming: [], outgoing: [], friends: [] } }));
+    await page.route("**/test-api/me/blocks", route => route.fulfill({ json: [] }));
+    await page.route("**/test-api/me/profile-visibility", route => route.fulfill({ json: { profileVisibility: "PRIVATE" } }));
+    // Logger un voyage opened its dialog on Explorer, outside the profile shell.
+    await openProfile(page);
+    await expect(page).toHaveURL(new URL("/profile", page.url()).href);
+    for (const [label, path] of destinations.slice(3)) {
+      const link = profileNav.getByRole("link", { name: label, exact: true });
+      await link.click();
+      await expect(page).toHaveURL(new URL(path, page.url()).href);
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(profileNav.locator('a[aria-current="page"]')).toHaveCount(1);
+    }
   });
 }
 
@@ -596,7 +617,27 @@ for (const width of [1440, 390]) {
       const before = preferenceReads;
       await trigger.click();
       await expect(page.locator(".account-menu")).toBeVisible();
-      await page.getByRole("heading", { level: 1 }).click();
+      const outside = await page.locator(".account-menu").evaluate(menu => {
+        const bounds = menu.getBoundingClientRect();
+        for (const y of [0.6, 0.75, 0.86]) {
+          for (const x of [0.08, 0.5, 0.92]) {
+            const point = { x: Math.round(innerWidth * x), y: Math.round(innerHeight * y) };
+            const target = document.elementFromPoint(point.x, point.y);
+            if (
+              point.x >= bounds.left && point.x <= bounds.right &&
+              point.y >= bounds.top && point.y <= bounds.bottom
+            ) continue;
+            if (target?.closest("#page-content") &&
+                !target.closest("a, button, input, select, textarea, canvas, svg, [role=button], [role=link], .v-overlay-container")) {
+              return point;
+            }
+          }
+        }
+        return null;
+      });
+      if (!outside) throw new Error("No non-interactive point outside the account menu");
+      await page.mouse.click(outside.x, outside.y);
+      await expect(page).toHaveURL(new URL(path, page.url()).href);
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
       await expect(page.locator(".account-menu")).toBeHidden();
       expect(preferenceReads).toBe(before);
@@ -797,11 +838,35 @@ for (const width of [1440,390]) {
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({path:info.outputPath('comparison.png'),fullPage:true});
-    await page.route('**/test-api/countries', route => route.fulfill({status:503,json:{}}));
-    await summary.click();
-    await summary.click();
-    await expect(comparison.getByText('Catalogue des pays indisponible.')).toBeVisible();
-    await expect(comparison.getByRole('heading',{name:'Nos collections'})).toBeVisible();
+  });
+
+  test(`comparison keeps collections available when the country catalogue returns 503 at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    const catalogue = (url: URL) => url.pathname === "/test-api/countries";
+    await page.route(catalogue, route => route.fulfill({
+      status: 503,
+      json: { message: "Country catalogue fixture unavailable" },
+    }));
+    await page.route("**/test-api/profiles/camille?*", route => route.fulfill({ json: {
+      username: "camille", relationship: "none", trips: [], nextOffset: null,
+    } }));
+    const bucket = { common: { count: 0, items: [] }, mine: { count: 0, items: [] }, theirs: { count: 0, items: [] } };
+    await page.route("**/test-api/profiles/camille/comparison", route => route.fulfill({ json: {
+      images: {},
+      collections: [{ slug: "parks", name: "Parcs", total: 9, mine: 0, theirs: 1 }],
+      countries: bucket, cities: bucket, places: bucket,
+    } }));
+    const [response] = await Promise.all([
+      page.waitForResponse(response => catalogue(new URL(response.url()))),
+      page.goto("/u/camille"),
+    ]);
+    expect(response.status()).toBe(503);
+    await page.getByText("Comparer nos explorations", { exact: true }).click();
+    const comparison = page.getByRole("region", { name: "Comparer nos explorations" });
+    await expect(comparison.getByText("Catalogue des pays indisponible.")).toBeVisible();
+    await expect(comparison.getByRole("heading", { name: "Nos collections" })).toBeVisible();
+    await expect(comparison.getByRole("heading", { name: "Parcs" })).toBeVisible();
   });
   });
 }
@@ -810,7 +875,8 @@ for (const width of [1440,390]) {
   test(`activity timeline and authorized friend trip at ${width}px`,async({page},info)=>{
     await setup(page);
     await page.setViewportSize({width,height:900});
-    const entry={id:'trip-one',kind:'TRIP_STARTED',date:'2026-05-01T00:00:00Z',title:'Carnet de Kyoto'};
+    const entry={id:'trip-one',kind:'TRIP_STARTED',date:'2026-05-01T00:00:00Z',title:'Carnet de Kyoto',
+      username:null,avatarUrl:null,endDate:null,coverUrl:null,rating:null,review:null,mine:false};
     const friend={...entry,username:'camille',endDate:'2026-05-04',coverUrl:'/country-flags/jp.svg',rating:4,review:'Les jardins de Kyoto.'};
     await page.route('**/test-api/me/activity?*',route=>route.fulfill({json:{items:[entry,{...entry,kind:'ACHIEVEMENT_UNLOCKED',id:'first',title:'Premier voyage'},{...entry,kind:'COLLECTION_COMPLETED',id:'v1',title:'Disney Parks · 12 lieux'}],nextOffset:null}}));
     let featuredOnly=false;
@@ -886,7 +952,7 @@ for (const width of [1440,390]) {
 }
 
 for (const width of [1440, 390]) {
-  test(`friend inspiration at ${width}px`, async ({page}, info) => {
+  test(`friend inspiration at ${width}px`, async ({page}) => {
     await setup(page);
     await page.setViewportSize({width,height:900});
     const trip = {id:'trip-one',title:'Carnet de Kyoto',username:'camille',date:'2026-05-02',endDate:null,coverUrl:null};
@@ -919,13 +985,11 @@ for (const width of [1440, 390]) {
     await expect(section.getByText('Kyoto')).toBeVisible();
     await expect(section.getByRole('link',{name:'Voir le pays'})).toHaveAttribute('href','/countries/japan');
     await expect(section.locator('.country-media img')).toBeVisible();
-    await section.screenshot({path:info.outputPath('cities.png')});
     await expect(section.getByRole('button',{name:'À faire'})).toHaveCount(0);
     await section.getByRole('button',{name:'Lieux',exact:true}).click();
     await expect(section.getByText('Temple')).toBeVisible();
     await expect(section.locator('.country-media .mdi-map-marker')).toBeVisible();
     await expect(section.getByRole('link',{name:'Voir le pays'})).toHaveAttribute('href','/countries/japan');
-    await section.screenshot({path:info.outputPath('places.png')});
     await section.getByRole('button',{name:'Pays',exact:true}).click();
     const japan = section.getByRole('article').filter({hasText:'Japon'});
     await expect(japan.getByText('Visité par 3 amis')).toBeVisible();
@@ -944,11 +1008,11 @@ for (const width of [1440, 390]) {
     await expect(source).toHaveAttribute('href','/community/trips/trip-one');
     await section.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}));
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.screenshot({path:info.outputPath('inspiration.png')});
     await source.click();
     await expect(page.getByRole('heading',{name:trip.title})).toBeVisible();
     await page.goBack();
-    await section.getByRole('link',{name:'Japon'}).click();
+    await expect(page).toHaveURL(new URL('/', page.url()).href);
+    await japan.getByRole('link',{name:'Japon',exact:true}).click();
     await expect(page).toHaveURL(/\/countries\/japan$/);
   });
 }
