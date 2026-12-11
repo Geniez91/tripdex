@@ -20,12 +20,22 @@ export const maintenanceCommands = Object.freeze({
   'upgrade-fixtures': 2, 'progression-fixtures': 2,
   'upgrade-migrations-preview': 3, 'upgrade-migrate': 4,
   'qualify-postinit': 3, 'seed-catalogs': 3,
+  'fresh-integration': 3,
 });
+
+export const integrationSuites = Object.freeze([
+  'users', 'database', 'places', 'place-materialization', 'city-photos',
+  'community', 'community-activity', 'community-country-explorer',
+  'privacy', 'preferences', 'relationships', 'traveler-profile',
+  'traveler-discovery', 'inspiration', 'travel-activity', 'photo-contests',
+  'weekly-photo-contest', 'catalogs', 'sql-roles',
+]);
 
 export function maintenanceCommand(args) {
   const [command, ...parameters] = args;
   requireSafe(Object.hasOwn(maintenanceCommands, command) && parameters.length === maintenanceCommands[command], 'MAINTENANCE_COMMAND_REJECTED');
   if (['qualify-postinit', 'seed-catalogs'].includes(command)) requireSafe(config.databases.includes(parameters[0]), 'DATABASE_REJECTED');
+  if (command === 'fresh-integration') requireSafe(integrationSuites.includes(parameters[2]), 'INTEGRATION_SUITE_REJECTED');
   if (command.startsWith('upgrade-migration') || command === 'upgrade-migrate')
     requireSafe(['foundation', 'progression'].includes(parameters[2]), 'MIGRATION_PHASE_REJECTED');
   if (['fresh-init', 'upgrade-init', 'upgrade-migrate'].includes(command))

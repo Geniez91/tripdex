@@ -1,7 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { fork } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { requireSafe, workerFailure } from './guard.mjs';
 import { cliArguments, digest, hashes, maintenanceCommand, maintenanceTarget, migratorUrl, operationTarget, validateReceipt } from './maintenance-plan.mjs';
 import { buildSeedStage, sourceFingerprint } from './maintenance-stage.mjs';
@@ -43,7 +44,7 @@ async function preflight(client, payload) {
     }
     if (command === 'upgrade-fixtures') requireSafe(origin === hashes.legacy, 'MIGRATION_MARKER_REJECTED');
     if (command === 'progression-fixtures') requireSafe(origin === hashes.foundation, 'MIGRATION_MARKER_REJECTED');
-    if (['qualify-postinit', 'seed-catalogs'].includes(command)) requireSafe(origin === hashes.current, 'MIGRATION_MARKER_REJECTED');
+    if (['qualify-postinit', 'seed-catalogs', 'fresh-integration'].includes(command)) requireSafe(origin === hashes.current, 'MIGRATION_MARKER_REJECTED');
     await client.query('COMMIT');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   const destination = phase ? hashes[phase === 'foundation' ? 'foundation' : 'current'] : command.startsWith('upgrade-') ? hashes.legacy : hashes.current;
@@ -55,6 +56,113 @@ async function preflight(client, payload) {
     validateReceipt(receipt, receiptContent, payload.approval);
   }
   return { origin, destination, receiptContent };
+}
+
+async function integrationChecks(admin, owner, payload, url, secrets) {
+  const { suite, workspace, stage } = payload;
+  if (suite === 'catalogs') {
+    const { rows: [counts] } = await owner.query(`SELECT
+      (SELECT count(*)::int FROM public.country) AS countries,
+      (SELECT count(*)::int FROM public.city) AS cities,
+      (SELECT count(*)::int FROM public."collectionMember" m JOIN public.collection c ON c.id=m."collectionId") AS members`);
+    requireSafe(counts.countries === 249 && counts.cities === 11610 && counts.members === 21, 'INTEGRATION_CATALOG_MISMATCH');
+    return counts;
+  }
+  if (suite === 'sql-roles') {
+    const schema = await (await import('./lot5c-data.mjs')).verifyCurrentSchema(owner);
+    const { rows: tables } = await admin.query(`SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relrowsecurity AND c.relkind='r'`);
+    let denied = 0;
+    for (const role of ['anon', 'authenticated']) {
+      for (const { name } of tables) {
+        await admin.query('BEGIN');
+        try {
+          await admin.query(`SET LOCAL ROLE ${role}`);
+          const relation = '"' + name.replaceAll('"', '""') + '"';
+          await expectSqlDenied(admin, `SELECT * FROM public.${relation} LIMIT 0`);
+          denied++;
+        } finally { await admin.query('ROLLBACK'); }
+      }
+    }
+    let preferenceWriteDenials = 0;
+    for (const role of ['anon', 'authenticated']) {
+      for (const [table, column] of [['userCountryPreference', 'countryId'], ['userCityPreference', 'cityId'], ['userPlacePreference', 'placeId']]) {
+        const relation = `public."${table}"`;
+        for (const statement of [
+          `INSERT INTO ${relation} ("userId","${column}",favorite,"wantToGo") VALUES (NULL,NULL,true,false)`,
+          `UPDATE ${relation} SET favorite=true`, `DELETE FROM ${relation}`,
+        ]) {
+          await admin.query('BEGIN');
+          try {
+            await admin.query(`SET LOCAL ROLE ${role}`);
+            await expectSqlDenied(admin, 'EXPLAIN ' + statement);
+            preferenceWriteDenials++;
+          } finally { await admin.query('ROLLBACK'); }
+        }
+      }
+    }
+    return { denied, preferenceWriteDenials, schema };
+  }
+  const preload = pathToFileURL(join(workspace, 'infra/td2-postgres/integration-loopback.mjs')).href;
+  const args = ['--import', preload, '--test', '--test-reporter=tap'];
+  // The other privacy test includes migration SQL and an admin SET ROLE; it belongs to different checks.
+  if (suite === 'privacy') args.push('--test-name-pattern=^real public projections');
+  if (suite === 'preferences') args.push('--test-name-pattern=^personal preferences');
+  args.push(join(workspace, 'apps/api/test', suite + '.integration.mjs'));
+  const cleanup = await prepareIntegrationFixture(owner, suite, workspace);
+  let success = true;
+  try { await runClosedNode(workspace, stage, args, process.env, url, secrets, 'integration'); }
+  catch (error) {
+    // An interrupted process may still own a session: retain its lock and fixture.
+    if (error.message !== 'MAINTENANCE_CLI_FAILED') throw error;
+    success = false;
+  }
+  await cleanup?.();
+  const output = await readFile(join(stage, 'integration.out'), 'utf8');
+  const counts = Object.fromEntries([...output.matchAll(/^# (tests|pass|fail|skipped|cancelled|todo) (\d+)\r?$/gm)]
+    .map(([, name, count]) => [name, Number(count)]));
+  return { suite, success, counts, log: join(stage, 'integration.out') };
+}
+
+async function prepareIntegrationFixture(client, suite, workspace) {
+  if (!['database', 'city-photos'].includes(suite)) return;
+  const id = randomUUID();
+  const user = suite === 'database'
+    ? (await import(pathToFileURL(join(workspace, 'apps/api/dist/current-user/development-user.js')).href)).DEVELOPMENT_USER
+    : { id, email: `${id}@example.invalid`, username: `td2-${id}` };
+  const tripId = suite === 'city-photos' ? randomUUID() : null;
+  await client.query('BEGIN');
+  try {
+    await client.query(`INSERT INTO public."user" (id,email,username,"updatedAt") VALUES ($1,$2,$3,now())`,
+      [user.id, user.email, user.username]);
+    if (tripId) {
+      const { rows: [city] } = await client.query(`SELECT id FROM public.city WHERE "wikidataId" IS NOT NULL ORDER BY id LIMIT 1`);
+      requireSafe(city, 'INTEGRATION_CITY_FIXTURE_PREREQUISITE');
+      await client.query(`INSERT INTO public.trip (id,"userId",title,"startDate","updatedAt")
+        VALUES ($1,$2,'TD-2 synthetic city visit','2020-01-01T00:00:00Z',now())`, [tripId, user.id]);
+      await client.query(`INSERT INTO public."tripCity" ("tripId","cityId") VALUES ($1,$2)`, [tripId, city.id]);
+    }
+    await client.query('COMMIT');
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  return async () => {
+    await client.query('BEGIN');
+    try {
+      if (tripId) {
+        await client.query(`DELETE FROM public."tripCity" WHERE "tripId"=$1`, [tripId]);
+        await client.query(`DELETE FROM public.trip WHERE id=$1 AND "userId"=$2`, [tripId, user.id]);
+      }
+      const deleted = await client.query(`DELETE FROM public."user" WHERE id=$1 AND email=$2 AND username=$3`,
+        [user.id, user.email, user.username]);
+      requireSafe(deleted.rowCount === 1, 'MAINTENANCE_CLEANUP_REQUIRED');
+      await client.query('COMMIT');
+    } catch { await client.query('ROLLBACK'); requireSafe(false, 'MAINTENANCE_CLEANUP_REQUIRED'); }
+  };
+}
+
+async function expectSqlDenied(client, statement) {
+  try { await client.query(statement); }
+  catch (error) { if (error.code === '42501') return; throw error; }
+  requireSafe(false, 'INTEGRATION_SQL_ACCESS_GRANTED');
 }
 
 async function migrationHistory(client, stage) {
@@ -114,7 +222,8 @@ async function execute(payload) {
   const parameters = ['qualify-postinit', 'seed-catalogs'].includes(command) ? [database, 'runtime-file', 'admin-file'] :
     ['upgrade-migrate', 'upgrade-migrations-preview'].includes(command) ? ['runtime-file', 'admin-file', phase,
       ...(command === 'upgrade-migrate' ? [payload.approval] : [])] :
-      ['runtime-file', 'admin-file', ...(['fresh-init', 'upgrade-init'].includes(command) ? [payload.approval] : [])];
+      ['runtime-file', 'admin-file', ...(command === 'fresh-integration' ? [payload.suite] :
+        ['fresh-init', 'upgrade-init'].includes(command) ? [payload.approval] : [])];
   maintenanceCommand([command, ...parameters]);
   requireSafe(operationTarget(command, parameters) === database && !['artifacts-check'].includes(command), 'MAINTENANCE_COMMAND_REJECTED');
   requireSafe(relative(resolve(workspace, 'artifacts/td2-postgres'), local) === '' &&
@@ -186,6 +295,10 @@ async function execute(payload) {
       requireSafe(await marker(owner) === destination, 'MIGRATION_MARKER_REJECTED');
       if (!phase || phase === 'progression') await runPrisma('verify', 'verify');
       result = { origin, destination, applied: true };
+    } else if (command === 'fresh-integration') {
+      result = await integrationChecks(admin, owner, payload, migrationUrl, secrets);
+      const after = await preflight(admin, payload);
+      result.fixtureIntegrity = after.receiptContent.stateFingerprint === receiptContent.stateFingerprint;
     } else {
       const data = await import('./lot5c-data.mjs');
       if (command === 'upgrade-fixtures') {
