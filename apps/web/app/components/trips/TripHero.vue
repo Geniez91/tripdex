@@ -242,6 +242,17 @@ const stampCountry = computed(() => {
     padding: 16px;
     gap: 40px;
   }
+  .trip-hero:not(.has-cover) {
+    gap: 20px;
+  }
+  .trip-hero:not(.has-cover) .trip-hero-media {
+    position: static;
+    z-index: auto;
+  }
+  .trip-hero-fallback {
+    height: auto;
+    padding-top: 0;
+  }
   .trip-hero-actions {
     align-items: flex-start;
     flex-wrap: wrap;
