@@ -1,0 +1,110 @@
+name: tripdex-td2-auth-storage
+x-defaults: &defaults
+  pull_policy: never
+  platform: linux/amd64
+  restart: "no"
+  security_opt: [no-new-privileges:true]
+  networks: [lab]
+services:
+  db:
+    <<: *defaults
+    image: supabase/postgres@sha256:5a4314708484bec672de2c09653a5c01fb1c84a998564ac231b0325e2238ed5b
+    environment:
+      POSTGRES_PASSWORD: ${TD2_DB_PASSWORD:?local only}
+      POSTGRES_DB: postgres
+      POSTGRES_HOST: /var/run/postgresql
+      POSTGRES_PORT: "5432"
+      PGPORT: "5432"
+      TD2_AUTH_DB_PASSWORD: ${TD2_AUTH_DB_PASSWORD:?local only}
+      TD2_STORAGE_DB_PASSWORD: ${TD2_STORAGE_DB_PASSWORD:?local only}
+      TD2_REST_DB_PASSWORD: ${TD2_REST_DB_PASSWORD:?local only}
+      TD2_APP_DB_PASSWORD: ${TD2_APP_DB_PASSWORD:?local only}
+    volumes: [database:/var/lib/postgresql/data]
+  auth:
+    <<: *defaults
+    image: supabase/gotrue@sha256:142266ae24accd46cc211d17dae89efa763c0e954f10cb43ca5a31f3c91d30cc
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      API_EXTERNAL_URL: http://gateway:8000/auth/v1
+      GOTRUE_SITE_URL: http://localhost:3000
+      GOTRUE_URI_ALLOW_LIST: http://localhost:3000/auth/callback
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${TD2_AUTH_DB_PASSWORD:?local only}@db:5432/postgres
+      GOTRUE_JWT_SECRET: ${TD2_JWT_SECRET:?local only}
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ISSUER: http://gateway:8000/auth/v1
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+  rest:
+    <<: *defaults
+    image: postgrest/postgrest@sha256:c847127074bd26e1b8d3f7c0e6e01e5346f4b85dd34f5d699fd230af960827c0
+    environment:
+      PGRST_DB_URI: postgres://td2_rest:${TD2_REST_DB_PASSWORD:?local only}@db:5432/postgres
+      PGRST_DB_SCHEMAS: storage
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${TD2_JWT_SECRET:?local only}
+  storage:
+    <<: *defaults
+    image: supabase/storage-api@sha256:57bb8e5ac1da1b4f2517dfafbcaa312a12cc6c8a4ccfead026252e98424202be
+    environment:
+      ANON_KEY: ${TD2_ANON_KEY:?local only}
+      SERVICE_KEY: ${TD2_SERVICE_KEY:?local only}
+      PGRST_JWT_SECRET: ${TD2_JWT_SECRET:?local only}
+      AUTH_JWT_SECRET: ${TD2_JWT_SECRET:?local only}
+      STORAGE_PUBLIC_URL: http://gateway:8000
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+      DATABASE_URL: postgres://supabase_storage_admin:${TD2_STORAGE_DB_PASSWORD:?local only}@db:5432/postgres
+      FILE_SIZE_LIMIT: "5242880"
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: tripdex-td2-auth-storage
+      REGION: local
+      GLOBAL_S3_BUCKET: local
+    volumes: [objects:/var/lib/storage]
+  gateway:
+    <<: *defaults
+    image: nginx@sha256:e34b30a4e3653605a212b827a52133b54fb40b187547e5899ecd5f0cbe5f9e90
+    volumes:
+      - ./gateway.conf:/etc/nginx/conf.d/default.conf:ro
+  runner:
+    <<: *defaults
+    image: mcr.microsoft.com/playwright@sha256:bc6ab0d6d44ff4826e4cb8c1e6d801e185bfc42bb0753f8e2a30efc70db054c7
+    command: ["node", "-e", "setInterval(() => {}, 60000)"]
+    init: true
+    working_dir: /suite
+    shm_size: 1gb
+    volumes:
+      - runner-suite:/suite:ro
+      - ./probe.mjs:/probe.mjs:ro
+      - ./runner-check.mjs:/runner-check.mjs:ro
+    environment:
+      NUXT_TELEMETRY_DISABLED: "1"
+      SUPABASE_URL: http://gateway:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${TD2_SERVICE_KEY:?local only}
+      NUXT_PUBLIC_SUPABASE_URL: http://gateway:8000
+      NUXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${TD2_ANON_KEY:?local only}
+      NUXT_PUBLIC_API_BASE: http://localhost:3001
+      DATABASE_URL: postgres://td2_auth_app_runtime:${TD2_APP_DB_PASSWORD:?local only}@db:5432/tripdex_auth_storage
+  witness:
+    <<: *defaults
+    image: mcr.microsoft.com/playwright@sha256:bc6ab0d6d44ff4826e4cb8c1e6d801e185bfc42bb0753f8e2a30efc70db054c7
+    networks: [witness]
+    command: ["node", "-e", "require('node:http').createServer((_q,r)=>r.end('td2-witness')).listen(8080,'0.0.0.0')"]
+volumes:
+  database:
+  objects:
+  runner-suite:
+    external: true
+    name: tripdex-td2-auth-storage_runner-suite
+networks:
+  lab:
+    internal: true
+    enable_ipv6: false
+  witness:
+    internal: true
+    enable_ipv6: false
