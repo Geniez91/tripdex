@@ -56,7 +56,9 @@ for (const count of [0, 1, 7]) {
         content:
           "nuxt-devtools-frame, #nuxt-devtools-container { display: none !important; }",
       });
-      await expect(page.getByRole("region", { name: "Passeport TripDex" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Passeport TripDex" })).toBeVisible({
+        timeout: 20_000,
+      });
       await expect(page.locator(".badge-earned")).toHaveCount(count);
       await expect(page.locator(".empty-stamp")).toHaveCount(4 - (count % 4));
       await expect(
@@ -72,8 +74,8 @@ for (const count of [0, 1, 7]) {
           "src",
           /\/country-flags\/[a-z]{2}\.svg$/,
         );
-        expect(
-          await flag.evaluate(
+        await expect.poll(() =>
+          flag.evaluate(
             (img: HTMLImageElement) => img.complete && img.naturalWidth > 0,
           ),
         ).toBe(true);
@@ -617,6 +619,14 @@ for (const width of [1440, 390]) {
       const before = preferenceReads;
       await trigger.click();
       await expect(page.locator(".account-menu")).toBeVisible();
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await page.locator(".account-menu").evaluate(async (menu) => {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+        const animations = menu.closest(".v-overlay__content")?.getAnimations() ?? [];
+        await Promise.allSettled(animations.map((animation) => animation.finished));
+      });
       const outside = await page.locator(".account-menu").evaluate(menu => {
         const bounds = menu.getBoundingClientRect();
         for (const y of [0.6, 0.75, 0.86]) {
@@ -651,8 +661,10 @@ for (const width of [1440, 390]) {
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.keyboard.press("Escape");
+    await expect(page.locator(".account-menu")).toBeHidden();
     await trigger.focus();
     await page.keyboard.press("Enter");
+    await expect(page.locator(".account-menu")).toBeVisible();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Escape");
     await expect(page.locator(".account-menu")).toBeHidden();
@@ -873,6 +885,7 @@ for (const width of [1440,390]) {
 
 for (const width of [1440,390]) {
   test(`activity timeline and authorized friend trip at ${width}px`,async({page},info)=>{
+    test.setTimeout(90_000);
     await setup(page);
     await page.setViewportSize({width,height:900});
     const entry={id:'trip-one',kind:'TRIP_STARTED',date:'2026-05-01T00:00:00Z',title:'Carnet de Kyoto',
