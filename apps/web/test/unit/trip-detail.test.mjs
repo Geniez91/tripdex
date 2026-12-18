@@ -26,15 +26,38 @@ const trip = {
     { id: "tokyo", name: "Tokyo", countryId: "jp" },
     { id: "kyoto", name: "Kyoto", countryId: "jp" },
   ],
+  places: [
+    {
+      id: "place-a",
+      countryId: "jp",
+      cityId: null,
+      name: "Sensō-ji",
+      latitude: 35.7148,
+      longitude: 139.7967,
+    },
+    {
+      id: "place-b",
+      countryId: "jp",
+      cityId: "tokyo",
+      name: "Tokyo National Museum",
+      latitude: 35.7188,
+      longitude: 139.7765,
+    },
+  ],
   rating: 4,
   review: "Un souvenir réel",
   coverUrl: "https://example.test/cover.jpg",
   coverStoragePath: "cover",
   containsRevisit: false,
 };
-function load(path, data = trip) {
+function load(path, data = trip, harness = {}) {
+  const dates = loadDateUtility();
+  const now = new Date("2026-03-29T23:59:59.999Z");
   const filename = new URL("../../app/" + path, import.meta.url);
-  const { descriptor } = parse(readFileSync(filename, "utf8"));
+  const source = readFileSync(filename, "utf8");
+  const { descriptor } = parse(harness.expose
+    ? source.replace("</script>", "defineExpose({ openCityAddition, selectCityCountry, cityCountryId, cityId, availableCities, confirmCityAddition, cityDialog, cityError, addingCity, selectedPlaceId, confirmPlaceRemoval, handlePlaceAdded, changeCover });</script>")
+    : source);
   const compiled = compileScript(descriptor, {
     id: path,
     inlineTemplate: true,
@@ -52,7 +75,7 @@ function load(path, data = trip) {
       exports: module.exports,
       require: (id) =>
         id === "~/utils/dates"
-          ? loadDateUtility()
+          ? { ...dates, hasTripStarted: (startDate) => dates.hasTripStarted(startDate, now) }
           : id.endsWith(".json")
             ? { default: require(id) }
             : id.startsWith("~/")
@@ -63,40 +86,56 @@ function load(path, data = trip) {
                 : id === "~/services/api/trips"
                   ? {
                       getTrip: async () => data,
-                      removeTripCover: async () => ({}),
+                      addTripCity: harness.addTripCity,
+                      addTripPlace: async () => ({ placeId: "place-a" }),
+                      removeTripPlace: harness.removeTripPlace ?? (async () => ({ placeId: "place-a" })),
+                      removeTripCover: harness.removeTripCover ?? (async () => ({})),
                       updateTripCover: async () => ({}),
                     }
-                  : { default: load(id.slice(2), data) }
+                  : id === "~/components/trips/AddTripPlaceDialog.vue"
+                    ? { default: harness.placeDialog ?? { template: "<div />" } }
+                    : { default: load(id.slice(2), data) }
               : require(id),
       ...Vue,
-      useRuntimeConfig: () => ({ app: { baseURL: "/" } }),
+      useRuntimeConfig: () => ({ app: { baseURL: "/" }, public: { apiBase: "" } }),
+      useCountryCities: harness.useCountryCities ?? (() => ({
+        cities: Vue.ref([]), loading: Vue.ref(false), failed: Vue.ref(false),
+      })),
       useRoute: () => ({ params: { id: data.id } }),
       useTripdexApi: () => ({}),
-      useTrips: () => ({ invalidate: () => {} }),
+      useTrips: harness.useTrips ?? (() => ({ invalidate: () => {} })),
+      useTravelFactsInvalidation: harness.useTravelFactsInvalidation ?? (() => ({ invalidate: () => {} })),
       useAsyncData: async () => ({
         data: Vue.ref(data),
         status: Vue.ref("success"),
         error: Vue.ref(null),
-        refresh: () => {},
+        refresh: harness.refresh ?? (() => {}),
       }),
     },
   );
-  return module.exports.default;
+  const component = module.exports.default;
+  if (harness.expose) {
+    const setup = component.setup;
+    component.setup = (props, context) => setup(props, { ...context, expose: harness.expose });
+  }
+  return component;
 }
-async function render(path, data = trip, props = { trip: data }) {
-  const app = Vue.createSSRApp(load(path, data), props);
-  for (const name of ["VSheet", "VCard", "VBtn", "NuxtLink"])
+async function render(path, data = trip, props = { trip: data }, harness = {}) {
+  const app = Vue.createSSRApp(load(path, data, harness), props);
+  for (const name of ["VSheet", "VCard", "VBtn", "NuxtLink", "VCardTitle", "VCardText", "VCardActions", "VAutocomplete", "VSelect"])
     app.component(name, {
       setup:
         (_, { slots }) =>
         () =>
           Vue.h("div", slots.default?.()),
     });
+  app.component("TripdexPreferenceActions", { render: () => null });
   app.component("VIcon", {
     props: ["icon"],
     setup: (props) => () => Vue.h("i", { "data-icon": props.icon }),
   });
   app.component("VDialog", { setup: () => () => null });
+  app.component("TripCover", load("components/TripCover.vue", data));
   app.component("CoverPicker", { setup: () => () => null });
   return renderToString(app);
 }
@@ -163,6 +202,52 @@ test("detail renders numbered real cities without images and memory with ISO2 fl
   assert.equal((cities.match(/class="city-number"/g) || []).length, 2);
   assert.ok(cities.includes("Tokyo") && cities.includes("Kyoto"));
   assert.ok(!cities.includes("<img") && !cities.includes("\u2192"));
+});
+test("detail renders unordered recorded Place names without coordinates or City identifiers", async () => {
+  // Arrange
+  const data = { ...trip };
+  // Act
+  const html = await render("pages/trips/[id].vue", data);
+  const places = html.slice(
+    html.indexOf('class="recorded-places"'),
+    html.indexOf('class="trip-memory"'),
+  );
+  // Assert
+  assert.ok(places.includes("Lieux enregistrés"));
+  assert.ok(places.includes("Sensō-ji"));
+  assert.ok(places.includes("Tokyo National Museum"));
+  assert.equal((places.match(/class="place-row"/g) || []).length, 2);
+  for (const value of ["35.7148", "139.7967", "cityId", "place-number"])
+    assert.ok(!places.includes(value), value);
+});
+test("detail renders a lazy Place thumbnail and a placeholder for a missing image", async () => {
+  const data = {
+    ...trip,
+    places: [
+      { ...trip.places[0], image: {
+        thumbnailUrl: "https://upload.wikimedia.org/thumb.jpg",
+        attributionUrl: "https://commons.wikimedia.org/wiki/File:Example.jpg",
+        attributionText: "Author - CC BY-SA 4.0",
+      } },
+      trip.places[1],
+    ],
+  };
+  const html = await render("pages/trips/[id].vue", data);
+  const places = html.slice(html.indexOf('class="recorded-places"'), html.indexOf('class="trip-memory"'));
+  assert.ok(places.includes('src="https://upload.wikimedia.org/thumb.jpg"'));
+  assert.ok(places.includes('loading="lazy"'));
+  assert.ok(places.includes("Author - CC BY-SA 4.0"));
+  assert.ok(places.includes("place-image-placeholder"));
+});
+test("detail keeps the Places section visible with a neutral empty state", async () => {
+  // Arrange
+  const data = { ...trip, places: [] };
+  // Act
+  const html = await render("pages/trips/[id].vue", data);
+  // Assert
+  assert.ok(html.includes("Lieux enregistrés"));
+  assert.ok(html.includes("Aucun lieu enregistré pour le moment."));
+  assert.ok(html.includes("Ajouter un lieu"));
 });
 test("blank memory is absent and missing ISO2 uses generic destination icon", async () => {
   // Arrange
@@ -272,4 +357,156 @@ test("cover dialog reuses the existing picker, FormData and mutation actions", (
     '@click="changeCover(true)"',
   ])
     assert.ok(source.includes(value), value);
+});
+
+test("Place removal stays in the Trip detail service boundary and waits for confirmation", () => {
+  // Arrange
+  const source = readFileSync(
+    new URL("../../app/pages/trips/[id].vue", import.meta.url),
+    "utf8",
+  );
+  // Act / Assert
+  for (const value of [
+    "removeTripPlace(api, trip.value.id, placeId)",
+    "@click=\"openPlaceRemoval(place.id)\"",
+    "@click=\"confirmPlaceRemoval\"",
+    "@click=\"closePlaceRemoval\"",
+    "place.id !== result.placeId",
+    "travelFacts.invalidate()",
+    "Retrait non confirmé.",
+  ])
+    assert.ok(source.includes(value), value);
+});
+
+test("Trip detail preserves a failed City selection, guards confirmation and updates the Trip used by Add Place", async () => {
+  const data = {
+    ...trip,
+    countries: [...trip.countries, { country: { id: "fr", name: "France" } }],
+    cities: [],
+  };
+  const city = trip.cities[0];
+  const outside = { ...city, id: "outside", countryId: "outside" };
+  const calls = [];
+  let state;
+  let placeTrip;
+  let complete;
+  let factInvalidations = 0;
+  await render("pages/trips/[id].vue", data, {}, {
+    expose: exposed => { state = exposed; },
+    useCountryCities: () => ({
+      cities: Vue.ref([city, outside]), loading: Vue.ref(false), failed: Vue.ref(false),
+    }),
+    addTripCity: async (_, tripId, cityId) => {
+      calls.push([tripId, cityId]);
+      if (calls.length === 1) throw new Error("unavailable");
+      return new Promise(resolve => { complete = () => resolve(city); });
+    },
+    useTravelFactsInvalidation: () => ({ invalidate: () => { factInvalidations++; } }),
+    placeDialog: {
+      props: ["trip"],
+      setup: props => { placeTrip = props.trip; return () => null; },
+    },
+  });
+
+  state.openCityAddition();
+  assert.equal(state.cityCountryId.value, null);
+  state.selectCityCountry("jp");
+  assert.deepEqual(state.availableCities.value.map(item => item.id), [city.id]);
+  state.cityId.value = city.id;
+  await state.confirmCityAddition();
+  assert.equal(state.cityDialog.value, true);
+  assert.match(state.cityError.value, /Ajout non confirm/);
+  assert.equal(factInvalidations, 0);
+  assert.equal(state.cityId.value, city.id);
+  assert.equal(placeTrip.cities.length, 0);
+
+  const pending = state.confirmCityAddition();
+  assert.equal(state.addingCity.value, true);
+  await state.confirmCityAddition();
+  complete();
+  await pending;
+  assert.deepEqual(calls, [[data.id, city.id], [data.id, city.id]]);
+  assert.equal(state.cityDialog.value, false);
+  assert.deepEqual(Array.from(placeTrip.cities, item => item.id), [city.id]);
+  assert.equal(state.availableCities.value.length, 0);
+  assert.equal(factInvalidations, 1);
+});
+
+test("Place additions and removals invalidate derived factual caches", async () => {
+  const data = { ...trip, places: [...trip.places] };
+  let state;
+  let factInvalidations = 0;
+  let detailRefreshes = 0;
+  await render("pages/trips/[id].vue", data, {}, {
+    expose: exposed => { state = exposed; },
+    useTravelFactsInvalidation: () => ({ invalidate: () => { factInvalidations++; } }),
+    refresh: async () => { detailRefreshes++; },
+  });
+
+  state.selectedPlaceId.value = "place-a";
+  await state.confirmPlaceRemoval();
+  assert.equal(factInvalidations, 1);
+
+  await state.handlePlaceAdded();
+  assert.equal(detailRefreshes, 1);
+  assert.equal(factInvalidations, 2);
+});
+
+test("a persisted Place invalidates facts before a suspended detail refresh completes", async () => {
+  let state;
+  let factInvalidations = 0;
+  let finishRefresh;
+  const suspendedRefresh = new Promise(resolve => { finishRefresh = resolve; });
+  await render("pages/trips/[id].vue", { ...trip }, {}, {
+    expose: exposed => { state = exposed; },
+    useTravelFactsInvalidation: () => ({ invalidate: () => { factInvalidations++; } }),
+    refresh: () => suspendedRefresh,
+  });
+
+  const handling = state.handlePlaceAdded();
+  assert.equal(factInvalidations, 1);
+  finishRefresh();
+  await handling;
+  assert.equal(factInvalidations, 1);
+});
+
+test("a failed detail refresh cannot undo the persisted Place invalidation", async () => {
+  let state;
+  let factInvalidations = 0;
+  await render("pages/trips/[id].vue", { ...trip }, {}, {
+    expose: exposed => { state = exposed; },
+    useTravelFactsInvalidation: () => ({ invalidate: () => { factInvalidations++; } }),
+    refresh: async () => { throw new Error("detail unavailable"); },
+  });
+
+  await assert.rejects(state.handlePlaceAdded(), /detail unavailable/);
+  assert.equal(factInvalidations, 1);
+});
+
+test("Journal and Trip detail keep future Trips visible without factual stamps", async () => {
+  for (const component of ["journal/JournalEntry", "trips/TripHero"]) {
+    for (const [startDate, isRevisit, expectedStamp] of [
+      ["2026-03-30T00:00:00.000Z", false, null],
+      ["2026-03-30", true, null],
+      ["2026-03-29", false, "travel-stamp"],
+      ["2026-03-29T00:00:00.000Z", true, "revisit-stamp"],
+      ["2026-03-28", false, "travel-stamp"],
+      ["2026-03-28", true, "revisit-stamp"],
+    ]) {
+      const data = {
+        ...trip,
+        startDate,
+        endDate: null,
+        coverUrl: null,
+        countries: [{ ...trip.countries[0], isRevisit }],
+      };
+      const html = await render("components/" + component + ".vue", data);
+      assert.ok(html.includes(data.title), component);
+      if (component === "journal/JournalEntry") assert.ok(html.includes("/trips/" + data.id));
+      assert.equal(html.includes('class="travel-stamp"'), expectedStamp === "travel-stamp");
+      assert.equal(html.includes('class="revisit-stamp"'), expectedStamp === "revisit-stamp");
+      assert.equal(html.includes("EXPLORÉ"), expectedStamp === "travel-stamp");
+      if (!expectedStamp) assert.ok(!html.includes("VOYAGE RETROUVÉ"));
+    }
+  }
 });

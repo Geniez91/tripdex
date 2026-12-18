@@ -17,14 +17,15 @@ defineProps<{ authenticated: boolean }>();
           Trip<span>Dex</span><span class="brand-dot">.</span>
         </NuxtLink>
         <TripdexAppNavigation />
-        <ClientOnly
-          ><div v-if="!authenticated" class="account-actions">
+        <ClientOnly>
+          <TripdexAccountQuickMenu v-if="authenticated" />
+          <div v-else class="account-actions">
             <VBtn to="/login" variant="text" size="small">Connexion</VBtn>
             <VBtn to="/register" color="primary" variant="outlined" size="small"
               >Inscription</VBtn
             >
-          </div></ClientOnly
-        >
+          </div>
+        </ClientOnly>
       </header>
       <div id="page-content" tabindex="-1" class="page-content">
         <slot />

@@ -19,6 +19,29 @@ const countriesChart = readApp(
 const daysChart = readApp("components/progression/TravelDaysChart.vue");
 const progressionType = readApp("types/interfaces/progression.ts");
 
+for (const [name, source, field, suffix] of [
+  ["countries", countriesChart, "visitedCountries", "pays explorés"],
+  ["travel days", daysChart, "travelDays", "jours"],
+]) {
+  test(`${name} tooltips omit missing values and preserve real zeroes`, () => {
+    const { descriptor } = parse(source);
+    const script = descriptor.scriptSetup.content.replace(/import[\s\S]*?from\s+["'][^"']+["'];|import\s+["'][^"']+["'];/g, "");
+    const chart = vm.runInNewContext(ts.transpileModule(`(() => { ${script}; return { chartData, chartOptions }; })()`, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText, {
+      ...Vue, Intl,
+      defineProps: () => ({ points: [{ year: 2026, [field]: 0 }] }),
+      useTheme: () => ({ current: Vue.ref({ colors: {} }) }),
+      countriesAxisMax: loadPresentationModule("timelineScale").countriesAxisMax,
+    });
+    const label = chart.chartOptions.value.plugins.tooltip.callbacks.label;
+    assert.equal(label({ parsed: { y: null } }), "");
+    assert.equal(label({ parsed: { y: 0 } }), `0 ${suffix}`);
+    assert.equal(label({ parsed: { y: 12 } }), `12 ${suffix}`);
+    assert.equal(chart.chartData.value.datasets[0].data[0], 0);
+  });
+}
+
 function loadPresentationModule(file) {
   const module = { exports: {} };
   vm.runInNewContext(
@@ -104,17 +127,10 @@ test("continent collection uses centered responsive rows and contained silhouett
   assert.deepEqual(Object.keys(continentVisuals), ["AF", "AS", "EU", "NA", "SA", "OC", "AN"]);
 });
 
-test("achievement gallery follows world completion and continents before temporal charts", () => {
-  const worldCompletion = dashboard.indexOf("<WorldProgressDoughnut");
-  const continents = dashboard.indexOf('<section class="continent-section"');
-  const badges = dashboard.indexOf("<AchievementGallery />");
-  const timeline = dashboard.indexOf('<section class="timeline-section"');
-
-  assert.ok(worldCompletion >= 0);
-  assert.ok(worldCompletion < continents);
-  assert.ok(continents < badges);
-  assert.ok(badges < timeline);
-  assert.equal([...dashboard.matchAll(/<AchievementGallery\s*\/>/g)].length, 1);
+test("Atlas does not mount achievements and Succès reuses the existing gallery", () => {
+  const achievements = readFileSync(new URL("../../app/pages/map/achievements.vue", import.meta.url), "utf8");
+  assert.doesNotMatch(dashboard, /AchievementGallery/);
+  assert.match(achievements, /<AchievementGallery\s*\/>/);
 });
 
 test("locked continent palette matches asset fills and both donut arcs", () => {
@@ -350,8 +366,10 @@ test("Trip creation invalidates progression without coupling it to cover uploads
   )?.[1];
   assert.ok(createBranch);
   assert.ok(coverBranch);
-  assert.match(createBranch, /progression\.invalidate\(\)/);
-  assert.doesNotMatch(coverBranch, /progression\.invalidate\(\)/);
+  assert.match(createBranch, /travelFacts\.invalidate\(\)/);
+  assert.doesNotMatch(coverBranch, /travelFacts\.invalidate\(\)/);
+  const invalidation = readApp("composables/useTravelFactsInvalidation.ts");
+  assert.match(invalidation, /progression\.invalidate\(\)/);
 });
 
 test("progression is cached and reloads after a Trip invalidates it", async () => {

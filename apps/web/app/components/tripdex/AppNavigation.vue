@@ -29,7 +29,7 @@ const active = computed<NavigationId | null>(() =>
       <template #activator="{ props: tooltipProps }">
         <NuxtLink
           v-bind="tooltipProps"
-          to="/#trip-form-title"
+          to="/?log=trip"
           :prefetch="false"
           class="navigation-action"
           active-class=""
@@ -75,13 +75,13 @@ const active = computed<NavigationId | null>(() =>
   height: 44px;
   border: 1px solid rgb(var(--v-theme-outline));
   border-radius: 10px;
-  background: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-travel-action));
+  color: rgb(var(--v-theme-on-travel-action));
   text-decoration: none;
 }
 .navigation-action:hover {
-  background: rgb(var(--v-theme-ocean));
-  border-color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-ink));
+  border-color: rgb(var(--v-theme-travel-action));
 }
 .navigation-action:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
@@ -93,7 +93,7 @@ const active = computed<NavigationId | null>(() =>
   inset: auto 4px 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
-  background: rgb(var(--v-theme-ink));
+  background: rgb(var(--v-theme-primary));
   transform: scaleX(0);
   transition: transform 160ms ease;
 }
@@ -105,7 +105,7 @@ const active = computed<NavigationId | null>(() =>
   opacity: 0.35;
 }
 .navigation-link.is-active {
-  color: rgb(var(--v-theme-ink));
+  color: rgb(var(--v-theme-primary));
   font-weight: 650;
 }
 .navigation-link:focus-visible {
@@ -123,7 +123,7 @@ const active = computed<NavigationId | null>(() =>
     z-index: 100;
     inset: auto 0 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) 52px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 52px;
     gap: 0;
     padding: 0 8px env(safe-area-inset-bottom, 0px);
     background: rgb(var(--v-theme-surface));

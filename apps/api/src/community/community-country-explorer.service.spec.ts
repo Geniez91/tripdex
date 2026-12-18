@@ -4,6 +4,11 @@ import { CommunityController } from './community.controller.js';
 import { CommunityModule } from './community.module.js';
 import { CommunityCountryExplorerService } from './community-country-explorer.service.js';
 import type { ICommunityCountryExplorerRecord } from './types/community-country-explorer-record.js';
+import { Test } from '@nestjs/testing';
+import { CommunityCountryExplorerRepository } from './repositories/community-country-explorer.repository.js';
+import { TripCoversService } from '../trips/trip-covers.service.js';
+import { PhotoContestService } from './photo-contests/photo-contest.service.js';
+import { CommunityClock } from './community-clock.js';
 
 describe('Community country explorer', () => {
   const record: ICommunityCountryExplorerRecord = {
@@ -17,7 +22,7 @@ describe('Community country explorer', () => {
     username: 'traveler', tripUserId: 'user-id',
   };
 
-  function setup(rows: ICommunityCountryExplorerRecord[]) {
+  async function setup(rows: ICommunityCountryExplorerRecord[]) {
     const repository = { detail: jest.fn(async () => rows) };
     const covers = { readUrl: jest.fn(async () => 'https://signed.test/cover') };
     const memory = {
@@ -28,13 +33,22 @@ describe('Community country explorer', () => {
     };
     const contests = { memories: jest.fn(async () => [memory]) };
     const clock = { today: jest.fn(() => '2042-04-04') };
-    const service = new CommunityCountryExplorerService(repository, covers, contests, clock);
+    const module = await Test.createTestingModule({
+      providers: [
+        CommunityCountryExplorerService,
+        { provide: CommunityCountryExplorerRepository, useValue: repository },
+        { provide: TripCoversService, useValue: covers },
+        { provide: PhotoContestService, useValue: contests },
+        { provide: CommunityClock, useValue: clock },
+      ],
+    }).compile();
+    const service = module.get(CommunityCountryExplorerService);
     return { service, repository, covers, contests, clock, memory };
   }
 
   it('returns real country aggregates, signed recent public trip covers and the winner memory', async () => {
     // Arrange
-    const h = setup([record]);
+    const h = await setup([record]);
 
     // Act
     const result = await h.service.detail('jpn');
@@ -61,7 +75,7 @@ describe('Community country explorer', () => {
       tripEndDate: null, tripRating: null, tripReview: null, coverStoragePath: null,
       username: null, tripUserId: null,
     };
-    const h = setup([empty]);
+    const h = await setup([empty]);
     h.contests.memories.mockResolvedValue([]);
 
     // Act
@@ -76,7 +90,7 @@ describe('Community country explorer', () => {
 
   it('rejects malformed and unknown country codes', async () => {
     // Arrange
-    const h = setup([]);
+    const h = await setup([]);
 
     // Act / Assert
     await expect(h.service.detail('JP')).rejects.toThrow(BadRequestException);

@@ -1,8 +1,8 @@
-const privatePrefixes = ["/journal", "/trips/", "/profile"];
+const privatePrefixes = ["/journal", "/trips", "/profile", "/map", "/dex", "/lists"];
 
 function isPrivateRoute(path: string): boolean {
   return privatePrefixes.some(
-    (prefix) => path === prefix || path.startsWith(prefix),
+    (prefix) => path === prefix || path.startsWith(prefix + "/"),
   );
 }
 

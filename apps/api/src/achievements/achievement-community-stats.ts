@@ -48,9 +48,13 @@ export function withCommunityStats(
   achievements: IAchievementProgress[],
   holderCounts: Readonly<Record<string, number>>,
   eligibleUserCount: number,
+  contestEligibleUserCount = eligibleUserCount,
 ) {
   return achievements.map((achievement) => ({
     ...achievement,
-    community: communityStat(holderCounts[achievement.code] ?? 0, eligibleUserCount),
+    community: communityStat(
+      holderCounts[achievement.code] ?? 0,
+      achievement.category === 'COMMUNITY' ? contestEligibleUserCount : eligibleUserCount,
+    ),
   }));
 }

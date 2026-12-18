@@ -10,18 +10,17 @@ import { createTrip, updateTripCover } from "~/services/api/trips";
 import { statusCodeFrom } from "~/services/errors";
 
 const props = defineProps<{ countries: Country[]; loading: boolean }>();
-const emit = defineEmits<{ created: [trip: CreatedTrip] }>();
+const emit = defineEmits<{ persisted: []; created: [trip: CreatedTrip] }>();
 const api = useTripdexApi();
 const communityActivity = useCommunityActivity();
 const tripsCache = useTrips();
-const progression = useProgression();
-const achievements = useAchievements();
+const travelFacts = useTravelFactsInvalidation();
 const title = ref("");
 const startDate = ref("");
 const endDate = ref("");
 const rating = ref<number | null>(null);
 const review = ref("");
-const visibility = ref<"public" | "private">("private");
+const visibility = ref<"public" | "friends" | "private">("private");
 const search = ref("");
 const countryIds = ref<string[]>([]);
 const cityIdsByCountryId = ref<TCityIdsByCountryId>({});
@@ -87,12 +86,11 @@ async function submit(): Promise<void> {
         }),
       ));
     if (!savedTrip.value) {
-      tripsCache.invalidate();
-      progression.invalidate();
-      achievements.invalidate();
+      savedTrip.value = trip;
+      emit("persisted");
+      travelFacts.invalidate();
       if (trip.visibility === "public") communityActivity.invalidate();
     }
-    savedTrip.value = trip;
     if (cover.value) {
       uploading.value = true;
       const body = new FormData();
@@ -202,10 +200,12 @@ async function submit(): Promise<void> {
           </div>
           <div class="field">
             <label for="trip-visibility">Visibilité</label>
-            <select id="trip-visibility" v-model="visibility">
+            <select aria-describedby="trip-visibility-hint" id="trip-visibility" v-model="visibility">
               <option value="private">Privé, visible seulement par vous</option>
-              <option value="public">Public, visible dans la communauté</option>
+              <option value="friends">Amis</option>
+              <option value="public">Public</option>
             </select>
+            <small id="trip-visibility-hint">La visibilité de ton profil limite celle de tes voyages. Un voyage futur reste privé jusqu’à son premier jour.</small>
           </div>
           <fieldset class="country-picker">
             <legend>
@@ -262,12 +262,12 @@ async function submit(): Promise<void> {
             </div>
           </fieldset>
           <fieldset v-if="selectedCountries.length" class="country-picker">
-            <legend>Villes <span class="optional">facultatif</span></legend>
+            <legend>Explorer les villes <span class="optional">facultatif</span></legend>
             <section
               v-for="country in selectedCountries"
               :key="country.id"
               class="trip-country-cities"
-              :aria-label="`Villes prises en charge pour ${country.name}`"
+              :aria-label="`Explorer les villes pour ${country.name}`"
             >
               <h3>{{ country.name }}</h3>
               <CountrySupportedCities
@@ -285,7 +285,7 @@ async function submit(): Promise<void> {
           créer de doublon.
         </p>
         <button
-          class="primary-button"
+          class="primary-button travel-action-button"
           type="submit"
           :disabled="!countryIds.length"
           :aria-busy="submitting"
@@ -308,6 +308,7 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
+.primary-button.travel-action-button { background: rgb(var(--v-theme-travel-action)); color: rgb(var(--v-theme-on-travel-action)); }
 .trip-country-cities + .trip-country-cities {
   margin-top: 16px;
   padding-top: 16px;

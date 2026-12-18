@@ -7,7 +7,6 @@ import WorldProgressDoughnut from "./WorldProgressDoughnut.vue";
 import ContinentProgressDoughnut from "./ContinentProgressDoughnut.vue";
 import CountriesTimelineChart from "./CountriesTimelineChart.vue";
 import TravelDaysChart from "./TravelDaysChart.vue";
-import AchievementGallery from "./AchievementGallery.vue";
 
 const props = defineProps<{
   countries: Country[];
@@ -197,7 +196,7 @@ function metricRows(data: PersonalProgression) {
         <h2>Ton atlas est encore vierge.</h2>
         <p>Logge un voyage pour commencer à compléter le monde.</p>
       </div>
-      <VBtn href="#trip-form-title" color="primary" prepend-icon="mdi-plus">
+      <VBtn to="/journal" color="primary" prepend-icon="mdi-plus">
         Logger un voyage
       </VBtn>
     </VAlert>
@@ -230,8 +229,6 @@ function metricRows(data: PersonalProgression) {
       </section>
 
     </template>
-
-    <AchievementGallery />
 
     <template
       v-if="progressionData && progressionData.summary.visitedCountries > 0"
@@ -304,7 +301,7 @@ function metricRows(data: PersonalProgression) {
   overflow: hidden;
   border-color: rgba(var(--v-theme-ink), 0.08);
   background: rgb(var(--v-theme-surface));
-  box-shadow: 0 8px 22px rgba(var(--v-theme-ink), 0.045);
+  box-shadow: none;
 }
 .metric-card :deep(.v-card-text) {
   display: grid;
@@ -367,7 +364,7 @@ function metricRows(data: PersonalProgression) {
   height: 100%;
   border-color: rgba(var(--v-theme-ink), 0.09);
   background: rgb(var(--v-theme-surface));
-  box-shadow: 0 12px 30px rgba(var(--v-theme-ink), 0.055);
+  box-shadow: none;
 }
 .map-card :deep(.v-card-text) {
   padding: 22px 22px 12px;

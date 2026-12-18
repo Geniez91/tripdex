@@ -1,3 +1,5 @@
+import type { IPlaceImage } from '../../places/types/place-discovery.js';
+
 export interface ITripRecord {
   id: string;
   title: string;
@@ -6,7 +8,7 @@ export interface ITripRecord {
   rating: number | null;
   review: string | null;
   coverStoragePath: string | null;
-  visibility: 'public' | 'private';
+  visibility: 'public' | 'friends' | 'private';
 }
 
 export interface ICountryRecord {
@@ -25,6 +27,21 @@ export interface ICityRecord {
   slug: string;
   latitude: number;
   longitude: number;
+}
+
+export interface IPlaceRecord {
+  id: string;
+  countryId: string;
+  cityId: string | null;
+  name: string;
+  latitude: number;
+  longitude: number;
+  image?: IPlaceImage;
+}
+
+export interface IPlaceProviderMappingRecord {
+  placeId: string;
+  externalId: string;
 }
 
 export interface ITripCountryLink {

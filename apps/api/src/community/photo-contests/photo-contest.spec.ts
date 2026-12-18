@@ -11,7 +11,7 @@ import type { ICandidateRecord, IContestRecord, IContestTransaction, IEligibleTr
 const contest: IContestRecord = { id: 'contest', countryId: 'jp', startsAt: '2042-01-01T00:00:00.000Z',
   endsAt: '2042-01-08T00:00:00.000Z', status: 'OPEN', winnerSubmissionId: null, createdAt: '2041-12-31T00:00:00.000Z' };
 const now = new Date('2042-01-04T00:00:00.000Z');
-const trip: IEligibleTripRecord = { id: 'trip', userId: 'owner', visibility: 'public', coverStoragePath: 'internal', countryIds: ['jp'] };
+const trip: IEligibleTripRecord = { id: 'trip', userId: 'owner', visibility: 'public', coverStoragePath: 'internal', eligible: true };
 const candidate: ICandidateRecord = { id: 'a', contestId: 'contest', userId: 'owner', tripId: 'trip', coverStoragePath: 'internal',
   createdAt: '2042-01-02T00:00:00.000Z', username: 'traveler', avatarUrl: null, tripTitle: 'Japan', votes: 0 };
 
@@ -59,19 +59,19 @@ describe('Photo contest rules', () => {
     expect(() => assertOpen(closed, now)).toThrow();
   });
   it.each([
-    { ...trip, userId: 'other' }, { ...trip, visibility: 'private' },
-    { ...trip, countryIds: ['fr'] }, { ...trip, coverStoragePath: null }, null,
+    { ...trip, userId: 'other' }, { ...trip, visibility: 'private', eligible: false },
+    { ...trip, eligible: false }, { ...trip, coverStoragePath: null }, null,
   ])('rejects an ineligible submission %#', value => {
     // Arrange
     const userId = 'owner';
     // Act / Assert
-    expect(() => assertSubmission(value, userId, 'jp')).toThrow();
+    expect(() => assertSubmission(value, userId)).toThrow();
   });
   it('accepts the owned PUBLIC trip with country and cover', () => {
     // Arrange
     const value = { ...trip };
     // Act / Assert
-    expect(() => assertSubmission(value, 'owner', 'jp')).not.toThrow();
+    expect(() => assertSubmission(value, 'owner')).not.toThrow();
   });
   it('most votes wins', () => {
     // Arrange
@@ -157,7 +157,7 @@ describe('Photo contest service orchestration', () => {
   it('PUBLIC country can be explicitly scheduled', async () => {
     // Arrange
     eligibleCountry.mockResolvedValue(true);
-    create.mockResolvedValue(contest);
+    create.mockResolvedValue({ ...contest, weeklyPeriod: null });
     // Act
     await service.create('jp', contest.startsAt, contest.endsAt);
     // Assert
@@ -171,7 +171,7 @@ describe('Photo contest service orchestration', () => {
     await service.vote('contest', userId, 'a');
     // Assert
     expect(submit).toHaveBeenCalledWith('owner', 'trip', 'internal');
-    expect(vote).toHaveBeenCalledWith('owner', 'a');
+    expect(vote).toHaveBeenCalledWith('owner', 'a', 'owner');
   });
   it('a second submission is rejected', async () => {
     // Arrange

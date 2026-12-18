@@ -13,15 +13,13 @@ export const navigationItems: readonly NavigationItem[] = [
     to: "/journal",
     icon: "mdi-notebook-outline",
   },
-  { id: "map", label: "Ma carte", to: "/profile/map", icon: "mdi-map-outline" },
-  { id: "profile", label: "Profil", to: "/profile", icon: "mdi-passport" },
+  { id: "map", label: "Ma carte", to: "/map", icon: "mdi-map-outline" },
 ];
 
 export function activeNavigation(path: string): NavigationId | null {
   const within = (base: string) => path === base || path.startsWith(`${base}/`);
   if (path === "/") return "explorer";
   if (within("/journal") || within("/trips")) return "journal";
-  if (within("/profile/map")) return "map";
-  if (within("/profile")) return "profile";
+  if (within("/map") || within("/profile/map") || within("/dex")) return "map";
   return null;
 }

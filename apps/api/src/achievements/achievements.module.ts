@@ -8,6 +8,6 @@ import { AchievementsService } from './achievements.service.js';
 @Module({
   imports: [AuthModule, TripsModule],
   controllers: [AchievementsController],
-  providers: [AchievementsRepository, AchievementsService],
+  exports: [AchievementsService], providers: [AchievementsRepository, AchievementsService],
 })
 export class AchievementsModule {}

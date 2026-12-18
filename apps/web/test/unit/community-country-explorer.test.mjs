@@ -76,7 +76,7 @@ function vuetifyStubs() {
     setup: (_, { attrs, slots }) => () => Vue.h(tag, attrs, slots.default?.()),
   });
   return {
-    VCard: wrapper('div'), VDivider: wrapper('hr'), VChip: wrapper('span'),
+    VRow: wrapper('div'), VCol: wrapper('div'), VCard: wrapper('div'), VDivider: wrapper('hr'), VChip: wrapper('span'),
     VIcon: { props: ['icon'], setup: props => () => Vue.h('i', { 'aria-hidden': 'true' }, props.icon) },
     VImg: { props: ['src', 'alt'], setup: props => () => Vue.h('img', { src: props.src, alt: props.alt }) },
     VBtn: { inheritAttrs: false, setup: (_, { attrs, slots }) => () => Vue.h('button', attrs, slots.default?.() ?? attrs['aria-label'] ?? '') },
@@ -144,6 +144,37 @@ test('country panel renders real stats, PUBLIC trip data, signed covers, winner 
   assert.doesNotMatch(html, /À propos|completion|review score/i);
 });
 
+test('country summary renders zero presence and keeps the neutral hero without a photo', async () => {
+  const html = await render('components/community/CommunityCountryPanelContent.vue', {
+    page: true, loading: false, failed: false,
+    detail: { ...detail, memory: null, recentTrips: [], stats: { ...detail.stats, travelersNow: 0 } },
+  });
+  assert.match(html, /class="country-hero"[^>]*>.*mdi-earth/s);
+  assert.doesNotMatch(html, /hero-caption|>JPN</);
+  assert.match(html, /cols="6" sm="4" class="country-stat"><strong>0<\/strong><span>actuellement sur place/);
+  assert.match(html, /cols="12" sm="4" class="country-stat".*4,6.*8 notes publiques/s);
+});
+
+test('recent trip cards use page columns and keep trips without covers or ratings', async () => {
+  const panel = 'components/community/CommunityCountryPanelContent.vue';
+  const props = {
+    detail: { ...detail, recentTrips: [
+      ...detail.recentTrips,
+      { ...detail.recentTrips[0], id: 'trip-2', title: 'Trip without cover', coverUrl: null, rating: null, review: null },
+    ] },
+    loading: false,
+    failed: false,
+  };
+
+  const page = await render(panel, { ...props, page: true });
+  assert.equal((page.match(/cols="12" sm="6" lg="4"/g) ?? []).length, 2);
+  assert.match(page, /Trip without cover/);
+  assert.match(page, /trip-cover-empty/);
+  assert.match(page, /A lovely week/);
+  assert.equal((page.match(/class="trip-rating"/g) ?? []).length, 1);
+  assert.match(await render(panel, props), /cols="12" sm="12" lg="12"/);
+});
+
 test('country panel close action is accessible and emits close without owning map selection', () => {
   let closeCount = 0;
   const h = mount(component('components/community/CommunityCountryPanelContent.vue'), {
@@ -156,20 +187,26 @@ test('country panel close action is accessible and emits close without owning ma
   } finally { h.app.unmount(); }
 });
 
-test('Community Explorer click state opens panel, requests detail once and preserves Country Focus on close', async () => {
-  let detailRequests = 0;
+test('Community Explorer keeps country map context independent of city browsing', async () => {
   const source = readFileSync(new URL('../../app/components/community/CommunityExplorer.vue', import.meta.url), 'utf8');
   const { descriptor } = parse(source);
   const script = descriptor.scriptSetup.content.replace(/import[\s\S]*?from\s+["'][^"']+["'];/g, '');
-  const exposed = ts.transpileModule(`(async () => { ${script}\n return { selectCountry, closeCountryPanel, setHoveredCountry, selectedIso3, panelIso3, hoveredIso3, panelDetail }; })()`, {
+  const exposed = ts.transpileModule(`(async () => { ${script}\n return { selectCountry, selectMapCountry, returnToWorld, setHoveredCountry, selectedCountryId, selectedIso3, hoveredIso3, selectedCity }; })()`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
+  const componentProps = Vue.reactive({ countries: [country], revision: 0, selectedCountryIso3: null });
   const scope = Vue.effectScope();
   const statePromise = scope.run(() => vm.runInNewContext(exposed, {
     ...Vue,
     AbortController,
-    defineProps: () => ({ countries: [country], revision: 0 }),
+    onMounted: () => {},
+    useState: (_key, init) => Vue.ref(init()),
+    defineProps: () => componentProps,
+    defineEmits: () => (event, value) => {
+      if (event === 'update:selected-country-iso3') componentProps.selectedCountryIso3 = value;
+    },
     useRuntimeConfig: () => ({ public: { apiBase: 'https://api.test' } }),
+    useWorldGeometry: () => ({ data: Vue.ref(null), error: Vue.ref(null), refresh: async () => {} }),
     useAsyncData: async key => {
       const value = typeof key === 'string' ? key : key.value;
       return value === 'community-memories'
@@ -178,7 +215,6 @@ test('Community Explorer click state opens panel, requests detail once and prese
             status: Vue.ref('success'), error: Vue.ref(null), refresh: async () => {} };
     },
     getCommunityStatistics: async () => ({ year: 2026, asOfDate: '2026-09-13', countries: [statistics] }),
-    getCommunityCountryExplorer: async () => { detailRequests++; return detail; },
     getCountryMemories: async () => [],
     communityAppearances: () => ({}), isCommunityYear: value => value > 0, selectedFlows: () => [],
     onBeforeUnmount: () => {},
@@ -187,20 +223,33 @@ test('Community Explorer click state opens panel, requests detail once and prese
   try {
     state.setHoveredCountry('JPN', null);
     assert.equal(state.hoveredIso3.value, 'JPN');
-    assert.equal(detailRequests, 0);
     state.selectCountry('JPN');
     await Vue.nextTick();
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(state.selectedIso3.value, 'JPN');
-    assert.equal(state.panelIso3.value, 'JPN');
-    assert.equal(state.panelDetail.value, detail);
-    assert.equal(detailRequests, 1);
-    state.closeCountryPanel();
-    assert.equal(state.panelIso3.value, null);
+    assert.equal(state.selectedCountryId.value, 'jpn-id');
+    state.selectMapCountry('jpn-id');
     assert.equal(state.selectedIso3.value, 'JPN');
+    state.selectedCity.value = { id: 'osaka', countryId: 'jpn-id', name: 'Osaka', slug: 'osaka', mapTier: 'major' };
+    assert.equal(state.selectedIso3.value, 'JPN');
+    state.returnToWorld();
+    assert.equal(state.selectedIso3.value, null);
+    assert.equal(state.selectedCity.value, null);
+    assert.doesNotMatch(source, /getCommunityCountryExplorer|panelDetail|panelIso3/);
   } finally { scope.stop(); }
 });
 
+
+test('Community Explorer uses MapLibre with the existing ISO3 selection model and City map input', () => {
+  const source = readFileSync(new URL('../../app/components/community/CommunityExplorer.vue', import.meta.url), 'utf8');
+  assert.match(source, /<MapLibreGeographicMap/);
+  assert.match(source, /:selected-country-id="selectedCountryId"/);
+  assert.match(source, /@select-country="selectMapCountry"/);
+  assert.match(source, /getCityMap\(config\.public\.apiBase, signal\)/);
+  assert.match(source, /:map-context="EGeographicMapContext\.WorldExplorer"/);
+  assert.match(source, /citiesError/);
+  assert.match(source, /L'exploration des pays reste accessible/);
+});
 test('WorldMap preview responds to mouse and keyboard focus, never touch hover', async () => {
   const { geoNaturalEarth1, geoPath, geoGraticule10 } = await import('d3-geo');
   const mapSource = readFileSync(new URL('../../app/components/WorldMap.vue', import.meta.url), 'utf8');
@@ -217,8 +266,8 @@ test('WorldMap preview responds to mouse and keyboard focus, never touch hover',
     ...Vue, ...zoom.exports, geoNaturalEarth1, geoPath, geoGraticule10,
     defineProps: () => ({ zoomable: false, selectedIso3: null, visitedIso3: [] }),
     defineEmits: () => (...args) => emitted.push(args),
-    useAsyncData: async () => ({ data: Vue.ref({ features: [] }), error: Vue.ref(null), status: Vue.ref('success'), refresh() {} }),
-    getWorldGeometry() {}, onBeforeUnmount() {},
+    useWorldGeometry: () => ({ data: Vue.ref({ features: [] }), error: Vue.ref(null), status: Vue.ref('success'), refresh() {} }),
+    onBeforeUnmount() {},
   });
   state.previewPointer('JPN', { pointerType: 'touch', clientX: 30, clientY: 40 });
   assert.equal(emitted.length, 0);

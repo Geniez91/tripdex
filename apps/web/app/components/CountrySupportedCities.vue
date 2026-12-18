@@ -16,13 +16,10 @@ const { cities, loading, failed, reload } = useCountryCities(
   countryId,
   config.public.apiBase,
 );
-
-function toggleCity(cityId: string, checked: boolean): void {
-  const selected = new Set(props.modelValue);
-  if (checked) selected.add(cityId);
-  else selected.delete(cityId);
-  emit("update:modelValue", [...selected]);
-}
+const selectedCityIds = computed({
+  get: (): string[] => props.modelValue,
+  set: (cityIds: string[]): void => emit("update:modelValue", cityIds),
+});
 </script>
 
 <template>
@@ -40,17 +37,23 @@ function toggleCity(cityId: string, checked: boolean): void {
     <p v-else-if="!cities.length" class="muted" role="status">
       Aucune ville prise en charge n’est actuellement disponible pour {{ country.name }}.
     </p>
-    <div v-else class="country-options">
-      <label v-for="city in cities" :key="city.id" class="country-option">
-        <input
-          v-if="selectable"
-          :checked="modelValue.includes(city.id)"
-          type="checkbox"
-          :aria-label="city.name"
-          @change="toggleCity(city.id, ($event.target as HTMLInputElement).checked)"
-        />
-        <span>{{ city.name }}</span>
-      </label>
-    </div>
+    <VAutocomplete
+      v-else-if="selectable"
+      v-model="selectedCityIds"
+      :items="cities"
+      item-title="name"
+      item-value="id"
+      label="Rechercher des villes"
+      multiple
+      chips
+      closable-chips
+      clearable
+      :loading="loading"
+      :menu-props="{ maxHeight: 320 }"
+      no-data-text="Aucune ville prise en charge trouvée."
+    />
+    <ul v-else class="supported-city-list">
+      <li v-for="city in cities" :key="city.id">{{ city.name }}</li>
+    </ul>
   </section>
 </template>

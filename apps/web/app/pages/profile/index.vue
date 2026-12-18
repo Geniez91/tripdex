@@ -1,92 +1,62 @@
 <script setup lang="ts">
-import type { Country } from "~/types/tripdex";
-import PassportBook from "~/components/passport/PassportBook.vue";
 import ResidenceEditor from "~/components/profile/ResidenceEditor.vue";
-import { getVisitedCountries } from "~/services/api/profile";
 
 const auth = useAuth();
-const api = useTripdexApi();
-await auth.initialize();
-const { data, status, error, refresh } = await useAsyncData<Country[]>(
-  "private-passport-countries",
-  () =>
-    auth.status.value === "authenticated"
-      ? getVisitedCountries(api)
-      : Promise.resolve([]),
-  { server: false, default: () => [] },
-);
 
 async function logout() {
   try {
     await auth.logout();
     await navigateTo("/");
   } catch {
-    // useAuth keeps the failure message across the private page reset.
+    // The session keeps the error available for retry.
   }
 }
 </script>
 
 <template>
-  <main class="passport-page">
-    <header class="passport-heading">
-      <div>
-        <span class="eyebrow">LES VOYAGES QUI TE RESSEMBLENT</span>
-        <h1>Mon passeport</h1>
-      </div>
-      <NuxtLink to="/profile/map"
-        >Voir ma carte <VIcon icon="mdi-arrow-top-right" size="16"
-      /></NuxtLink>
-    </header>
-    <p v-if="auth.error.value" class="feedback error" role="alert">
-      Déconnexion ou session indisponible. Réessayez.
-    </p>
+  <section class="profile-overview" aria-labelledby="profile-overview-title">
     <ClientOnly>
-      <PassportBook
-        :profile="auth.profile.value"
-        :countries="data ?? []"
-        :loading="status === 'pending' || status === 'idle'"
-        :failed="!!error"
-        @retry="refresh()"
-        @logout="logout"
-      />
-      <ResidenceEditor />
-      <template #fallback
-        ><p class="feedback" role="status">
-          Ouverture de ton passeport…
-        </p></template
-      >
+      <header v-if="auth.profile.value" class="traveler-identity d-flex align-center ga-4">
+        <div class="traveler-mark" aria-hidden="true">
+          {{ auth.profile.value.username.slice(0, 2).toUpperCase() }}
+        </div>
+        <div>
+          <span class="eyebrow">Profil voyageur</span>
+          <h2 id="profile-overview-title">@{{ auth.profile.value.username }}</h2>
+        </div>
+      </header>
+      <div class="profile-preferences">
+        <ResidenceEditor />
+      </div>
+      <p v-if="auth.error.value" class="feedback error mt-4" role="alert">
+        Déconnexion ou session indisponible. Réessayez.
+      </p>
+      <button v-if="auth.profile.value" class="text-button sign-out mt-6" type="button" @click="logout">
+        Se déconnecter
+      </button>
     </ClientOnly>
-  </main>
+  </section>
 </template>
 
 <style scoped>
-.passport-page {
-  padding: 48px 0 40px;
+.traveler-identity { padding-block: 0.75rem 1.5rem; }
+.traveler-identity h2 {
+  font: 600 clamp(1.45rem, 4vw, 2rem)/1.2 Georgia, serif;
+  overflow-wrap: anywhere;
 }
-.passport-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 30px;
+.traveler-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 3rem;
+  min-height: 3rem;
+  border: 1px solid rgb(var(--v-theme-outline));
+  border-radius: 50%;
+  color: rgb(var(--v-theme-primary));
+  font: 600 1.05rem Georgia, serif;
 }
-.passport-heading h1 {
-  margin-top: 8px;
-  font-size: clamp(32px, 4vw, 46px);
-  letter-spacing: -1.5px;
+.profile-preferences {
+  max-inline-size: 38rem;
+  border-block: 1px solid rgb(var(--v-theme-outline));
 }
-.passport-heading a {
-  font-size: 13px;
-  text-underline-offset: 5px;
-}
-@media (max-width: 600px) {
-  .passport-page {
-    padding-top: 28px;
-  }
-  .passport-heading {
-    align-items: start;
-    flex-direction: column;
-    gap: 12px;
-  }
-}
+.sign-out { min-height: 44px; }
 </style>

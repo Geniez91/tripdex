@@ -1,20 +1,27 @@
 
 model User {
+  achievementObservations AchievementObservation[]
+  collectionMilestones CollectionMilestone[]
   id        String @id @default(uuid())
   supabaseAuthId Uuid? @unique
   email     String @unique
   username  String @unique
   avatarUrl String?
   bio       String?
+  profileVisibility profile_visibility @default(PRIVATE)
   residenceCountryId String?
   residenceCountry Country? @relation(fields: [residenceCountryId], references: [id], onDelete: SetNull)
 
   trips Trip[]
+  countryPreferences UserCountryPreference[]
+  cityPreferences UserCityPreference[]
+  placePreferences UserPlacePreference[]
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
 
   @@index([residenceCountryId])
+  @@rls
 }
 
 model Country {
@@ -26,7 +33,9 @@ model Country {
   continentCode String
 
   cities        City[]
+  places        Place[] @relation("PlaceCountry")
   tripCountries TripCountry[]
+  userPreferences UserCountryPreference[]
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
@@ -40,20 +49,69 @@ model City {
   slug      String
   latitude  Float
   longitude Float
+  wikidataId String?
 
   country   Country    @relation(fields: [countryId], references: [id])
   tripCities TripCity[]
+  userPreferences UserCityPreference[]
+  places     Place[] @relation("PlaceCity")
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
 
   @@unique([countryId, slug])
+  @@unique([id, countryId])
   @@index([countryId])
+  @@check(expression: "\"wikidataId\" IS NULL OR \"wikidataId\" ~ '^Q[0-9]+$'", name: "city_wikidata_id_format")
+}
+
+model Place {
+  id        String @id @default(uuid())
+  countryId String
+  cityId    String?
+
+  name      String
+  latitude  Float
+  longitude Float
+
+  country          Country                @relation("PlaceCountry", fields: [countryId], references: [id])
+  city             City?                  @relation("PlaceCity", fields: [cityId, countryId], references: [id, countryId])
+  providerMappings PlaceProviderMapping[]
+  tripPlaces       TripPlace[]
+  collectionMemberships CollectionMember[]
+  userPreferences UserPlacePreference[]
+
+  createdAt TimestamptzString @default(now())
+  updatedAt temporal.updatedAtString()
+
+  @@index([countryId])
+  @@index([cityId])
+}
+
+model PlaceProviderMapping {
+  provider   String
+  externalId String
+  placeId    String
+
+  place Place @relation(fields: [placeId], references: [id])
+
+  createdAt TimestamptzString @default(now())
+
+  @@id([provider, externalId])
+  @@index([placeId])
+}
+
+enum profile_visibility {
+  @@type("pg/text@1")
+  PRIVATE = "PRIVATE"
+  FRIENDS = "FRIENDS"
+  PUBLIC = "PUBLIC"
 }
 
 enum trip_visibility {
   @@type("pg/text@1")
 
+  friends = "friends"
   public  = "public"
   private = "private"
 }
@@ -74,12 +132,14 @@ model Trip {
   user      User          @relation(fields: [userId], references: [id])
   countries TripCountry[]
   cities    TripCity[]
+  places    TripPlace[]
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
 
   @@index([userId])
   @@index([userId, startDate, id])
+  @@rls
 }
 
 model TripCountry {
@@ -96,6 +156,7 @@ model TripCountry {
   @@id([tripId, countryId])
   @@unique([tripId, position])
   @@index([countryId])
+  @@rls
 }
 
 model TripCity {
@@ -110,6 +171,19 @@ model TripCity {
 
   @@id([tripId, cityId])
   @@index([cityId])
+  @@rls
+}
+
+model TripPlace {
+  tripId  String
+  placeId String
+
+  trip  Trip  @relation(fields: [tripId], references: [id])
+  place Place @relation(fields: [placeId], references: [id])
+
+  @@id([tripId, placeId])
+  @@index([placeId])
+  @@rls
 }
 
 enum photo_contest_status {
@@ -147,6 +221,7 @@ model PhotoContestSubmission {
   @@unique([contestId, userId])
   @@unique([contestId, id])
   @@index([tripId, coverStoragePath])
+  @@rls
 }
 
 model PhotoContestVote {
@@ -160,4 +235,116 @@ model PhotoContestVote {
   submission PhotoContestSubmission @relation(fields: [contestId, submissionId], references: [contestId, id])
   @@unique([contestId, userId])
   @@index([submissionId])
+  @@rls
+}
+
+model Collection {
+  id String @id @default(uuid())
+  slug String @unique
+  name String
+  inclusionRule String
+  members CollectionMember[]
+}
+
+model CollectionMember {
+  collectionId String
+  placeId String
+  position Int
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  place Place @relation(fields: [placeId], references: [id], onDelete: Restrict)
+
+  @@id([collectionId, placeId])
+  @@unique([collectionId, position])
+  @@index([placeId])
+}
+model UserCountryPreference {
+  userId String
+  countryId String
+  favorite Boolean
+  wantToGo Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  country Country @relation(fields: [countryId], references: [id], onDelete: Restrict)
+
+  @@id([userId, countryId])
+  @@index([countryId])
+  @@rls
+  @@check(expression: "favorite OR \"wantToGo\"", name: "user_country_preference_enabled")
+}
+
+model UserCityPreference {
+  userId String
+  cityId String
+  favorite Boolean
+  wantToGo Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city City @relation(fields: [cityId], references: [id], onDelete: Restrict)
+
+  @@id([userId, cityId])
+  @@index([cityId])
+  @@rls
+  @@check(expression: "favorite OR \"wantToGo\"", name: "user_city_preference_enabled")
+}
+
+model UserPlacePreference {
+  userId String
+  placeId String
+  favorite Boolean
+  wantToGo Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  place Place @relation(fields: [placeId], references: [id], onDelete: Restrict)
+
+  @@id([userId, placeId])
+  @@index([placeId])
+  @@rls
+  @@check(expression: "favorite OR \"wantToGo\"", name: "user_place_preference_enabled")
+}
+
+model Relationship {
+  firstUserId String
+  secondUserId String
+  requesterId String
+  status String
+  first User @relation("RelationshipFirst", fields: [firstUserId], references: [id], onDelete: Cascade)
+  second User @relation("RelationshipSecond", fields: [secondUserId], references: [id], onDelete: Cascade)
+  @@id([firstUserId, secondUserId])
+  @@index([secondUserId])
+  @@check(expression: "\"firstUserId\" < \"secondUserId\"", name: "relationship_order")
+  @@check(expression: "\"requesterId\" IN (\"firstUserId\", \"secondUserId\")", name: "relationship_participant")
+  @@check(expression: "status IN ('PENDING', 'ACCEPTED')", name: "relationship_state")
+  @@rls
+}
+model UserBlock {
+  blockerId String
+  blockedId String
+  blocker User @relation("BlockSource", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockTarget", fields: [blockedId], references: [id], onDelete: Cascade)
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@check(expression: "\"blockerId\" <> \"blockedId\"", name: "block_distinct_users")
+  @@rls
+}
+
+model AchievementObservation {
+  userId String
+  code String
+  observedAt TimestamptzString?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, code])
+  @@rls
+}
+
+model CollectionMilestone {
+  userId String
+  collectionId String
+  version String
+  memberIds String
+  name String
+  observedAt TimestamptzString?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, collectionId, version])
+  @@rls
 }

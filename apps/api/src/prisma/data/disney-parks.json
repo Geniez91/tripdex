@@ -1,0 +1,104 @@
+{
+  "slug": "disney-parks",
+  "name": "Disney Parks",
+  "inclusionRule": "Les parcs à thème Disney en activité dans le monde, un membre par parc à entrée propre.",
+  "coordinateSource": "Wikidata P625, individual park entities, reviewed 2026-11-17",
+  "members": [
+    {
+      "position": 1,
+      "name": "Disneyland Park (Anaheim)",
+      "iso2": "US",
+      "qid": "Q181185",
+      "latitude": 33.809,
+      "longitude": -117.919
+    },
+    {
+      "position": 2,
+      "name": "Disney California Adventure Park",
+      "iso2": "US",
+      "qid": "Q1229098",
+      "latitude": 33.807778,
+      "longitude": -117.919167
+    },
+    {
+      "position": 3,
+      "name": "Magic Kingdom Park",
+      "iso2": "US",
+      "qid": "Q1324340",
+      "latitude": 28.418611,
+      "longitude": -81.581111
+    },
+    {
+      "position": 4,
+      "name": "EPCOT",
+      "iso2": "US",
+      "qid": "Q1052042",
+      "latitude": 28.371,
+      "longitude": -81.55
+    },
+    {
+      "position": 5,
+      "name": "Disney’s Hollywood Studios",
+      "iso2": "US",
+      "qid": "Q1345090",
+      "latitude": 28.3575,
+      "longitude": -81.56
+    },
+    {
+      "position": 6,
+      "name": "Disney’s Animal Kingdom Theme Park",
+      "iso2": "US",
+      "qid": "Q764186",
+      "latitude": 28.358,
+      "longitude": -81.59
+    },
+    {
+      "position": 7,
+      "name": "Disneyland Park (Paris)",
+      "iso2": "FR",
+      "qid": "Q2313567",
+      "latitude": 48.872608,
+      "longitude": 2.776747
+    },
+    {
+      "position": 8,
+      "name": "Disney Adventure World",
+      "iso2": "FR",
+      "qid": "Q764906",
+      "latitude": 48.867222,
+      "longitude": 2.778889
+    },
+    {
+      "position": 9,
+      "name": "Tokyo Disneyland",
+      "iso2": "JP",
+      "qid": "Q843997",
+      "latitude": 35.632778,
+      "longitude": 139.880556
+    },
+    {
+      "position": 10,
+      "name": "Tokyo DisneySea",
+      "iso2": "JP",
+      "qid": "Q1202341",
+      "latitude": 35.626667,
+      "longitude": 139.888056
+    },
+    {
+      "position": 11,
+      "name": "Hong Kong Disneyland",
+      "iso2": "HK",
+      "qid": "Q605959",
+      "latitude": 22.313333,
+      "longitude": 114.043333
+    },
+    {
+      "position": 12,
+      "name": "Shanghai Disneyland",
+      "iso2": "CN",
+      "qid": "Q865312",
+      "latitude": 31.144,
+      "longitude": 121.657
+    }
+  ]
+}

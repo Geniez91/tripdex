@@ -15,7 +15,7 @@ export class PhotoContestController {
 
   @Get('photo-contests/:contestId/participation')
   @UseGuards(AuthGuard)
-  @Header('Cache-Control', 'no-store')
+  @Header('Cache-Control', 'private, no-store')
   participation(@Param('contestId') id: string, @CurrentUser() user: ITripDexUser) {
     return this.contests.participation(id, user.id);
   }

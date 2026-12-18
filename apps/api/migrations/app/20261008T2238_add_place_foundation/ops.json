@@ -1,0 +1,605 @@
+[
+  {
+    "id": "table.place",
+    "label": "Create table \"place\"",
+    "summary": "Creates table \"place\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "place"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"place\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"place\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"place\"",
+        "sql": "CREATE TABLE \"public\".\"place\" (\n  \"cityId\" text,\n  \"countryId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"latitude\" float8 NOT NULL,\n  \"longitude\" float8 NOT NULL,\n  \"name\" text NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"place\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"place\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.placeProviderMapping",
+    "label": "Create table \"placeProviderMapping\"",
+    "summary": "Creates table \"placeProviderMapping\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "placeProviderMapping"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"placeProviderMapping\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"placeProviderMapping\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"placeProviderMapping\"",
+        "sql": "CREATE TABLE \"public\".\"placeProviderMapping\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"externalId\" text NOT NULL,\n  \"placeId\" text NOT NULL,\n  \"provider\" text NOT NULL,\n  PRIMARY KEY (\"provider\", \"externalId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"placeProviderMapping\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"placeProviderMapping\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.tripPlace",
+    "label": "Create table \"tripPlace\"",
+    "summary": "Creates table \"tripPlace\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tripPlace"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tripPlace\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripPlace\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tripPlace\"",
+        "sql": "CREATE TABLE \"public\".\"tripPlace\" (\n  \"placeId\" text NOT NULL,\n  \"tripId\" text NOT NULL,\n  PRIMARY KEY (\"tripId\", \"placeId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tripPlace\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripPlace\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.city.city_id_countryId_key",
+    "label": "Add unique constraint on \"city\" (id, countryId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "city_id_countryId_key",
+        "table": "city"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"city_id_countryId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "city_id_countryId_key",
+          "public",
+          "\"public\".\"city\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"city_id_countryId_key\"",
+        "sql": "ALTER TABLE \"public\".\"city\" ADD CONSTRAINT \"city_id_countryId_key\" UNIQUE (\"id\", \"countryId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"city_id_countryId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "city_id_countryId_key",
+          "public",
+          "\"public\".\"city\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.place.place_cityId_countryId_idx_a1aec5d7",
+    "label": "Create index \"place_cityId_countryId_idx_a1aec5d7\" on \"place\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "place_cityId_countryId_idx_a1aec5d7",
+        "table": "place"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"place_cityId_countryId_idx_a1aec5d7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"place_cityId_countryId_idx_a1aec5d7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"place_cityId_countryId_idx_a1aec5d7\"",
+        "sql": "CREATE INDEX \"place_cityId_countryId_idx_a1aec5d7\" ON \"public\".\"place\" (\"cityId\", \"countryId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"place_cityId_countryId_idx_a1aec5d7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"place_cityId_countryId_idx_a1aec5d7\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.place.place_cityId_idx_1ab1b247",
+    "label": "Create index \"place_cityId_idx_1ab1b247\" on \"place\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "place_cityId_idx_1ab1b247",
+        "table": "place"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"place_cityId_idx_1ab1b247\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"place_cityId_idx_1ab1b247\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"place_cityId_idx_1ab1b247\"",
+        "sql": "CREATE INDEX \"place_cityId_idx_1ab1b247\" ON \"public\".\"place\" (\"cityId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"place_cityId_idx_1ab1b247\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"place_cityId_idx_1ab1b247\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.place.place_countryId_idx_27b43b27",
+    "label": "Create index \"place_countryId_idx_27b43b27\" on \"place\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "place_countryId_idx_27b43b27",
+        "table": "place"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"place_countryId_idx_27b43b27\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"place_countryId_idx_27b43b27\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"place_countryId_idx_27b43b27\"",
+        "sql": "CREATE INDEX \"place_countryId_idx_27b43b27\" ON \"public\".\"place\" (\"countryId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"place_countryId_idx_27b43b27\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"place_countryId_idx_27b43b27\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.placeProviderMapping.placeProviderMapping_placeId_idx_918e92e1",
+    "label": "Create index \"placeProviderMapping_placeId_idx_918e92e1\" on \"placeProviderMapping\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "placeProviderMapping_placeId_idx_918e92e1",
+        "table": "placeProviderMapping"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"placeProviderMapping_placeId_idx_918e92e1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"placeProviderMapping_placeId_idx_918e92e1\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"placeProviderMapping_placeId_idx_918e92e1\"",
+        "sql": "CREATE INDEX \"placeProviderMapping_placeId_idx_918e92e1\" ON \"public\".\"placeProviderMapping\" (\"placeId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"placeProviderMapping_placeId_idx_918e92e1\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"placeProviderMapping_placeId_idx_918e92e1\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tripPlace.tripPlace_placeId_idx_918e92e1",
+    "label": "Create index \"tripPlace_placeId_idx_918e92e1\" on \"tripPlace\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tripPlace_placeId_idx_918e92e1",
+        "table": "tripPlace"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tripPlace_placeId_idx_918e92e1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripPlace_placeId_idx_918e92e1\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tripPlace_placeId_idx_918e92e1\"",
+        "sql": "CREATE INDEX \"tripPlace_placeId_idx_918e92e1\" ON \"public\".\"tripPlace\" (\"placeId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tripPlace_placeId_idx_918e92e1\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripPlace_placeId_idx_918e92e1\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tripPlace.tripPlace_tripId_idx_75da6d97",
+    "label": "Create index \"tripPlace_tripId_idx_75da6d97\" on \"tripPlace\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tripPlace_tripId_idx_75da6d97",
+        "table": "tripPlace"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tripPlace_tripId_idx_75da6d97\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripPlace_tripId_idx_75da6d97\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tripPlace_tripId_idx_75da6d97\"",
+        "sql": "CREATE INDEX \"tripPlace_tripId_idx_75da6d97\" ON \"public\".\"tripPlace\" (\"tripId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tripPlace_tripId_idx_75da6d97\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripPlace_tripId_idx_75da6d97\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.place.place_countryId_fkey",
+    "label": "Add foreign key \"place_countryId_fkey\" on \"place\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "place_countryId_fkey",
+        "table": "place"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"place_countryId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "place_countryId_fkey",
+          "public",
+          "\"public\".\"place\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"place_countryId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"place\"\nADD CONSTRAINT \"place_countryId_fkey\"\nFOREIGN KEY (\"countryId\")\nREFERENCES \"public\".\"country\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"place_countryId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "place_countryId_fkey",
+          "public",
+          "\"public\".\"place\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.place.place_cityId_countryId_fkey",
+    "label": "Add foreign key \"place_cityId_countryId_fkey\" on \"place\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "place_cityId_countryId_fkey",
+        "table": "place"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"place_cityId_countryId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "place_cityId_countryId_fkey",
+          "public",
+          "\"public\".\"place\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"place_cityId_countryId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"place\"\nADD CONSTRAINT \"place_cityId_countryId_fkey\"\nFOREIGN KEY (\"cityId\", \"countryId\")\nREFERENCES \"public\".\"city\" (\"id\", \"countryId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"place_cityId_countryId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "place_cityId_countryId_fkey",
+          "public",
+          "\"public\".\"place\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.placeProviderMapping.placeProviderMapping_placeId_fkey",
+    "label": "Add foreign key \"placeProviderMapping_placeId_fkey\" on \"placeProviderMapping\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "placeProviderMapping_placeId_fkey",
+        "table": "placeProviderMapping"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"placeProviderMapping_placeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "placeProviderMapping_placeId_fkey",
+          "public",
+          "\"public\".\"placeProviderMapping\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"placeProviderMapping_placeId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"placeProviderMapping\"\nADD CONSTRAINT \"placeProviderMapping_placeId_fkey\"\nFOREIGN KEY (\"placeId\")\nREFERENCES \"public\".\"place\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"placeProviderMapping_placeId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "placeProviderMapping_placeId_fkey",
+          "public",
+          "\"public\".\"placeProviderMapping\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.tripPlace.tripPlace_tripId_fkey",
+    "label": "Add foreign key \"tripPlace_tripId_fkey\" on \"tripPlace\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "tripPlace_tripId_fkey",
+        "table": "tripPlace"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"tripPlace_tripId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripPlace_tripId_fkey",
+          "public",
+          "\"public\".\"tripPlace\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"tripPlace_tripId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"tripPlace\"\nADD CONSTRAINT \"tripPlace_tripId_fkey\"\nFOREIGN KEY (\"tripId\")\nREFERENCES \"public\".\"trip\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"tripPlace_tripId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripPlace_tripId_fkey",
+          "public",
+          "\"public\".\"tripPlace\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.tripPlace.tripPlace_placeId_fkey",
+    "label": "Add foreign key \"tripPlace_placeId_fkey\" on \"tripPlace\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "tripPlace_placeId_fkey",
+        "table": "tripPlace"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"tripPlace_placeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripPlace_placeId_fkey",
+          "public",
+          "\"public\".\"tripPlace\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"tripPlace_placeId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"tripPlace\"\nADD CONSTRAINT \"tripPlace_placeId_fkey\"\nFOREIGN KEY (\"placeId\")\nREFERENCES \"public\".\"place\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"tripPlace_placeId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripPlace_placeId_fkey",
+          "public",
+          "\"public\".\"tripPlace\""
+        ]
+      }
+    ]
+  }
+]

@@ -41,7 +41,7 @@ const display = useDisplay();
 </template>
 
 <style scoped>
-.country-panel-surface { min-width: 0; border: 1px solid #27677c40; border-radius: 15px; background: #FFFEFA; }
+.country-panel-surface { min-width: 0; border: 1px solid rgb(var(--v-theme-outline)); border-radius: 15px; background: rgb(var(--v-theme-surface)); }
 .country-panel-desktop { height: min(72vh, 760px); overflow: hidden; }
 .panel-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 960px) {

@@ -4,8 +4,24 @@
   "target": "postgres",
   "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
   "roots": {
+    "achievementObservation": {
+      "model": "AchievementObservation",
+      "namespace": "public"
+    },
     "city": {
       "model": "City",
+      "namespace": "public"
+    },
+    "collection": {
+      "model": "Collection",
+      "namespace": "public"
+    },
+    "collectionMember": {
+      "model": "CollectionMember",
+      "namespace": "public"
+    },
+    "collectionMilestone": {
+      "model": "CollectionMilestone",
       "namespace": "public"
     },
     "country": {
@@ -24,6 +40,18 @@
       "model": "PhotoContestVote",
       "namespace": "public"
     },
+    "place": {
+      "model": "Place",
+      "namespace": "public"
+    },
+    "placeProviderMapping": {
+      "model": "PlaceProviderMapping",
+      "namespace": "public"
+    },
+    "relationship": {
+      "model": "Relationship",
+      "namespace": "public"
+    },
     "trip": {
       "model": "Trip",
       "namespace": "public"
@@ -36,8 +64,28 @@
       "model": "TripCountry",
       "namespace": "public"
     },
+    "tripPlace": {
+      "model": "TripPlace",
+      "namespace": "public"
+    },
     "user": {
       "model": "User",
+      "namespace": "public"
+    },
+    "userBlock": {
+      "model": "UserBlock",
+      "namespace": "public"
+    },
+    "userCityPreference": {
+      "model": "UserCityPreference",
+      "namespace": "public"
+    },
+    "userCountryPreference": {
+      "model": "UserCountryPreference",
+      "namespace": "public"
+    },
+    "userPlacePreference": {
+      "model": "UserPlacePreference",
       "namespace": "public"
     }
   },
@@ -58,9 +106,30 @@
               }
             ]
           },
+          "profile_visibility": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PRIVATE",
+                "value": "PRIVATE"
+              },
+              {
+                "name": "FRIENDS",
+                "value": "FRIENDS"
+              },
+              {
+                "name": "PUBLIC",
+                "value": "PUBLIC"
+              }
+            ]
+          },
           "trip_visibility": {
             "codecId": "pg/text@1",
             "members": [
+              {
+                "name": "friends",
+                "value": "friends"
+              },
               {
                 "name": "public",
                 "value": "public"
@@ -73,6 +142,63 @@
           }
         },
         "models": {
+          "AchievementObservation": {
+            "fields": {
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "observedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "code": {
+                  "column": "code"
+                },
+                "observedAt": {
+                  "column": "observedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "achievementObservation"
+            }
+          },
           "City": {
             "fields": {
               "countryId": {
@@ -130,6 +256,13 @@
                   "codecId": "pg/timestamptz-string@1",
                   "kind": "scalar"
                 }
+              },
+              "wikidataId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -148,6 +281,23 @@
                   "namespace": "public"
                 }
               },
+              "places": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "countryId"
+                  ],
+                  "targetFields": [
+                    "cityId",
+                    "countryId"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              },
               "tripCities": {
                 "cardinality": "1:N",
                 "on": {
@@ -160,6 +310,21 @@
                 },
                 "to": {
                   "model": "TripCity",
+                  "namespace": "public"
+                }
+              },
+              "userPreferences": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "cityId"
+                  ]
+                },
+                "to": {
+                  "model": "UserCityPreference",
                   "namespace": "public"
                 }
               }
@@ -189,10 +354,239 @@
                 },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "wikidataId": {
+                  "column": "wikidataId"
                 }
               },
               "namespaceId": "public",
               "table": "city"
+            }
+          },
+          "Collection": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "inclusionRule": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "slug": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "members": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "collectionId"
+                  ]
+                },
+                "to": {
+                  "model": "CollectionMember",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "inclusionRule": {
+                  "column": "inclusionRule"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "slug": {
+                  "column": "slug"
+                }
+              },
+              "namespaceId": "public",
+              "table": "collection"
+            }
+          },
+          "CollectionMember": {
+            "fields": {
+              "collectionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "placeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "collection": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "collectionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Collection",
+                  "namespace": "public"
+                }
+              },
+              "place": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "placeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "collectionId": {
+                  "column": "collectionId"
+                },
+                "placeId": {
+                  "column": "placeId"
+                },
+                "position": {
+                  "column": "position"
+                }
+              },
+              "namespaceId": "public",
+              "table": "collectionMember"
+            }
+          },
+          "CollectionMilestone": {
+            "fields": {
+              "collectionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "memberIds": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "observedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "version": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "collectionId": {
+                  "column": "collectionId"
+                },
+                "memberIds": {
+                  "column": "memberIds"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "observedAt": {
+                  "column": "observedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                },
+                "version": {
+                  "column": "version"
+                }
+              },
+              "namespaceId": "public",
+              "table": "collectionMilestone"
             }
           },
           "Country": {
@@ -270,6 +664,21 @@
                   "namespace": "public"
                 }
               },
+              "places": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "countryId"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              },
               "tripCountries": {
                 "cardinality": "1:N",
                 "on": {
@@ -282,6 +691,21 @@
                 },
                 "to": {
                   "model": "TripCountry",
+                  "namespace": "public"
+                }
+              },
+              "userPreferences": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "countryId"
+                  ]
+                },
+                "to": {
+                  "model": "UserCountryPreference",
                   "namespace": "public"
                 }
               }
@@ -671,6 +1095,339 @@
               "table": "photoContestVote"
             }
           },
+          "Place": {
+            "fields": {
+              "cityId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "countryId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "latitude": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "longitude": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "city": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "cityId",
+                    "countryId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "countryId"
+                  ]
+                },
+                "to": {
+                  "model": "City",
+                  "namespace": "public"
+                }
+              },
+              "collectionMemberships": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "placeId"
+                  ]
+                },
+                "to": {
+                  "model": "CollectionMember",
+                  "namespace": "public"
+                }
+              },
+              "country": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "countryId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Country",
+                  "namespace": "public"
+                }
+              },
+              "providerMappings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "placeId"
+                  ]
+                },
+                "to": {
+                  "model": "PlaceProviderMapping",
+                  "namespace": "public"
+                }
+              },
+              "tripPlaces": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "placeId"
+                  ]
+                },
+                "to": {
+                  "model": "TripPlace",
+                  "namespace": "public"
+                }
+              },
+              "userPreferences": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "placeId"
+                  ]
+                },
+                "to": {
+                  "model": "UserPlacePreference",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "cityId": {
+                  "column": "cityId"
+                },
+                "countryId": {
+                  "column": "countryId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "latitude": {
+                  "column": "latitude"
+                },
+                "longitude": {
+                  "column": "longitude"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "place"
+            }
+          },
+          "PlaceProviderMapping": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "externalId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "placeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "provider": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "place": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "placeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "externalId": {
+                  "column": "externalId"
+                },
+                "placeId": {
+                  "column": "placeId"
+                },
+                "provider": {
+                  "column": "provider"
+                }
+              },
+              "namespaceId": "public",
+              "table": "placeProviderMapping"
+            }
+          },
+          "Relationship": {
+            "fields": {
+              "firstUserId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "requesterId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "secondUserId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "first": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "firstUserId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "second": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "secondUserId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "firstUserId": {
+                  "column": "firstUserId"
+                },
+                "requesterId": {
+                  "column": "requesterId"
+                },
+                "secondUserId": {
+                  "column": "secondUserId"
+                },
+                "status": {
+                  "column": "status"
+                }
+              },
+              "namespaceId": "public",
+              "table": "relationship"
+            }
+          },
           "Trip": {
             "fields": {
               "coverStoragePath": {
@@ -785,6 +1542,21 @@
                 },
                 "to": {
                   "model": "TripCountry",
+                  "namespace": "public"
+                }
+              },
+              "places": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "tripId"
+                  ]
+                },
+                "to": {
+                  "model": "TripPlace",
                   "namespace": "public"
                 }
               },
@@ -1018,6 +1790,68 @@
               "table": "tripCountry"
             }
           },
+          "TripPlace": {
+            "fields": {
+              "placeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "tripId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "place": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "placeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              },
+              "trip": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "tripId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Trip",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "placeId": {
+                  "column": "placeId"
+                },
+                "tripId": {
+                  "column": "tripId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "tripPlace"
+            }
+          },
           "User": {
             "fields": {
               "avatarUrl": {
@@ -1055,6 +1889,19 @@
                   "kind": "scalar"
                 }
               },
+              "profileVisibility": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "profile_visibility",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "residenceCountryId": {
                 "nullable": true,
                 "type": {
@@ -1085,6 +1932,81 @@
               }
             },
             "relations": {
+              "achievementObservations": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "AchievementObservation",
+                  "namespace": "public"
+                }
+              },
+              "cityPreferences": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "UserCityPreference",
+                  "namespace": "public"
+                }
+              },
+              "collectionMilestones": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "CollectionMilestone",
+                  "namespace": "public"
+                }
+              },
+              "countryPreferences": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "UserCountryPreference",
+                  "namespace": "public"
+                }
+              },
+              "placePreferences": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "UserPlacePreference",
+                  "namespace": "public"
+                }
+              },
               "residenceCountry": {
                 "cardinality": "N:1",
                 "on": {
@@ -1133,6 +2055,9 @@
                 "id": {
                   "column": "id"
                 },
+                "profileVisibility": {
+                  "column": "profileVisibility"
+                },
                 "residenceCountryId": {
                   "column": "residenceCountryId"
                 },
@@ -1149,6 +2074,314 @@
               "namespaceId": "public",
               "table": "user"
             }
+          },
+          "UserBlock": {
+            "fields": {
+              "blockedId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "blockerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "blocked": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "blockedId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "blocker": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "blockerId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "blockedId": {
+                  "column": "blockedId"
+                },
+                "blockerId": {
+                  "column": "blockerId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "userBlock"
+            }
+          },
+          "UserCityPreference": {
+            "fields": {
+              "cityId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "favorite": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "wantToGo": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "city": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "cityId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "City",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "cityId": {
+                  "column": "cityId"
+                },
+                "favorite": {
+                  "column": "favorite"
+                },
+                "userId": {
+                  "column": "userId"
+                },
+                "wantToGo": {
+                  "column": "wantToGo"
+                }
+              },
+              "namespaceId": "public",
+              "table": "userCityPreference"
+            }
+          },
+          "UserCountryPreference": {
+            "fields": {
+              "countryId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "favorite": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "wantToGo": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "country": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "countryId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Country",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "countryId": {
+                  "column": "countryId"
+                },
+                "favorite": {
+                  "column": "favorite"
+                },
+                "userId": {
+                  "column": "userId"
+                },
+                "wantToGo": {
+                  "column": "wantToGo"
+                }
+              },
+              "namespaceId": "public",
+              "table": "userCountryPreference"
+            }
+          },
+          "UserPlacePreference": {
+            "fields": {
+              "favorite": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "placeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "wantToGo": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "place": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "placeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "favorite": {
+                  "column": "favorite"
+                },
+                "placeId": {
+                  "column": "placeId"
+                },
+                "userId": {
+                  "column": "userId"
+                },
+                "wantToGo": {
+                  "column": "wantToGo"
+                }
+              },
+              "namespaceId": "public",
+              "table": "userPlacePreference"
+            }
           }
         }
       }
@@ -1158,8 +2391,142 @@
     "namespaces": {
       "public": {
         "entries": {
+          "rls": {
+            "achievementObservation": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "achievementObservation"
+            },
+            "collectionMilestone": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "collectionMilestone"
+            },
+            "photoContestSubmission": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "photoContestSubmission"
+            },
+            "photoContestVote": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "photoContestVote"
+            },
+            "relationship": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "relationship"
+            },
+            "trip": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "trip"
+            },
+            "tripCity": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "tripCity"
+            },
+            "tripCountry": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "tripCountry"
+            },
+            "tripPlace": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "tripPlace"
+            },
+            "user": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "user"
+            },
+            "userBlock": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "userBlock"
+            },
+            "userCityPreference": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "userCityPreference"
+            },
+            "userCountryPreference": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "userCountryPreference"
+            },
+            "userPlacePreference": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "userPlacePreference"
+            }
+          },
           "table": {
+            "achievementObservation": {
+              "columns": {
+                "code": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "observedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "achievementObservation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "achievementObservation_userId_idx_a489d58a",
+                  "prefix": "achievementObservation_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId",
+                  "code"
+                ]
+              },
+              "uniques": []
+            },
             "city": {
+              "checks": [
+                {
+                  "expression": "\"wikidataId\" IS NULL OR \"wikidataId\" ~ '^Q[0-9]+$'",
+                  "name": "city_wikidata_id_format_b0648086",
+                  "prefix": "city_wikidata_id_format"
+                }
+              ],
               "columns": {
                 "countryId": {
                   "codecId": "pg/text@1",
@@ -1204,6 +2571,11 @@
                   "codecId": "pg/timestamptz-string@1",
                   "nativeType": "timestamptz",
                   "nullable": false
+                },
+                "wikidataId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -1245,8 +2617,210 @@
                     "countryId",
                     "slug"
                   ]
+                },
+                {
+                  "columns": [
+                    "id",
+                    "countryId"
+                  ]
                 }
               ]
+            },
+            "collection": {
+              "columns": {
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "inclusionRule": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "slug": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "slug"
+                  ]
+                }
+              ]
+            },
+            "collectionMember": {
+              "columns": {
+                "collectionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "placeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "collectionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "collectionMember"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "collection"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "placeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "collectionMember"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "collectionId"
+                  ],
+                  "name": "collectionMember_collectionId_idx_b344fc1a",
+                  "prefix": "collectionMember_collectionId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "placeId"
+                  ],
+                  "name": "collectionMember_placeId_idx_918e92e1",
+                  "prefix": "collectionMember_placeId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "collectionId",
+                  "placeId"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "collectionId",
+                    "position"
+                  ]
+                }
+              ]
+            },
+            "collectionMilestone": {
+              "columns": {
+                "collectionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "memberIds": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "observedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "version": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "collectionMilestone"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "collectionMilestone_userId_idx_a489d58a",
+                  "prefix": "collectionMilestone_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId",
+                  "collectionId",
+                  "version"
+                ]
+              },
+              "uniques": []
             },
             "country": {
               "columns": {
@@ -1748,11 +3322,293 @@
                 }
               ]
             },
+            "place": {
+              "columns": {
+                "cityId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "countryId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "latitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": false
+                },
+                "longitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "countryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "country"
+                  }
+                },
+                {
+                  "source": {
+                    "columns": [
+                      "cityId",
+                      "countryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "countryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "city"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "cityId",
+                    "countryId"
+                  ],
+                  "name": "place_cityId_countryId_idx_a1aec5d7",
+                  "prefix": "place_cityId_countryId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "cityId"
+                  ],
+                  "name": "place_cityId_idx_1ab1b247",
+                  "prefix": "place_cityId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "countryId"
+                  ],
+                  "name": "place_countryId_idx_27b43b27",
+                  "prefix": "place_countryId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "placeProviderMapping": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "externalId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "placeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "provider": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "placeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "placeProviderMapping"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "placeId"
+                  ],
+                  "name": "placeProviderMapping_placeId_idx_918e92e1",
+                  "prefix": "placeProviderMapping_placeId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "provider",
+                  "externalId"
+                ]
+              },
+              "uniques": []
+            },
+            "relationship": {
+              "checks": [
+                {
+                  "expression": "\"firstUserId\" < \"secondUserId\"",
+                  "name": "relationship_order_03b121be",
+                  "prefix": "relationship_order"
+                },
+                {
+                  "expression": "\"requesterId\" IN (\"firstUserId\", \"secondUserId\")",
+                  "name": "relationship_participant_f6c2c9b3",
+                  "prefix": "relationship_participant"
+                },
+                {
+                  "expression": "status IN ('PENDING', 'ACCEPTED')",
+                  "name": "relationship_state_02257746",
+                  "prefix": "relationship_state"
+                }
+              ],
+              "columns": {
+                "firstUserId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "requesterId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "secondUserId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "firstUserId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "relationship"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                },
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "secondUserId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "relationship"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "firstUserId"
+                  ],
+                  "name": "relationship_firstUserId_idx_90524cce",
+                  "prefix": "relationship_firstUserId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "secondUserId"
+                  ],
+                  "name": "relationship_secondUserId_idx_c5def0f1",
+                  "prefix": "relationship_secondUserId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "firstUserId",
+                  "secondUserId"
+                ]
+              },
+              "uniques": []
+            },
             "trip": {
               "checks": [
                 {
-                  "expression": "\"visibility\" IN ('public', 'private')",
-                  "name": "trip_visibility_check_b9e4faaa",
+                  "expression": "\"visibility\" IN ('friends', 'public', 'private')",
+                  "name": "trip_visibility_check_ab42b6c1",
                   "prefix": "trip_visibility_check"
                 }
               ],
@@ -2050,7 +3906,87 @@
                 }
               ]
             },
+            "tripPlace": {
+              "columns": {
+                "placeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "tripId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "tripId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tripPlace"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "trip"
+                  }
+                },
+                {
+                  "source": {
+                    "columns": [
+                      "placeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tripPlace"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "placeId"
+                  ],
+                  "name": "tripPlace_placeId_idx_918e92e1",
+                  "prefix": "tripPlace_placeId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "tripId"
+                  ],
+                  "name": "tripPlace_tripId_idx_75da6d97",
+                  "prefix": "tripPlace_tripId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "tripId",
+                  "placeId"
+                ]
+              },
+              "uniques": []
+            },
             "user": {
+              "checks": [
+                {
+                  "expression": "\"profileVisibility\" IN ('PRIVATE', 'FRIENDS', 'PUBLIC')",
+                  "name": "user_profileVisibility_check_1abe19dd",
+                  "prefix": "user_profileVisibility_check"
+                }
+              ],
               "columns": {
                 "avatarUrl": {
                   "codecId": "pg/text@1",
@@ -2080,6 +4016,21 @@
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": false
+                },
+                "profileVisibility": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "PRIVATE"
+                  },
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "profile_visibility",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 },
                 "residenceCountryId": {
                   "codecId": "pg/text@1",
@@ -2153,6 +4104,364 @@
                   ]
                 }
               ]
+            },
+            "userBlock": {
+              "checks": [
+                {
+                  "expression": "\"blockerId\" <> \"blockedId\"",
+                  "name": "block_distinct_users_e7eef63a",
+                  "prefix": "block_distinct_users"
+                }
+              ],
+              "columns": {
+                "blockedId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "blockerId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "blockerId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "userBlock"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                },
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "blockedId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "userBlock"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "blockedId"
+                  ],
+                  "name": "userBlock_blockedId_idx_e3047657",
+                  "prefix": "userBlock_blockedId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "blockerId"
+                  ],
+                  "name": "userBlock_blockerId_idx_a25bd35c",
+                  "prefix": "userBlock_blockerId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "blockerId",
+                  "blockedId"
+                ]
+              },
+              "uniques": []
+            },
+            "userCityPreference": {
+              "checks": [
+                {
+                  "expression": "favorite OR \"wantToGo\"",
+                  "name": "user_city_preference_enabled_2a53d294",
+                  "prefix": "user_city_preference_enabled"
+                }
+              ],
+              "columns": {
+                "cityId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "favorite": {
+                  "codecId": "pg/bool@1",
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "wantToGo": {
+                  "codecId": "pg/bool@1",
+                  "nativeType": "bool",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "userCityPreference"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "cityId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "userCityPreference"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "city"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "cityId"
+                  ],
+                  "name": "userCityPreference_cityId_idx_1ab1b247",
+                  "prefix": "userCityPreference_cityId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "userCityPreference_userId_idx_a489d58a",
+                  "prefix": "userCityPreference_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId",
+                  "cityId"
+                ]
+              },
+              "uniques": []
+            },
+            "userCountryPreference": {
+              "checks": [
+                {
+                  "expression": "favorite OR \"wantToGo\"",
+                  "name": "user_country_preference_enabled_2a53d294",
+                  "prefix": "user_country_preference_enabled"
+                }
+              ],
+              "columns": {
+                "countryId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "favorite": {
+                  "codecId": "pg/bool@1",
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "wantToGo": {
+                  "codecId": "pg/bool@1",
+                  "nativeType": "bool",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "userCountryPreference"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "countryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "userCountryPreference"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "country"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "countryId"
+                  ],
+                  "name": "userCountryPreference_countryId_idx_27b43b27",
+                  "prefix": "userCountryPreference_countryId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "userCountryPreference_userId_idx_a489d58a",
+                  "prefix": "userCountryPreference_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId",
+                  "countryId"
+                ]
+              },
+              "uniques": []
+            },
+            "userPlacePreference": {
+              "checks": [
+                {
+                  "expression": "favorite OR \"wantToGo\"",
+                  "name": "user_place_preference_enabled_2a53d294",
+                  "prefix": "user_place_preference_enabled"
+                }
+              ],
+              "columns": {
+                "favorite": {
+                  "codecId": "pg/bool@1",
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "placeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "wantToGo": {
+                  "codecId": "pg/bool@1",
+                  "nativeType": "bool",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "userPlacePreference"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "placeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "userPlacePreference"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "placeId"
+                  ],
+                  "name": "userPlacePreference_placeId_idx_918e92e1",
+                  "prefix": "userPlacePreference_placeId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "userPlacePreference_userId_idx_a489d58a",
+                  "prefix": "userPlacePreference_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId",
+                  "placeId"
+                ]
+              },
+              "uniques": []
             }
           },
           "valueSet": {
@@ -2163,9 +4472,18 @@
                 "CLOSED"
               ]
             },
+            "profile_visibility": {
+              "kind": "valueSet",
+              "values": [
+                "PRIVATE",
+                "FRIENDS",
+                "PUBLIC"
+              ]
+            },
             "trip_visibility": {
               "kind": "valueSet",
               "values": [
+                "friends",
                 "public",
                 "private"
               ]
@@ -2176,10 +4494,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1273dac3f4a52ea218b71d2d1995c8b4e8d9ed6df2297b8252ec6e2413da52a9"
+    "storageHash": "e66716fdb0c2095251d6b2fa4138f5d3e4ba0861e6ced00fefc85433dcc7ba6d"
   },
   "execution": {
-    "executionHash": "d9ff98cce359aad076e301f881f9ba3a7bcc7901118d022d7447ffb82c1f7f94",
+    "executionHash": "ac89194c409a74a84926578650953eb5eebf5d3b49e40622ff132d646f4b8da7",
     "mutations": {
       "defaults": [
         {
@@ -2206,6 +4524,17 @@
             "column": "updatedAt",
             "namespace": "public",
             "table": "city"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "collection"
           }
         },
         {
@@ -2265,6 +4594,32 @@
             "column": "id",
             "namespace": "public",
             "table": "photoContestVote"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "place"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "updatedAt",
+            "namespace": "public",
+            "table": "place"
           }
         },
         {

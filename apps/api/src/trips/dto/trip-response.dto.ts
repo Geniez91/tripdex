@@ -1,3 +1,5 @@
+import type { IPlaceImage } from '../../places/types/place-discovery.js';
+
 export interface ICountryResponseDto {
   id: string;
   iso2: string;
@@ -16,6 +18,16 @@ export interface ICityResponseDto {
   longitude: number;
 }
 
+export interface IPlaceResponseDto {
+  id: string;
+  countryId: string;
+  cityId: string | null;
+  name: string;
+  latitude: number;
+  longitude: number;
+  image?: IPlaceImage;
+}
+
 export interface ITripCountryResponseDto {
   country: ICountryResponseDto;
   position: number;
@@ -31,8 +43,9 @@ export interface ITripResponseDto {
   review: string | null;
   coverStoragePath: string | null;
   coverUrl: string | null;
-  visibility: 'public' | 'private';
+  visibility: 'public' | 'friends' | 'private';
   countries: ITripCountryResponseDto[];
   cities?: ICityResponseDto[];
+  places?: IPlaceResponseDto[];
   containsRevisit: boolean;
 }

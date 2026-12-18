@@ -4,7 +4,8 @@ export interface ICreateTripDto {
   endDate: string | null;
   countryIds: string[];
   cityIds: string[];
+  placeIds?: string[];
   rating: number | null;
   review: string | null;
-  visibility: 'public' | 'private';
+  visibility: 'public' | 'friends' | 'private';
 }

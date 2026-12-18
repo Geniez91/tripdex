@@ -16,6 +16,14 @@ function civilDate(value: string | null | undefined): Date | null {
     return null;
   return date;
 }
+
+/** Keep the stamp cutoff aligned with the API's civil UTC travel day. */
+export function hasTripStarted(startDate: string, now = new Date()): boolean {
+  const today = now.toISOString().slice(0, 10);
+  const nextDay = Date.parse(today + "T00:00:00.000Z") + 86_400_000;
+  return Date.parse(startDate) < nextDay;
+}
+
 const formats = {
   short: new Intl.DateTimeFormat("fr-FR", {
     timeZone: "UTC",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { test } from "node:test";
-import { computed, ref, toRefs } from "vue";
+import { computed, ref, toRefs, watch } from "vue";
 import ts from "typescript";
 
 function compile(source) {
@@ -231,8 +231,12 @@ test("concurrent consumers share HTTP and discard responses invalidated in fligh
 
 async function form(h, create, upload = async () => ({})) {
   const source = read("components/TripForm.vue").split('<script setup lang="ts">')[1].split("</script>")[0];
-  return vm.runInNewContext(`(async () => { ${compile(source)}; return { submit, visibility, countryIds, cover }; })()`, {
-    ...h.globals, exports: {}, FormData,
+  const citySelection = { exports: {} };
+  const facts = { invalidations: 0 };
+  vm.runInNewContext(compile(read("services/tripCitySelection.ts")), citySelection);
+  const result = await vm.runInNewContext(`(async () => { ${compile(source)}; return { submit, visibility, countryIds, cover }; })()`, {
+    ...h.globals, exports: {}, FormData, watch,
+    useTravelFactsInvalidation: () => ({ invalidate() { facts.invalidations++; h.trips.invalidate(); } }),
     useCommunityActivity: h.useCache,
     useTrips: h.useTrips,
     useTripdexApi: () => ({}),
@@ -240,22 +244,29 @@ async function form(h, create, upload = async () => ({})) {
     defineProps: () => ({ countries: [], loading: false }),
     defineEmits: () => () => {},
     require: (name) => {
+      if (name.endsWith("tripCitySelection")) return citySelection.exports;
       if (name.endsWith("tripMapper")) return { toCreateTripInput: (values) => values };
       if (name.endsWith("api/trips")) return { createTrip: create, updateTripCover: upload };
       if (name.endsWith("errors")) return { statusCodeFrom: () => 500 };
       throw new Error(name);
     },
+    facts,
+    h,
   });
+  return { ...result, facts };
 }
 
-for (const visibility of ["public", "private"]) {
+for (const visibility of ["public", "friends", "private"]) {
   test(`confirmed ${visibility} creation ${visibility === "public" ? "invalidates" : "preserves"} the cache`, async () => {
     // Arrange
     const h = harness();
     await h.cache.load();
     await h.trips.load();
     const pending = deferred();
-    const f = await form(h, () => pending.promise);
+    const f = await form(h, (_api, input) => {
+      assert.equal(input.visibility, visibility);
+      return pending.promise;
+    });
     f.countryIds.value = ["jp"];
     f.visibility.value = visibility;
     // Act
@@ -269,6 +280,7 @@ for (const visibility of ["public", "private"]) {
     // Assert
     assert.equal(h.cache.invalidated.value, visibility === "public");
     assert.equal(h.trips.invalidated.value, true);
+    assert.equal(f.facts.invalidations, 1);
     assert.equal(h.tripCalls.length, 1);
     assert.equal(h.calls.length, 1);
   });
@@ -286,6 +298,7 @@ test("rejected creation does not invalidate", async () => {
   // Assert
   assert.equal(h.cache.invalidated.value, false);
   assert.equal(h.trips.invalidated.value, false);
+  assert.equal(f.facts.invalidations, 0);
 });
 
 test("confirmed PUBLIC creation invalidates even if the subsequent cover upload fails", async () => {
@@ -301,6 +314,7 @@ test("confirmed PUBLIC creation invalidates even if the subsequent cover upload 
   // Assert
   assert.equal(h.cache.invalidated.value, true);
   assert.equal(h.trips.invalidated.value, true);
+  assert.equal(f.facts.invalidations, 1);
 });
 
 test("Trips first load calls /me/trips and another Journal consumer reuses the cache", async () => {

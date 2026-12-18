@@ -1,0 +1,588 @@
+[
+  {
+    "id": "dropCheckConstraint.trip.trip_visibility_check_b9e4faaa",
+    "label": "Drop check constraint \"trip_visibility_check_b9e4faaa\" on \"trip\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "trip_visibility_check_b9e4faaa",
+        "table": "trip"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"trip_visibility_check_b9e4faaa\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "trip_visibility_check_b9e4faaa",
+          "public",
+          "\"public\".\"trip\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"trip_visibility_check_b9e4faaa\"",
+        "sql": "ALTER TABLE \"public\".\"trip\" DROP CONSTRAINT \"trip_visibility_check_b9e4faaa\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"trip_visibility_check_b9e4faaa\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "trip_visibility_check_b9e4faaa",
+          "public",
+          "\"public\".\"trip\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.relationship",
+    "label": "Create table \"relationship\"",
+    "summary": "Creates table \"relationship\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "relationship"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"relationship\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"relationship\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"relationship\"",
+        "sql": "CREATE TABLE \"public\".\"relationship\" (\n  \"firstUserId\" text NOT NULL,\n  \"requesterId\" text NOT NULL,\n  \"secondUserId\" text NOT NULL,\n  \"status\" text NOT NULL,\n  PRIMARY KEY (\"firstUserId\", \"secondUserId\"),\n  CONSTRAINT \"relationship_order_03b121be\" CHECK (\"firstUserId\" < \"secondUserId\"),\n  CONSTRAINT \"relationship_participant_f6c2c9b3\" CHECK (\"requesterId\" IN (\"firstUserId\", \"secondUserId\")),\n  CONSTRAINT \"relationship_state_02257746\" CHECK (status IN ('PENDING', 'ACCEPTED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"relationship\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"relationship\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.userBlock",
+    "label": "Create table \"userBlock\"",
+    "summary": "Creates table \"userBlock\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "userBlock"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"userBlock\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userBlock\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"userBlock\"",
+        "sql": "CREATE TABLE \"public\".\"userBlock\" (\n  \"blockedId\" text NOT NULL,\n  \"blockerId\" text NOT NULL,\n  PRIMARY KEY (\"blockerId\", \"blockedId\"),\n  CONSTRAINT \"block_distinct_users_e7eef63a\" CHECK (\"blockerId\" <> \"blockedId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"userBlock\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userBlock\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.trip.trip_visibility_check_ab42b6c1",
+    "label": "Add check constraint \"trip_visibility_check_ab42b6c1\" on \"trip\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "trip_visibility_check_ab42b6c1",
+        "table": "trip"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"trip_visibility_check_ab42b6c1\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "trip_visibility_check_ab42b6c1",
+          "public",
+          "\"public\".\"trip\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"trip_visibility_check_ab42b6c1\"",
+        "sql": "ALTER TABLE \"public\".\"trip\" ADD CONSTRAINT \"trip_visibility_check_ab42b6c1\" CHECK (\"visibility\" IN ('friends', 'public', 'private'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"trip_visibility_check_ab42b6c1\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "trip_visibility_check_ab42b6c1",
+          "public",
+          "\"public\".\"trip\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.relationship.relationship_firstUserId_idx_90524cce",
+    "label": "Create index \"relationship_firstUserId_idx_90524cce\" on \"relationship\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "relationship_firstUserId_idx_90524cce",
+        "table": "relationship"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"relationship_firstUserId_idx_90524cce\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"relationship_firstUserId_idx_90524cce\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"relationship_firstUserId_idx_90524cce\"",
+        "sql": "CREATE INDEX \"relationship_firstUserId_idx_90524cce\" ON \"public\".\"relationship\" (\"firstUserId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"relationship_firstUserId_idx_90524cce\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"relationship_firstUserId_idx_90524cce\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.relationship.relationship_secondUserId_idx_c5def0f1",
+    "label": "Create index \"relationship_secondUserId_idx_c5def0f1\" on \"relationship\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "relationship_secondUserId_idx_c5def0f1",
+        "table": "relationship"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"relationship_secondUserId_idx_c5def0f1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"relationship_secondUserId_idx_c5def0f1\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"relationship_secondUserId_idx_c5def0f1\"",
+        "sql": "CREATE INDEX \"relationship_secondUserId_idx_c5def0f1\" ON \"public\".\"relationship\" (\"secondUserId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"relationship_secondUserId_idx_c5def0f1\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"relationship_secondUserId_idx_c5def0f1\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.userBlock.userBlock_blockedId_idx_e3047657",
+    "label": "Create index \"userBlock_blockedId_idx_e3047657\" on \"userBlock\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "userBlock_blockedId_idx_e3047657",
+        "table": "userBlock"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"userBlock_blockedId_idx_e3047657\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userBlock_blockedId_idx_e3047657\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"userBlock_blockedId_idx_e3047657\"",
+        "sql": "CREATE INDEX \"userBlock_blockedId_idx_e3047657\" ON \"public\".\"userBlock\" (\"blockedId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"userBlock_blockedId_idx_e3047657\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userBlock_blockedId_idx_e3047657\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.userBlock.userBlock_blockerId_idx_a25bd35c",
+    "label": "Create index \"userBlock_blockerId_idx_a25bd35c\" on \"userBlock\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "userBlock_blockerId_idx_a25bd35c",
+        "table": "userBlock"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"userBlock_blockerId_idx_a25bd35c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userBlock_blockerId_idx_a25bd35c\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"userBlock_blockerId_idx_a25bd35c\"",
+        "sql": "CREATE INDEX \"userBlock_blockerId_idx_a25bd35c\" ON \"public\".\"userBlock\" (\"blockerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"userBlock_blockerId_idx_a25bd35c\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userBlock_blockerId_idx_a25bd35c\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.relationship.relationship_firstUserId_fkey",
+    "label": "Add foreign key \"relationship_firstUserId_fkey\" on \"relationship\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "relationship_firstUserId_fkey",
+        "table": "relationship"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"relationship_firstUserId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "relationship_firstUserId_fkey",
+          "public",
+          "\"public\".\"relationship\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"relationship_firstUserId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"relationship\"\nADD CONSTRAINT \"relationship_firstUserId_fkey\"\nFOREIGN KEY (\"firstUserId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"relationship_firstUserId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "relationship_firstUserId_fkey",
+          "public",
+          "\"public\".\"relationship\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.relationship.relationship_secondUserId_fkey",
+    "label": "Add foreign key \"relationship_secondUserId_fkey\" on \"relationship\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "relationship_secondUserId_fkey",
+        "table": "relationship"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"relationship_secondUserId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "relationship_secondUserId_fkey",
+          "public",
+          "\"public\".\"relationship\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"relationship_secondUserId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"relationship\"\nADD CONSTRAINT \"relationship_secondUserId_fkey\"\nFOREIGN KEY (\"secondUserId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"relationship_secondUserId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "relationship_secondUserId_fkey",
+          "public",
+          "\"public\".\"relationship\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.userBlock.userBlock_blockerId_fkey",
+    "label": "Add foreign key \"userBlock_blockerId_fkey\" on \"userBlock\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "userBlock_blockerId_fkey",
+        "table": "userBlock"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"userBlock_blockerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userBlock_blockerId_fkey",
+          "public",
+          "\"public\".\"userBlock\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"userBlock_blockerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"userBlock\"\nADD CONSTRAINT \"userBlock_blockerId_fkey\"\nFOREIGN KEY (\"blockerId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"userBlock_blockerId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userBlock_blockerId_fkey",
+          "public",
+          "\"public\".\"userBlock\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.userBlock.userBlock_blockedId_fkey",
+    "label": "Add foreign key \"userBlock_blockedId_fkey\" on \"userBlock\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "userBlock_blockedId_fkey",
+        "table": "userBlock"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"userBlock_blockedId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userBlock_blockedId_fkey",
+          "public",
+          "\"public\".\"userBlock\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"userBlock_blockedId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"userBlock\"\nADD CONSTRAINT \"userBlock_blockedId_fkey\"\nFOREIGN KEY (\"blockedId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"userBlock_blockedId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userBlock_blockedId_fkey",
+          "public",
+          "\"public\".\"userBlock\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.relationship",
+    "label": "Enable row-level security on \"relationship\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "relationship"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"relationship\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "relationship"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"relationship\"",
+        "sql": "ALTER TABLE \"public\".\"relationship\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"relationship\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "relationship"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.userBlock",
+    "label": "Enable row-level security on \"userBlock\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "userBlock"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"userBlock\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "userBlock"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"userBlock\"",
+        "sql": "ALTER TABLE \"public\".\"userBlock\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"userBlock\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "userBlock"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "revoke_social_client_grants",
+    "label": "Require backend access for social relationships",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "relationship"
+      }
+    },
+    "precheck": [],
+    "postcheck": [],
+    "execute": [
+      {
+        "description": "Revoke direct client privileges",
+        "params": [],
+        "sql": "REVOKE ALL PRIVILEGES ON TABLE public.relationship, public.\"userBlock\" FROM PUBLIC, anon, authenticated"
+      }
+    ]
+  }
+]

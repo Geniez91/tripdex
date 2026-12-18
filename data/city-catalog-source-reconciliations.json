@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "reconciliations": [
+    {
+      "sourceGeoNamesId": 1727400,
+      "preferredGeoNamesId": 1727401
+    },
+    {
+      "sourceGeoNamesId": 3688452,
+      "preferredGeoNamesId": 3688451
+    },
+    {
+      "sourceGeoNamesId": 6861211,
+      "preferredGeoNamesId": 128476
+    },
+    {
+      "sourceGeoNamesId": 831165,
+      "preferredGeoNamesId": 464625
+    },
+    {
+      "sourceGeoNamesId": 8531735,
+      "preferredGeoNamesId": 12253704
+    },
+    {
+      "sourceGeoNamesId": 8556321,
+      "preferredGeoNamesId": 3608248
+    }
+  ]
+}

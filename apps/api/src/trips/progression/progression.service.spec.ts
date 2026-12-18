@@ -27,7 +27,7 @@ describe('ProgressionService', () => {
         },
       ],
     };
-    const repository = { snapshot: jest.fn().mockResolvedValue(snapshot) };
+    const repository = { snapshot: jest.fn<ProgressionRepository['snapshot']>().mockResolvedValue(snapshot) };
     const module = await Test.createTestingModule({
       providers: [
         ProgressionService,

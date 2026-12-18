@@ -10,6 +10,7 @@ export class CityMapper {
       slug: city.slug,
       latitude: city.latitude,
       longitude: city.longitude,
+      wikidataId: city.wikidataId,
     };
   }
 }

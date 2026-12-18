@@ -1,3 +1,4 @@
+import { nextUtcDayStart } from '../../trips/travel-date.js';
 import { Injectable } from '@nestjs/common';
 import { CommunityRecordMapper } from '../mappers/community-record.mapper.js';
 import { DatabaseService } from '../../prisma/database.service.js';
@@ -20,17 +21,23 @@ export class CommunityRepository {
       WITH bounds AS (
         SELECT ${period.start}::timestamptz AS start_year,
                ${period.next}::timestamptz AS next_year,
-               ${period.today}::timestamptz AS today
+               ${period.today}::timestamptz AS today,
+               ${nextUtcDayStart(period.today)}::timestamptz AS tomorrow
       ), visits AS (
         SELECT tc."countryId", t."userId", u."residenceCountryId",
-          (t."startDate" < b.next_year AND COALESCE(t."endDate", t."startDate") >= b.start_year) AS in_year,
-          (t."startDate" <= b.today AND t."endDate" >= b.today) AS now
+          (b.start_year <= b.today AND t."startDate" < b.next_year
+            AND COALESCE(t."endDate", t."startDate") >= b.start_year) AS in_year,
+          (t."endDate" >= b.today) AS now
         FROM public.trip t
         JOIN public."tripCountry" tc ON tc."tripId" = t.id
         JOIN public."user" u ON u.id = t."userId"
         CROSS JOIN bounds b
-        WHERE (t."startDate" < b.next_year AND COALESCE(t."endDate", t."startDate") >= b.start_year)
-           OR (t."startDate" <= b.today AND t."endDate" >= b.today)
+        WHERE t."startDate" < b.tomorrow
+          AND (
+            (b.start_year <= b.today AND t."startDate" < b.next_year
+              AND COALESCE(t."endDate", t."startDate") >= b.start_year)
+            OR t."endDate" >= b.today
+          )
       ), totals AS (
         SELECT "countryId", COUNT(DISTINCT "userId") FILTER (WHERE in_year) AS travelers,
           COUNT(DISTINCT "userId") FILTER (WHERE now) AS "travelersNow"

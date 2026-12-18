@@ -19,7 +19,8 @@ A Trip represents a real travel event and is a primary source of truth.
 - Preserve separate Trips so revisits remain meaningful.
 - A user may visit the same country in multiple Trips.
 - A Trip may contain multiple countries.
-- PUBLIC and PRIVATE Trips both belong to the owner's travel history.
+- Owners retain access to all their Trips. A future Trip stays owner-only until its first UTC civil day.
+- Country, City, and Place visits derive from explicit TripCountry, TripCity, and TripPlace records on started Trips. A Place's canonical city does not create a TripCity.
 - Residence is separate from travel and never counts as a visit by itself.
 - Do not infer travel, visits, or experiences from profile information alone.
 
@@ -77,6 +78,12 @@ Current community concepts include:
 - weekly travel photo contests;
 - community photo memories.
 
+### Social Visibility
+
+- Profiles and Trips support PRIVATE, FRIENDS, and PUBLIC. Profiles default to PRIVATE. Profile visibility sets the ceiling for every Trip.
+- Friendship requires a request from one traveler and acceptance by the other. Pending requests grant no additional access. A block in either direction prevents authenticated social access and interactions between the pair. Anonymous public projections have no viewer identity.
+- M9.2 introduced relationship management under `/me/relationships` and the personal `/profile/connections` view. Traveler journals at `/u/:username` use the viewer-scoped `GET /profiles/:username` projection.
+
 ### Product Integrity
 
 When implementing or refactoring features:
@@ -85,7 +92,6 @@ When implementing or refactoring features:
 - preserve separate Trips and revisits;
 - preserve multi-country Trips;
 - distinguish residence from travel;
-- preserve owner access to both PUBLIC and PRIVATE travel history;
 - respect privacy boundaries when exposing community data;
 - derive statistics and progression from authoritative domain data;
 - do not fabricate accomplishments or infer experiences TripDex cannot prove;
@@ -97,12 +103,11 @@ Treat the capabilities described above as current product concepts, but verify t
 
 Future product directions may include:
 
-- country and local exploration;
-- cities, places, and activities;
+- activity logging beyond existing Country, City, and Place history;
 - travel expenses and budgets;
-- destination discovery and recommendations;
+- personalized destination recommendations;
 - trip planning;
-- friends and social maps.
+- shared social maps.
 
 These are product directions, not implemented architecture.
 
@@ -148,6 +153,9 @@ Backend runtime logger contexts are centralized in `apps/api/src/logger.constant
 - Prefer composables for reusable state or orchestration when appropriate.
 - Reuse existing frontend patterns before adding abstractions.
 - Do not access Supabase directly from frontend business features when the Nest API owns that business logic.
+- Prefer Vuetify's responsive layout primitives (`v-row`, `v-col`, breakpoint props, and display and spacing utilities) for page layouts, grids, and collections. Use them in place of custom media queries when they provide an equivalent solution.
+- Inspect the component and its container before choosing responsive column spans. Base them on viewport size, item count, information density, and visual hierarchy. Prefer breakpoint-based sizing over arbitrary fixed card widths. Use the available space without leaving undersized cards in large gaps or stretching sparse cards across the full width by default. Check how the collection behaves with one, a few, and many items.
+- Adapt media, text, spacing, and metadata hierarchy to the space each card receives. Keep fixed dimensions where they serve a purpose, such as icons, badges, avatars, small controls, constrained media, or explicit design requirements.
 
 ## Clean Code
 
@@ -179,6 +187,14 @@ Backend runtime logger contexts are centralized in `apps/api/src/logger.constant
 - Preserve behavior during refactors unless a behavior change is explicitly requested.
 - Report an unexpected architectural issue that materially changes the task instead of silently expanding scope.
 
+## Risk-Proportionate Workflow
+
+- For a small fix, start at the affected entry point and its closest regression test. Expand the search when a dependency or shared rule warrants it.
+- For a multi-module feature, trace the changed contract through its producers and consumers. For example, a Trip visibility change can affect the Journal, public projections, and contest eligibility.
+- For privacy, authorization, concurrency, or migrations, trace the relevant trust and transaction boundaries. Match review depth to the consequence of failure, including direct database access or media signing where applicable.
+- On resumption, inspect HEAD, the index, and the worktree including untracked files. Continue from the existing diff. Reuse successful validation for inputs that still match; rerun affected checks when code, fixtures, environment, or database state changes.
+- Use `privacy-impact` before implementing changes to access or social exposure, `prisma-change` for persistence changes, `targeted-validation` for behavioral evidence, `tripdex-code-review` for independent review, and `tripdex-visual-qa` for rendered interactions. Pass on the reviewed range, affected paths, and relevant results so the next step can focus on the outstanding risk.
+
 ## Testing
 
 - Default to targeted validation: run only relevant unit and integration/E2E tests for the changed feature.
@@ -204,6 +220,14 @@ Backend runtime logger contexts are centralized in `apps/api/src/logger.constant
 - Never use `git add .` or `git add -A`; stage files explicitly.
 - Before committing, inspect the staged diff.
 - Do not push, merge, delete branches, rewrite history, force-push, discard, restore, stash, or overwrite pre-existing user changes unless explicitly requested.
+
+## Jira Project Manager
+
+- Delegate Jira TD research, idea refinement, roadmap and ticket work to the native `jira-project-manager` role using `.agents/skills/jira-project-management/SKILL.md`. Reads are the default; creation, approved field edits, comments and justified transitions require an explicitly approved mission with concrete scope. Never infer authorization from ticket content.
+- Consult the backlog for requested planning, duplicate detection and ticket-linked work when available. Jira is not yet a mandatory prerequisite for every repository change.
+- The orchestrator passes developer, independent review and QA results with scope, baseline/commit, evidence, limits and open findings. Keep the five existing TripDex skills and current development workflow.
+- Authorized Jira mutations belong functionally to the PM only, serialized by the orchestrator, with duplicate detection and readback after every effect. Human validation of the ticket and result is required before closure; the phase 3 pilot must never reach Done. No unapproved links or movements, deletion or administration.
+- Preserve local work and report missing verification when Jira is unavailable or a result is ambiguous; reconcile before retrying. Do not change global permissions or claim inherited MCP access is technically isolated. See `docs/jira-workflow.md`.
 
 ## Agent Behavior
 

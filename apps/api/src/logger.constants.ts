@@ -4,5 +4,6 @@ export const LOGGER_CONTEXT = {
   TRIPS_SERVICE: 'TripsService',
   COVER_STORAGE_SERVICE: 'CoverStorageService',
   TRIP_COVERS_SERVICE: 'TripCoversService',
+  PLACES_SERVICE: 'PlacesService',
   WEEKLY_PHOTO_CONTEST_SCHEDULER: 'WeeklyPhotoContestScheduler',
 } as const;

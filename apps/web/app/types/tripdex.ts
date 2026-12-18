@@ -1,3 +1,5 @@
+import type { IPlaceImage } from './interfaces/places';
+
 export interface Country {
   id: string;
   iso2: string;
@@ -25,7 +27,7 @@ export interface CreatedTrip {
   coverStoragePath?: string | null;
   coverUrl?: string | null;
   containsRevisit: boolean;
-  visibility?: "public" | "private";
+  visibility?: "public" | "friends" | "private";
 }
 
 export interface City {
@@ -37,4 +39,16 @@ export interface City {
   longitude?: number;
 }
 
-export interface JournalTrip extends CreatedTrip {}
+export interface Place {
+  id: string;
+  countryId: string;
+  cityId: string | null;
+  name: string;
+  latitude: number;
+  longitude: number;
+  image?: IPlaceImage;
+}
+
+export interface JournalTrip extends CreatedTrip {
+  places?: Place[];
+}

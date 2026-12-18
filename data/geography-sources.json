@@ -12,10 +12,52 @@
   "cities": {
     "dataset": "GeoNames cities15000",
     "url": "https://download.geonames.org/export/dump/cities15000.zip",
-    "retrievedAt": "2026-09-21",
-    "sha256": "883f220e4f6f3e7de6146c42ff87d38058c88cb19044df7731ec6bb5804caf7d",
+    "retrievedAt": "2026-09-30T23:44:14.8588550Z",
+    "sha256": "5db14f4826ba451b779cbf25ad363f04d6dce20d334d61dfafdd3a5ff64a40e7",
+    "inputFilename": "cities15000.txt",
+    "archiveSha256": "44347468d5656101a999ba0cbb64b0cbdc7c2b48de83c8f6e129b50e697dd05d",
     "license": "CC BY 4.0",
     "attribution": "Contains modified GeoNames data, licensed under CC BY 4.0.",
     "selectorVersion": "1"
+  },
+  "cityWikidataIdentities": {
+    "source": "Wikidata",
+    "url": "https://www.wikidata.org/",
+    "license": "CC0-1.0",
+    "property": "P1566 (GeoNames ID)",
+    "validatedAt": "2026-10-20",
+    "revalidatedAt": "2026-10-27",
+    "auditCommand": "node scripts/verify-city-wikidata-identities.mjs",
+    "matchingGeoNamesIds": 9470,
+    "manualExceptions": [
+      {
+        "cityGeoNamesId": 3128760,
+        "wikidataId": "Q1492",
+        "reason": "Barcelona name, Spain country (Q29), and coordinates agree; Wikidata P1566 lists 6356055."
+      }
+    ]
+  },
+  "cityAdministrativeNames": {
+    "selectorVersion": "1",
+    "admin1": {
+      "dataset": "GeoNames admin1CodesASCII",
+      "url": "https://download.geonames.org/export/dump/admin1CodesASCII.txt",
+      "retrievedAt": "2026-09-25",
+      "sha256": "1da92a6323a5fec3176f3f743bf4cf4040fd56a876da55e46fbca23c863aa60a",
+      "inputFilename": "admin1CodesASCII.txt",
+      "license": "CC BY 4.0",
+      "attribution": "Contains modified GeoNames data, licensed under CC BY 4.0.",
+      "selectorVersion": "1"
+    },
+    "admin2": {
+      "dataset": "GeoNames admin2Codes",
+      "url": "https://download.geonames.org/export/dump/admin2Codes.txt",
+      "retrievedAt": "2026-09-25",
+      "sha256": "63a82be925b8704abae683a89e32f40b22f618a93efc4e676e912873f8a3be20",
+      "inputFilename": "admin2Codes.txt",
+      "license": "CC BY 4.0",
+      "attribution": "Contains modified GeoNames data, licensed under CC BY 4.0.",
+      "selectorVersion": "1"
+    }
   }
 }

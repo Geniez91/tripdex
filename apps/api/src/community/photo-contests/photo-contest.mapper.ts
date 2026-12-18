@@ -8,7 +8,7 @@ export class PhotoContestMapper {
     return {
       id: contest.id, country: { id: country.id, iso2: country.iso2, iso3: country.iso3, name: country.name },
       startsAt: new Date(contest.startsAt).toISOString(), endsAt: new Date(contest.endsAt).toISOString(),
-      status: contest.status, winnerSubmissionId: contest.winnerSubmissionId,
+      status: contest.status, winnerSubmissionId: submissions.some(item => item.id === contest.winnerSubmissionId) ? contest.winnerSubmissionId : null,
       acceptsEntries: acceptsEntries(contest, now),
       totalVotes: submissions.reduce((sum, item) => sum + item.votes, 0),
       submissions: submissions.map(item => ({

@@ -5,4 +5,5 @@ export interface ICityRecord {
   slug: string;
   latitude: number;
   longitude: number;
+  wikidataId: string | null;
 }

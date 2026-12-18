@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   parseGeoNamesRows,
   prepareCityCandidates,
+  verifyGeoNamesInput,
 } from "./prepare-city-candidates.mjs";
 import {
   LEGACY_CITY_IDENTITIES,
@@ -203,6 +204,31 @@ test("allows reviewed candidates that are not selected for publication", () => {
         { geonamesId: 1, countryIso2: "ZZ", reviewStatus: "selected" },
         { geonamesId: 2, countryIso2: "ZZ", reviewStatus: "unreviewed" },
       ],
+      candidateInput: { sha256: "current-source" },
+      citySource: { sha256: "current-source" },
     }),
+  );
+});
+
+test("rejects a candidate artifact generated from a different GeoNames source", () => {
+  assert.throws(
+    () =>
+      validateCityCatalog({
+        countries: [],
+        cities: [],
+        candidates: [],
+        candidateInput: { sha256: "stale-source" },
+        citySource: { sha256: "current-source" },
+      }),
+    /candidate artifact source checksum differs from the authoritative GeoNames city source/,
+  );
+});
+test("rejects GeoNames input whose checksum differs from the pinned source", () => {
+  assert.throws(
+    () =>
+      verifyGeoNamesInput(Buffer.from("different source"), {
+        sha256: "0".repeat(64),
+      }),
+    /checksum differs from the pinned source/,
   );
 });

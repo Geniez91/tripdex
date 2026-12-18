@@ -1,5 +1,5 @@
 import {
-  Controller,
+  Controller, Req, UseGuards,
   Get,
   Header,
   HttpCode,
@@ -7,6 +7,8 @@ import {
   Param,
   Query,
 } from '@nestjs/common';
+import { authenticatedUser, type IAuthRequest } from '../auth/auth-request.js';
+import { ProfileViewerGuard } from '../relationships/traveler-profile.controller.js';
 import { CommunityService } from './community.service.js';
 import { CommunityQueryPipe } from './community-query.pipe.js';
 import type { ICommunityQueryDto } from './dto/community-query.dto.js';
@@ -18,6 +20,17 @@ import type { ICommunityActivityQueryDto } from './dto/community-activity-query.
 import type { ICommunityActivityResponseDto } from './dto/community-activity-response.dto.js';
 import { CommunityCountryExplorerService } from './community-country-explorer.service.js';
 import type { ICommunityCountryExplorerDto } from './dto/community-country-explorer.dto.js';
+@Controller('community/open-contest')
+@UseGuards(ProfileViewerGuard)
+export class FeaturedContestController {
+  constructor(private readonly activity: CommunityActivityService) {}
+
+  @Get()
+  openContest(@Req() req: IAuthRequest) {
+    return this.activity.currentOpenContest(null, req[authenticatedUser]?.id);
+  }
+}
+
 @Controller('community')
 export class CommunityController {
   constructor(
@@ -25,6 +38,7 @@ export class CommunityController {
     private readonly activity: CommunityActivityService,
     private readonly countries: CommunityCountryExplorerService,
   ) {}
+
 
   @Get('activity')
   @HttpCode(HttpStatus.OK)

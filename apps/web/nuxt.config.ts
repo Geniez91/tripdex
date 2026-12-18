@@ -15,7 +15,40 @@ export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: true },
   modules: ["vuetify-nuxt-module"],
+  vuetify: {
+    // Keep Nuxt's useLayout; Vuetify's equivalent is available as useVLayout.
+    moduleOptions: { prefixComposables: ["useLayout"] },
+  },
   css: ["~/assets/main.css"],
+  hooks: {
+    "vite:extendConfig"(config, { isClient }) {
+      if (!isClient) return;
+      config.plugins?.push({
+        name: "tripdex:prebundle-client-dependencies",
+        apply: "serve",
+        configEnvironment: {
+          // Nuxt's SSR compatibility hook clears includes before Vite resolves them.
+          order: "post",
+          handler(name: string) {
+            if (name !== "client") return;
+            return {
+              optimizeDeps: {
+                include: [
+                  "@vue/devtools-core",
+                  "@vue/devtools-kit",
+                  "@supabase/supabase-js",
+                  "maplibre-gl",
+                  "vue-chartjs",
+                  "chart.js",
+                  "d3-geo",
+                ],
+              },
+            };
+          },
+        },
+      });
+    },
+  },
   runtimeConfig: {
     public: {
       apiBase: "http://localhost:3001",

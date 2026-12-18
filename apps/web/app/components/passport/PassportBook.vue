@@ -7,6 +7,7 @@ const props = defineProps<{
   countries: Country[];
   loading?: boolean;
   failed?: boolean;
+  hideAccountActions?: boolean;
 }>();
 defineEmits<{ retry: []; logout: [] }>();
 const initials = computed<string | undefined>(() =>
@@ -46,7 +47,7 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
       <p class="identity-note">
         Le monde pour horizon.<br />Tes souvenirs pour bagage.
       </p>
-      <button class="passport-logout" type="button" @click="$emit('logout')">
+      <button v-if="!hideAccountActions" class="passport-logout" type="button" @click="$emit('logout')">
         Se déconnecter
       </button>
     </section>
@@ -93,12 +94,18 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
             :key="country.id"
             class="badge-slot badge-earned"
           >
-            <TravelStamp
-              :destination="country.name"
-              :country="country.iso2"
-              :seed="country.iso2"
-              collectible
-            />
+            <NuxtLink
+              :to="`/countries/${country.slug}`"
+              :aria-label="`Voir mon exploration : ${country.name}`"
+              class="passport-country-link"
+            >
+              <TravelStamp
+                :destination="country.name"
+                :country="country.iso2"
+                :seed="country.iso2"
+                collectible
+              />
+            </NuxtLink>
           </li>
           <li
             v-for="slot in emptySlots"
@@ -127,7 +134,7 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
   padding: 16px 22px 22px;
   border: 1px solid #9b8962;
   border-radius: 26px;
-  background: #182c40;
+  background: rgb(var(--v-theme-ink));
   box-shadow:
     inset 0 0 0 5px #20374b,
     inset 0 0 0 6px #b6a17855,
@@ -167,7 +174,7 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
 .collection-leaf {
   min-width: 0;
   color: #33483e;
-  background-color: #f7f2e5;
+  background-color: rgb(var(--v-theme-surface));
   background-image: repeating-linear-gradient(
     28deg,
     transparent 0 48px,
@@ -350,6 +357,9 @@ const emptySlots = computed<number>(() => 4 - (props.countries.length % 4));
   justify-content: center;
   min-width: 0;
 }
+.passport-country-link { display: block; width: 100%; border-radius: 8px; }
+.passport-country-link:hover :deep(.stamp-ring strong) { text-decoration: underline; }
+.passport-country-link:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 4px; }
 .badge-slot :deep(.is-collectible) {
   width: 100%;
   max-width: 150px;

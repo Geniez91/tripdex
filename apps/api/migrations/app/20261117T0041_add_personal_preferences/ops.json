@@ -1,0 +1,605 @@
+[
+  {
+    "id": "table.userCityPreference",
+    "label": "Create table \"userCityPreference\"",
+    "summary": "Creates table \"userCityPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "userCityPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"userCityPreference\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCityPreference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"userCityPreference\"",
+        "sql": "CREATE TABLE \"public\".\"userCityPreference\" (\n  \"cityId\" text NOT NULL,\n  \"favorite\" bool NOT NULL,\n  \"userId\" text NOT NULL,\n  \"wantToGo\" bool NOT NULL,\n  PRIMARY KEY (\"userId\", \"cityId\"),\n  CONSTRAINT \"user_city_preference_enabled_2a53d294\" CHECK (favorite OR \"wantToGo\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"userCityPreference\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCityPreference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.userCountryPreference",
+    "label": "Create table \"userCountryPreference\"",
+    "summary": "Creates table \"userCountryPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "userCountryPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"userCountryPreference\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCountryPreference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"userCountryPreference\"",
+        "sql": "CREATE TABLE \"public\".\"userCountryPreference\" (\n  \"countryId\" text NOT NULL,\n  \"favorite\" bool NOT NULL,\n  \"userId\" text NOT NULL,\n  \"wantToGo\" bool NOT NULL,\n  PRIMARY KEY (\"userId\", \"countryId\"),\n  CONSTRAINT \"user_country_preference_enabled_2a53d294\" CHECK (favorite OR \"wantToGo\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"userCountryPreference\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCountryPreference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.userPlacePreference",
+    "label": "Create table \"userPlacePreference\"",
+    "summary": "Creates table \"userPlacePreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "userPlacePreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"userPlacePreference\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userPlacePreference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"userPlacePreference\"",
+        "sql": "CREATE TABLE \"public\".\"userPlacePreference\" (\n  \"favorite\" bool NOT NULL,\n  \"placeId\" text NOT NULL,\n  \"userId\" text NOT NULL,\n  \"wantToGo\" bool NOT NULL,\n  PRIMARY KEY (\"userId\", \"placeId\"),\n  CONSTRAINT \"user_place_preference_enabled_2a53d294\" CHECK (favorite OR \"wantToGo\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"userPlacePreference\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userPlacePreference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.userCityPreference.userCityPreference_cityId_idx_1ab1b247",
+    "label": "Create index \"userCityPreference_cityId_idx_1ab1b247\" on \"userCityPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "userCityPreference_cityId_idx_1ab1b247",
+        "table": "userCityPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"userCityPreference_cityId_idx_1ab1b247\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCityPreference_cityId_idx_1ab1b247\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"userCityPreference_cityId_idx_1ab1b247\"",
+        "sql": "CREATE INDEX \"userCityPreference_cityId_idx_1ab1b247\" ON \"public\".\"userCityPreference\" (\"cityId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"userCityPreference_cityId_idx_1ab1b247\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCityPreference_cityId_idx_1ab1b247\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.userCityPreference.userCityPreference_userId_idx_a489d58a",
+    "label": "Create index \"userCityPreference_userId_idx_a489d58a\" on \"userCityPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "userCityPreference_userId_idx_a489d58a",
+        "table": "userCityPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"userCityPreference_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCityPreference_userId_idx_a489d58a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"userCityPreference_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"userCityPreference_userId_idx_a489d58a\" ON \"public\".\"userCityPreference\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"userCityPreference_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCityPreference_userId_idx_a489d58a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.userCountryPreference.userCountryPreference_countryId_idx_27b43b27",
+    "label": "Create index \"userCountryPreference_countryId_idx_27b43b27\" on \"userCountryPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "userCountryPreference_countryId_idx_27b43b27",
+        "table": "userCountryPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"userCountryPreference_countryId_idx_27b43b27\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCountryPreference_countryId_idx_27b43b27\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"userCountryPreference_countryId_idx_27b43b27\"",
+        "sql": "CREATE INDEX \"userCountryPreference_countryId_idx_27b43b27\" ON \"public\".\"userCountryPreference\" (\"countryId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"userCountryPreference_countryId_idx_27b43b27\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCountryPreference_countryId_idx_27b43b27\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.userCountryPreference.userCountryPreference_userId_idx_a489d58a",
+    "label": "Create index \"userCountryPreference_userId_idx_a489d58a\" on \"userCountryPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "userCountryPreference_userId_idx_a489d58a",
+        "table": "userCountryPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"userCountryPreference_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCountryPreference_userId_idx_a489d58a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"userCountryPreference_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"userCountryPreference_userId_idx_a489d58a\" ON \"public\".\"userCountryPreference\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"userCountryPreference_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userCountryPreference_userId_idx_a489d58a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.userPlacePreference.userPlacePreference_placeId_idx_918e92e1",
+    "label": "Create index \"userPlacePreference_placeId_idx_918e92e1\" on \"userPlacePreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "userPlacePreference_placeId_idx_918e92e1",
+        "table": "userPlacePreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"userPlacePreference_placeId_idx_918e92e1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userPlacePreference_placeId_idx_918e92e1\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"userPlacePreference_placeId_idx_918e92e1\"",
+        "sql": "CREATE INDEX \"userPlacePreference_placeId_idx_918e92e1\" ON \"public\".\"userPlacePreference\" (\"placeId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"userPlacePreference_placeId_idx_918e92e1\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userPlacePreference_placeId_idx_918e92e1\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.userPlacePreference.userPlacePreference_userId_idx_a489d58a",
+    "label": "Create index \"userPlacePreference_userId_idx_a489d58a\" on \"userPlacePreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "userPlacePreference_userId_idx_a489d58a",
+        "table": "userPlacePreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"userPlacePreference_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userPlacePreference_userId_idx_a489d58a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"userPlacePreference_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"userPlacePreference_userId_idx_a489d58a\" ON \"public\".\"userPlacePreference\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"userPlacePreference_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"userPlacePreference_userId_idx_a489d58a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.userCityPreference.userCityPreference_userId_fkey",
+    "label": "Add foreign key \"userCityPreference_userId_fkey\" on \"userCityPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "userCityPreference_userId_fkey",
+        "table": "userCityPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"userCityPreference_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userCityPreference_userId_fkey",
+          "public",
+          "\"public\".\"userCityPreference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"userCityPreference_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"userCityPreference\"\nADD CONSTRAINT \"userCityPreference_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"userCityPreference_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userCityPreference_userId_fkey",
+          "public",
+          "\"public\".\"userCityPreference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.userCityPreference.userCityPreference_cityId_fkey",
+    "label": "Add foreign key \"userCityPreference_cityId_fkey\" on \"userCityPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "userCityPreference_cityId_fkey",
+        "table": "userCityPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"userCityPreference_cityId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userCityPreference_cityId_fkey",
+          "public",
+          "\"public\".\"userCityPreference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"userCityPreference_cityId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"userCityPreference\"\nADD CONSTRAINT \"userCityPreference_cityId_fkey\"\nFOREIGN KEY (\"cityId\")\nREFERENCES \"public\".\"city\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"userCityPreference_cityId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userCityPreference_cityId_fkey",
+          "public",
+          "\"public\".\"userCityPreference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.userCountryPreference.userCountryPreference_userId_fkey",
+    "label": "Add foreign key \"userCountryPreference_userId_fkey\" on \"userCountryPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "userCountryPreference_userId_fkey",
+        "table": "userCountryPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"userCountryPreference_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userCountryPreference_userId_fkey",
+          "public",
+          "\"public\".\"userCountryPreference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"userCountryPreference_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"userCountryPreference\"\nADD CONSTRAINT \"userCountryPreference_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"userCountryPreference_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userCountryPreference_userId_fkey",
+          "public",
+          "\"public\".\"userCountryPreference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.userCountryPreference.userCountryPreference_countryId_fkey",
+    "label": "Add foreign key \"userCountryPreference_countryId_fkey\" on \"userCountryPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "userCountryPreference_countryId_fkey",
+        "table": "userCountryPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"userCountryPreference_countryId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userCountryPreference_countryId_fkey",
+          "public",
+          "\"public\".\"userCountryPreference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"userCountryPreference_countryId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"userCountryPreference\"\nADD CONSTRAINT \"userCountryPreference_countryId_fkey\"\nFOREIGN KEY (\"countryId\")\nREFERENCES \"public\".\"country\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"userCountryPreference_countryId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userCountryPreference_countryId_fkey",
+          "public",
+          "\"public\".\"userCountryPreference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.userPlacePreference.userPlacePreference_userId_fkey",
+    "label": "Add foreign key \"userPlacePreference_userId_fkey\" on \"userPlacePreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "userPlacePreference_userId_fkey",
+        "table": "userPlacePreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"userPlacePreference_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userPlacePreference_userId_fkey",
+          "public",
+          "\"public\".\"userPlacePreference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"userPlacePreference_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"userPlacePreference\"\nADD CONSTRAINT \"userPlacePreference_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"userPlacePreference_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userPlacePreference_userId_fkey",
+          "public",
+          "\"public\".\"userPlacePreference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.userPlacePreference.userPlacePreference_placeId_fkey",
+    "label": "Add foreign key \"userPlacePreference_placeId_fkey\" on \"userPlacePreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "userPlacePreference_placeId_fkey",
+        "table": "userPlacePreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"userPlacePreference_placeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userPlacePreference_placeId_fkey",
+          "public",
+          "\"public\".\"userPlacePreference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"userPlacePreference_placeId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"userPlacePreference\"\nADD CONSTRAINT \"userPlacePreference_placeId_fkey\"\nFOREIGN KEY (\"placeId\")\nREFERENCES \"public\".\"place\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"userPlacePreference_placeId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "userPlacePreference_placeId_fkey",
+          "public",
+          "\"public\".\"userPlacePreference\""
+        ]
+      }
+    ]
+  }
+]

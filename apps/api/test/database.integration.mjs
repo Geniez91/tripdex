@@ -6,6 +6,7 @@ import { TripsService } from '../dist/trips/trips.service.js';
 import { TripCoversService } from '../dist/trips/trip-covers.service.js';
 import { TripRepository } from '../dist/trips/repositories/trip.repository.js';
 import { TripCoversRepository } from '../dist/trips/repositories/trip-covers.repository.js';
+import { WikimediaPhotoResolver } from '../dist/places/wikimedia-photo.resolver.js';
 import { DEVELOPMENT_USER } from '../dist/current-user/development-user.js';
 
 test('Prisma 8: multi-country trips, unique visits, user isolation and rollback', async () => {
@@ -41,7 +42,7 @@ test('Prisma 8: multi-country trips, unique visits, user isolation and rollback'
         });
         // All fixtures and real service queries share one outer rollback-only transaction.
         const database = {
-          client: { orm: tx.orm, transaction: (fn) => fn(tx) },
+          client: { orm: tx.orm, raw: db.raw, runtime: () => tx, transaction: (fn) => fn(tx) },
         };
         const covers = new TripCoversService(
           new TripCoversRepository(database),
@@ -51,11 +52,13 @@ test('Prisma 8: multi-country trips, unique visits, user isolation and rollback'
             cleanup: async () => true,
           },
         );
-        const service = new TripsService(new TripRepository(database), covers);
+        const repository = new TripRepository(database);
+        const service = new TripsService(repository, covers, new WikimediaPhotoResolver());
+        assert.deepEqual(await repository.findVisitedCountries(temporaryUserId, '2026-05-01'), []);
         await service.create(otherId, {
           title: 'Japan for another user',
           startDate: '2025-01-01T00:00:00.000Z',
-          endDate: null,
+          endDate: '2025-01-07T00:00:00.000Z',
           cityIds: [],
           rating: null,
           review: null,
@@ -147,6 +150,11 @@ test('Prisma 8: multi-country trips, unique visits, user isolation and rollback'
           visibility: 'private',
           countryIds: [italy.id],
         });
+        assert.deepEqual(
+          (await repository.findVisitedCountries(temporaryUserId, '2026-04-15'))
+            .map(country => country.iso3).sort(),
+          ['ITA', 'JPN'],
+        );
         const revisit = await service.create(temporaryUserId, {
           title: 'France and Italy again',
           startDate: '2026-05-01T00:00:00.000Z',
@@ -177,8 +185,52 @@ test('Prisma 8: multi-country trips, unique visits, user isolation and rollback'
         assert.deepEqual(
           (await service.visitedCountries(otherId)).map(
             (country) => country.iso3,
-          ),
-          ['JPN'],
+          ).sort(),
+          ['FRA', 'ITA', 'JPN'],
+        );
+        await service.create(temporaryUserId, {
+          title: 'Trip exactly at the next UTC day',
+          startDate: '2026-05-02T00:00:00.000Z',
+          endDate: null,
+          cityIds: [],
+          rating: null,
+          review: null,
+          countryIds: [spain.id],
+        });
+        assert.deepEqual(
+          (await repository.findVisitedCountries(temporaryUserId, '2026-05-01'))
+            .map(country => country.iso3).sort(),
+          ['FRA', 'ITA', 'JPN'],
+        );
+        assert.deepEqual(
+          (await repository.findVisitedCountries(temporaryUserId, '2026-05-02'))
+            .map(country => country.iso3).sort(),
+          ['ESP', 'FRA', 'ITA', 'JPN'],
+        );
+        assert.deepEqual(
+          (await repository.findVisitedCountries(otherId, '2026-05-02'))
+            .map(country => country.iso3).sort(),
+          ['FRA', 'ITA', 'JPN'],
+        );
+        // The read model follows persisted links, without a cached visited flag.
+        await tx.orm.public.TripCountry.create({
+          tripId: trip.id,
+          countryId: spain.id,
+          position: 1,
+        });
+        assert.deepEqual(
+          (await repository.findVisitedCountries(temporaryUserId, '2026-05-01'))
+            .map(country => country.iso3).sort(),
+          ['ESP', 'FRA', 'ITA', 'JPN'],
+        );
+        await tx.execute(db.raw.sql`
+          DELETE FROM public."tripCountry"
+          WHERE "tripId" = ${trip.id} AND "countryId" = ${spain.id}
+        `.affectedCount().build());
+        assert.deepEqual(
+          (await repository.findVisitedCountries(temporaryUserId, '2026-05-01'))
+            .map(country => country.iso3).sort(),
+          ['FRA', 'ITA', 'JPN'],
         );
         const sameDateUserId = randomUUID();
         await tx.orm.public.User.create({

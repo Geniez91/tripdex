@@ -1,0 +1,386 @@
+[
+  {
+    "id": "table.achievementObservation",
+    "label": "Create table \"achievementObservation\"",
+    "summary": "Creates table \"achievementObservation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "achievementObservation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"achievementObservation\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"achievementObservation\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"achievementObservation\"",
+        "sql": "CREATE TABLE \"public\".\"achievementObservation\" (\n  \"code\" text NOT NULL,\n  \"observedAt\" timestamptz,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"userId\", \"code\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"achievementObservation\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"achievementObservation\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.collectionMilestone",
+    "label": "Create table \"collectionMilestone\"",
+    "summary": "Creates table \"collectionMilestone\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "collectionMilestone"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"collectionMilestone\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMilestone\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"collectionMilestone\"",
+        "sql": "CREATE TABLE \"public\".\"collectionMilestone\" (\n  \"collectionId\" text NOT NULL,\n  \"memberIds\" text NOT NULL,\n  \"name\" text NOT NULL,\n  \"observedAt\" timestamptz,\n  \"userId\" text NOT NULL,\n  \"version\" text NOT NULL,\n  PRIMARY KEY (\"userId\", \"collectionId\", \"version\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"collectionMilestone\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMilestone\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.achievementObservation.achievementObservation_userId_idx_a489d58a",
+    "label": "Create index \"achievementObservation_userId_idx_a489d58a\" on \"achievementObservation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "achievementObservation_userId_idx_a489d58a",
+        "table": "achievementObservation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"achievementObservation_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"achievementObservation_userId_idx_a489d58a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"achievementObservation_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"achievementObservation_userId_idx_a489d58a\" ON \"public\".\"achievementObservation\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"achievementObservation_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"achievementObservation_userId_idx_a489d58a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.collectionMilestone.collectionMilestone_userId_idx_a489d58a",
+    "label": "Create index \"collectionMilestone_userId_idx_a489d58a\" on \"collectionMilestone\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "collectionMilestone_userId_idx_a489d58a",
+        "table": "collectionMilestone"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"collectionMilestone_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMilestone_userId_idx_a489d58a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"collectionMilestone_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"collectionMilestone_userId_idx_a489d58a\" ON \"public\".\"collectionMilestone\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"collectionMilestone_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collectionMilestone_userId_idx_a489d58a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.achievementObservation.achievementObservation_userId_fkey",
+    "label": "Add foreign key \"achievementObservation_userId_fkey\" on \"achievementObservation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "achievementObservation_userId_fkey",
+        "table": "achievementObservation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"achievementObservation_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "achievementObservation_userId_fkey",
+          "public",
+          "\"public\".\"achievementObservation\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"achievementObservation_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"achievementObservation\"\nADD CONSTRAINT \"achievementObservation_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"achievementObservation_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "achievementObservation_userId_fkey",
+          "public",
+          "\"public\".\"achievementObservation\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.collectionMilestone.collectionMilestone_userId_fkey",
+    "label": "Add foreign key \"collectionMilestone_userId_fkey\" on \"collectionMilestone\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "collectionMilestone_userId_fkey",
+        "table": "collectionMilestone"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"collectionMilestone_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collectionMilestone_userId_fkey",
+          "public",
+          "\"public\".\"collectionMilestone\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"collectionMilestone_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"collectionMilestone\"\nADD CONSTRAINT \"collectionMilestone_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"collectionMilestone_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collectionMilestone_userId_fkey",
+          "public",
+          "\"public\".\"collectionMilestone\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.achievementObservation",
+    "label": "Enable row-level security on \"achievementObservation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "achievementObservation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"achievementObservation\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "achievementObservation"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"achievementObservation\"",
+        "sql": "ALTER TABLE \"public\".\"achievementObservation\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"achievementObservation\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "achievementObservation"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.collectionMilestone",
+    "label": "Enable row-level security on \"collectionMilestone\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "collectionMilestone"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"collectionMilestone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "collectionMilestone"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"collectionMilestone\"",
+        "sql": "ALTER TABLE \"public\".\"collectionMilestone\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"collectionMilestone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "collectionMilestone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "protect_observations",
+    "label": "Revoke direct client access",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "achievementObservation"
+      }
+    },
+    "precheck": [],
+    "postcheck": [],
+    "execute": [
+      {
+        "description": "Revoke direct client access",
+        "params": [],
+        "sql": "REVOKE ALL ON public.\"achievementObservation\", public.\"collectionMilestone\" FROM PUBLIC, anon, authenticated"
+      }
+    ]
+  },
+  {
+    "id": "baseline_achievements",
+    "label": "Capture existing achievements without occurrence dates",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "achievementObservation"
+      }
+    },
+    "precheck": [],
+    "postcheck": [],
+    "execute": [
+      {
+        "description": "Capture existing achievements without occurrence dates",
+        "params": [],
+        "sql": "WITH factual_trips AS (\n        SELECT id, \"userId\", \"startDate\", \"endDate\"\n        FROM public.trip\n        WHERE \"startDate\" < ((((CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date + 1)::timestamp) AT TIME ZONE 'UTC')\n      ), trip_owners AS (\n        SELECT id AS \"userId\" FROM public.\"user\"\n      ), trip_facts AS (\n        SELECT \"userId\", COUNT(*) AS \"tripCount\"\n        FROM factual_trips\n        GROUP BY \"userId\"\n      ), country_trips AS (\n        SELECT t.\"userId\", tc.\"countryId\", COUNT(*) AS \"tripCount\", MIN(t.\"startDate\") < MAX(t.\"startDate\") AS revisited\n        FROM factual_trips t\n        JOIN public.\"tripCountry\" tc ON tc.\"tripId\" = t.id\n        GROUP BY t.\"userId\", tc.\"countryId\"\n      ), country_facts AS (\n        SELECT \"userId\", COUNT(*) AS \"visitedCountryCount\",\n          SUM(\"tripCount\" - 1) FILTER (WHERE revisited) AS \"totalRevisits\",\n          MAX(\"tripCount\") FILTER (WHERE revisited) AS \"maxTripsInSameCountry\"\n        FROM country_trips GROUP BY \"userId\"\n      ), continent_facts AS (\n        SELECT country_trips.\"userId\", COUNT(DISTINCT c.\"continentCode\") AS \"exploredContinentCount\",\n          COUNT(*) FILTER (WHERE c.\"continentCode\" = 'AF') AS af,\n          COUNT(*) FILTER (WHERE c.\"continentCode\" = 'AS') AS asia,\n          COUNT(*) FILTER (WHERE c.\"continentCode\" = 'EU') AS eu,\n          COUNT(*) FILTER (WHERE c.\"continentCode\" = 'NA') AS na,\n          COUNT(*) FILTER (WHERE c.\"continentCode\" = 'SA') AS sa,\n          COUNT(*) FILTER (WHERE c.\"continentCode\" = 'OC') AS oc,\n          COUNT(*) FILTER (WHERE c.\"continentCode\" = 'AN') AS an\n        FROM country_trips\n        JOIN public.country c ON c.id = country_trips.\"countryId\"\n        GROUP BY country_trips.\"userId\"\n      ), trip_days AS (\n        SELECT \"userId\", id, (\"startDate\" AT TIME ZONE 'UTC')::date AS \"startDay\",\n          LEAST((COALESCE(\"endDate\", \"startDate\") AT TIME ZONE 'UTC')::date, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date) AS \"endDay\"\n        FROM factual_trips\n      ), ordered_periods AS (\n        SELECT *, MAX(\"endDay\") OVER (\n            PARTITION BY \"userId\" ORDER BY \"startDay\", \"endDay\", id\n            ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING\n          ) AS \"previousEndDay\"\n        FROM trip_days\n      ), period_groups AS (\n        SELECT *, SUM(CASE WHEN \"previousEndDay\" IS NULL OR \"startDay\" > \"previousEndDay\" + 1\n          THEN 1 ELSE 0 END) OVER (\n            PARTITION BY \"userId\" ORDER BY \"startDay\", \"endDay\", id\n            ROWS UNBOUNDED PRECEDING\n          ) AS \"groupId\"\n        FROM ordered_periods\n      ), merged_periods AS (\n        SELECT \"userId\", \"groupId\", MIN(\"startDay\") AS \"startDay\", MAX(\"endDay\") AS \"endDay\"\n        FROM period_groups GROUP BY \"userId\", \"groupId\"\n      ), travel_days AS (\n        SELECT \"userId\", SUM((\"endDay\" - \"startDay\") + 1) AS \"totalTravelDays\"\n        FROM merged_periods GROUP BY \"userId\"\n      ), voters AS (\n        SELECT \"userId\", COUNT(*) AS \"voteCount\"\n        FROM public.\"photoContestVote\" GROUP BY \"userId\"\n      ), winners AS (\n        SELECT submission.\"userId\", COUNT(*) AS \"winCount\"\n        FROM public.\"photoContest\" contest\n        JOIN public.\"photoContestSubmission\" submission ON submission.id = contest.\"winnerSubmissionId\"\n        WHERE contest.status = 'CLOSED'\n        GROUP BY submission.\"userId\"\n      ), facts AS (\n        SELECT trip_owners.\"userId\", COALESCE(trip_facts.\"tripCount\", 0) AS \"tripCount\",\n          COALESCE(country_facts.\"visitedCountryCount\", 0) AS \"visitedCountryCount\",\n          COALESCE(country_facts.\"totalRevisits\", 0) AS \"totalRevisits\",\n          COALESCE(country_facts.\"maxTripsInSameCountry\", 0) AS \"maxTripsInSameCountry\",\n          COALESCE(continent_facts.\"exploredContinentCount\", 0) AS \"exploredContinentCount\",\n          COALESCE(continent_facts.af, 0) AS af, COALESCE(continent_facts.asia, 0) AS asia,\n          COALESCE(continent_facts.eu, 0) AS eu, COALESCE(continent_facts.na, 0) AS na,\n          COALESCE(continent_facts.sa, 0) AS sa, COALESCE(continent_facts.oc, 0) AS oc,\n          COALESCE(continent_facts.an, 0) AS an,\n          COALESCE(travel_days.\"totalTravelDays\", 0) AS \"totalTravelDays\",\n          COALESCE(voters.\"voteCount\", 0) AS \"voteCount\", COALESCE(winners.\"winCount\", 0) AS \"winCount\"\n        FROM trip_owners\n        LEFT JOIN trip_facts ON trip_facts.\"userId\" = trip_owners.\"userId\"\n        LEFT JOIN country_facts ON country_facts.\"userId\" = trip_owners.\"userId\"\n        LEFT JOIN continent_facts ON continent_facts.\"userId\" = trip_owners.\"userId\"\n        LEFT JOIN travel_days ON travel_days.\"userId\" = trip_owners.\"userId\"\n        LEFT JOIN voters ON voters.\"userId\" = trip_owners.\"userId\"\n        LEFT JOIN winners ON winners.\"userId\" = trip_owners.\"userId\"\n      )\nINSERT INTO public.\"achievementObservation\" (\"userId\",code)\nSELECT \"userId\", code FROM facts CROSS JOIN LATERAL (VALUES\n('PREMIER_VOYAGE', \"tripCount\" >= 1),\n('PREMIER_PAS', \"visitedCountryCount\" >= 1),\n('GLOBE_TROTTER', \"visitedCountryCount\" >= 10),\n('GRAND_EXPLORATEUR', \"visitedCountryCount\" >= 25),\n('PREMIERS_PAS_EUROPE', eu >= 1),\n('PREMIERS_PAS_AFRIQUE', af >= 1),\n('PREMIERS_PAS_ASIE', asia >= 1),\n('PREMIERS_PAS_AMERIQUE_NORD', na >= 1),\n('PREMIERS_PAS_AMERIQUE_SUD', sa >= 1),\n('PREMIERS_PAS_OCEANIE', oc >= 1),\n('PREMIERS_PAS_ANTARCTIQUE', an >= 1),\n('NOUVEAU_CONTINENT', \"exploredContinentCount\" >= 2),\n('TROIS_HORIZONS', \"exploredContinentCount\" >= 3),\n('DEJA_VU', \"totalRevisits\" >= 1),\n('CANT_STAY_AWAY', \"maxTripsInSameCountry\" >= 3),\n('TRENTE_JOURS_AILLEURS', \"totalTravelDays\" >= 30),\n('CENT_JOURS_SUR_LA_ROUTE', \"totalTravelDays\" >= 100),\n('LA_VOIX_DU_VOYAGEUR', \"voteCount\" >= 1),\n('PHOTOGRAPHE_TRIPDEX', \"winCount\" >= 1)) achieved(code, unlocked) WHERE unlocked"
+      }
+    ]
+  },
+  {
+    "id": "baseline_collections",
+    "label": "Capture already completed collection versions without occurrence dates",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "achievementObservation"
+      }
+    },
+    "precheck": [],
+    "postcheck": [],
+    "execute": [
+      {
+        "description": "Capture already completed collection versions without occurrence dates",
+        "params": [],
+        "sql": "WITH versions AS (SELECT c.id,c.name,array_agg(m.\"placeId\" ORDER BY m.\"placeId\") AS ids FROM public.collection c JOIN public.\"collectionMember\" m ON m.\"collectionId\"=c.id GROUP BY c.id,c.name),\nvisits AS (SELECT t.\"userId\",array_agg(DISTINCT p.\"placeId\") AS ids FROM public.trip t JOIN public.\"tripPlace\" p ON p.\"tripId\"=t.id WHERE t.\"startDate\" < ((((CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date+1)::timestamp) AT TIME ZONE 'UTC') GROUP BY t.\"userId\")\nINSERT INTO public.\"collectionMilestone\" (\"userId\",\"collectionId\",version,\"memberIds\",name)\nSELECT visits.\"userId\",v.id,encode(sha256(convert_to(array_to_json(v.ids)::text,'UTF8')),'hex'),array_to_json(v.ids)::text,v.name FROM versions v JOIN visits ON visits.ids @> v.ids"
+      }
+    ]
+  }
+]

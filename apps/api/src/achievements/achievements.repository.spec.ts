@@ -36,16 +36,18 @@ describe('AchievementsRepository', () => {
 
   it('maps the fixed community aggregate without per-achievement queries', async () => {
     const aggregate = {
-      eligibleUserCount: 2, premierVoyage: 2, premierPas: 2, globeTrotter: 1, grandExplorateur: 0,
+      eligibleUserCount: 2, contestEligibleUserCount: 3, premierVoyage: 2, premierPas: 2, globeTrotter: 1, grandExplorateur: 0,
       premiersPasEurope: 1, premiersPasAfrique: 0, premiersPasAsie: 1, premiersPasAmeriqueNord: 0,
       premiersPasAmeriqueSud: 0, premiersPasOceanie: 0, premiersPasAntarctique: 0,
       nouveauContinent: 1, troisHorizons: 0, dejaVu: 1, cantStayAway: 1,
       trenteJoursAilleurs: 1, centJoursSurLaRoute: 0, laVoixDuVoyageur: 1, photographeTripdex: 1,
     };
     const query = jest.fn(async function* () { yield aggregate; });
-    const sql = (strings: TemplateStringsArray) => {
+    const sql = (strings: TemplateStringsArray, ...parameters: unknown[]) => {
+      expect(parameters).toEqual(['2026-11-13T00:00:00.000Z', '2026-11-12']);
       const statement = strings.join('');
-      expect(statement).toContain('WITH trip_facts AS');
+      expect(statement).toContain('WITH factual_trips AS');
+      expect(statement).toContain('LEAST(');
       expect(statement).toContain('COUNT(*) AS "tripCount"');
       expect(statement).toContain('FROM country_trips');
       expect(statement).toContain('previousEndDay');
@@ -61,9 +63,10 @@ describe('AchievementsRepository', () => {
       ],
     }).compile();
 
-    const result = await module.get(AchievementsRepository).communityStats();
+    const result = await module.get(AchievementsRepository).communityStats('2026-11-12');
 
     expect(result.eligibleUserCount).toBe(2);
+    expect(result.contestEligibleUserCount).toBe(3);
     expect(result.holderCounts).toMatchObject({
       PREMIER_VOYAGE: 2, GLOBE_TROTTER: 1, PREMIERS_PAS_ASIE: 1,
       DEJA_VU: 1, CANT_STAY_AWAY: 1, TRENTE_JOURS_AILLEURS: 1,

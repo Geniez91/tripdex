@@ -28,7 +28,15 @@ test("navigation keeps parent sections active across nested routes", () => {
     ["/trips/trip-a", "journal"],
     ["/profile/map", "map"],
     ["/profile/map/overview", "map"],
-    ["/profile", "profile"],
+    ["/map", "map"],
+    ["/map/dex", "map"],
+    ["/map/achievements", "map"],
+    ["/profile", null],
+    ["/profile/favorites", null],
+    ["/profile/want-to-go", null],
+    ["/lists", null],
+    ["/lists/want-to-go", null],
+    ["/lists/favorites", null],
   ]);
 
   // Act / Assert
@@ -61,7 +69,7 @@ function navComponent(route) {
 async function mountNavigation(path = '/journal') {
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/', component: {} }, { path: '/journal', component: {} },
-    { path: '/profile/map', component: {} }, { path: '/profile', component: {} },
+    { path: '/map', component: {} }, { path: '/dex', component: {} }, { path: '/profile', component: {} },
   ] });
   await router.push(path); await router.isReady();
   const node = tag => ({ tag, children: [] });
@@ -95,11 +103,11 @@ test('global action is icon-only with an accessible name and the existing form t
   const h = await mountNavigation();
   try {
     const action = h.find('a').find(a => a.class === 'navigation-action');
-    assert.equal(action.href, '/#trip-form-title');
+    assert.equal(action.href, '/?log=trip');
     assert.equal(action['aria-label'], 'Logger un voyage');
     assert.equal(action.children.some(child => child.tag === 'i'), true);
     assert.equal(action.children.some(child => child.text === 'Logger un voyage'), false);
-    assert.equal(h.find('a').length, 5);
+    assert.equal(h.find('a').length, 4);
   } finally { h.dispose(); }
 });
 for (const interaction of ['desktop click', 'mobile tap']) {
@@ -108,7 +116,7 @@ for (const interaction of ['desktop click', 'mobile tap']) {
     try {
       const action = h.find('a').find(a => a.class === 'navigation-action');
       await click(action); await Vue.nextTick();
-      assert.equal(h.router.currentRoute.value.fullPath, '/#trip-form-title');
+      assert.equal(h.router.currentRoute.value.fullPath, '/?log=trip');
       assert.equal(action['aria-current'], 'false');
       assert.doesNotMatch(action.class, /is-active|router-link-active/);
       assert.equal(activeNavigation(h.router.currentRoute.value.path), 'explorer');
@@ -127,8 +135,8 @@ for (const event of ['onFocus', 'onMouseenter']) {
 test('existing destination links and contextual CTAs are preserved', async () => {
   const h = await mountNavigation();
   try {
-    assert.deepEqual(h.find('a').slice(0, 4).map(a => a.href), ['/', '/journal', '/profile/map', '/profile']);
-    for (const link of h.find('a').slice(0, 4)) {
+    assert.deepEqual(h.find('a').slice(0, 3).map(a => a.href), ['/', '/journal', '/map']);
+    for (const link of h.find('a').slice(0, 3)) {
       await click(link); await Vue.nextTick();
       assert.equal(h.router.currentRoute.value.path, link.href);
     }
@@ -136,13 +144,19 @@ test('existing destination links and contextual CTAs are preserved', async () =>
     const explorer = readFileSync(new URL('../../app/pages/index.vue', import.meta.url), 'utf8');
     assert.match(journal, /Ajouter au journal/);
     assert.match(journal, /Enregistrer un premier voyage/);
-    assert.match(explorer, /href="#trip-form-title"[\s\S]*?Logger un voyage/);
+    assert.match(explorer, /@click="logDialog = true"[\s\S]*?Logger un voyage/);
   } finally { h.dispose(); }
 });
 test('mobile keeps the existing bottom bar and allocates a comfortable action target', () => {
   const css = descriptor.styles[0].content;
   assert.match(css, /width: 44px/); assert.match(css, /height: 44px/);
   assert.match(css, /@media \(max-width: 959px\)/);
-  assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) 52px/);
+  assert.match(css, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\) 52px/);
   assert.match(css, /safe-area-inset-bottom/);
+});
+
+test("Profile has one primary link while guests keep account actions", () => {
+  const shell = readFileSync(new URL("../../app/components/tripdex/AppShell.vue", import.meta.url), "utf8");
+  assert.doesNotMatch(shell, /to="\/profile"/);
+  assert.match(shell, /v-else class="account-actions"[\s\S]*?to="\/login"[\s\S]*?to="\/register"/);
 });

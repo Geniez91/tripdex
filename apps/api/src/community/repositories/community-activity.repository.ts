@@ -1,3 +1,5 @@
+import { anonymousTripScope } from '../../privacy/social-visibility.js';
+import { utcToday } from '../../trips/travel-date.js';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../prisma/database.service.js';
 import type { ICommunityActivityCursor } from '../dto/community-activity-query.dto.js';
@@ -10,7 +12,9 @@ export class CommunityActivityRepository {
   async list(
     limit: number,
     cursor: ICommunityActivityCursor | null,
+    today = utcToday(),
   ): Promise<ICommunityActivityRow[]> {
+    const scope = anonymousTripScope(today);
     const cursorCreatedAt = cursor?.createdAt ?? '9999-12-31T23:59:59.999Z';
     const cursorId = cursor?.id ?? '';
     const plan = this.database.client.raw.sql`
@@ -20,7 +24,9 @@ export class CommunityActivityRepository {
           u.username, u."avatarUrl"
         FROM public.trip t
         JOIN public."user" u ON u.id = t."userId"
-        WHERE t.visibility = 'public'
+        WHERE t.visibility = ${scope.tripVisibility}
+          AND u."profileVisibility" = ${scope.profileVisibility}
+          AND t."startDate" < ${scope.before}
           AND (
             t."createdAt" < ${cursorCreatedAt}::timestamptz
             OR (t."createdAt" = ${cursorCreatedAt}::timestamptz AND 'trip:' || t.id < ${cursorId})

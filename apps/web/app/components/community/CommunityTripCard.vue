@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import type { TripCommunityActivity } from "~/types/interfaces/community";
 import { formatDate, formatTripPeriod } from "~/utils/dates";
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
@@ -18,7 +18,7 @@ defineProps<{ activity: TripCommunityActivity }>();
         }}</span>
       </VAvatar>
       <div>
-        <strong>{{ activity.user.username }}</strong>
+        <NuxtLink :to="`/u/${encodeURIComponent(activity.user.username)}`">{{ activity.user.username }}</NuxtLink>
         <span>a enregistré un voyage</span>
       </div>
       <time :datetime="activity.activityDate">{{

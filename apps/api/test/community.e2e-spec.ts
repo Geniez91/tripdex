@@ -5,6 +5,7 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { CommunityController } from '../src/community/community.controller.js';
+import { CommunityCountryExplorerService } from '../src/community/community-country-explorer.service.js';
 import { CommunityService } from '../src/community/community.service.js';
 import { CommunityActivityService } from '../src/community/community-activity.service.js';
 import { ResidenceController } from '../src/auth/residence.controller.js';
@@ -19,7 +20,8 @@ describe('Community HTTP contract', () => {
     const module = await Test.createTestingModule({
       controllers: [CommunityController, ResidenceController],
       providers: [
-        { provide: CommunityService, useValue: { statistics } },
+        { provide: CommunityCountryExplorerService, useValue: {} },
+          { provide: CommunityService, useValue: { statistics } },
         { provide: CommunityActivityService, useValue: { list: activity } },
         { provide: ResidenceService, useValue: {} },
       ],

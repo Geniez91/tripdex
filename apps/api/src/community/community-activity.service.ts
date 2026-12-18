@@ -82,8 +82,8 @@ export class CommunityActivityService {
     return encodeActivityCursor(page[page.length - 1].cursor);
   }
 
-  private async currentOpenContest(
-    cursor: ICommunityActivityQueryDto['cursor'],
+  async currentOpenContest(
+    cursor: ICommunityActivityQueryDto['cursor'], viewer?: string,
   ): Promise<IPhotoContestActivityItemDto | null> {
     if (cursor) {
       return null;
@@ -97,7 +97,7 @@ export class CommunityActivityService {
       return null;
     }
 
-    const detail = await this.contestService.detail(current.id);
+    const detail = await this.contestService.detail(current.id, viewer);
 
     return PhotoContestMapper.activity(detail);
   }
@@ -108,6 +108,7 @@ export class CommunityActivityService {
     const rows = await this.activities.list(
       query.limit,
       query.cursor,
+      this.clock.now().toISOString().slice(0, 10),
     );
 
     const tripRecords = CommunityActivityMapper.group(rows);

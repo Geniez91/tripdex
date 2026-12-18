@@ -30,7 +30,7 @@ async function refresh(): Promise<void> {
   try {
     contest.value = await getPhotoContest(config.public.apiBase, id);
     await loadParticipation();
-  } catch { error.value = "Impossible de charger tous les détails du concours. Réessayez."; }
+  } catch { error.value = "Impossible de charger tous les détails du concours."; }
   finally { loading.value = false; }
 }
 onMounted(async () => { await auth.initialize(); await refresh(); });

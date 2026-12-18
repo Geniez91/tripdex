@@ -51,10 +51,11 @@ Never treat normal feature work against an existing TripDex database as initiali
 ### D. Existing Database Schema Update/Migration
 
 1. Inspect the current contract, migration history, target database, and whether it is isolated local development or shared/reviewable.
+   On resumption, compare the existing versioned migration and target marker with the verified contract. Continue from the first unfinished step; never reapply an already verified migration.
 2. Make the minimal source-contract change, then run `npx prisma contract emit` and inspect generated artifact diffs.
-3. For an isolated local development database, preview with `npx prisma db update --dry-run`. Inspect every structural or destructive operation and stop on unexpected impact.
-4. Apply the reviewed local update with `npx prisma db update`; `npx prisma db update -y` is supported only after the impact has been reviewed and non-interactive confirmation is appropriate.
-5. Do not use `db update` for shared or production-like databases: it writes no migration history. Follow the installed Prisma 8 migration guidance to produce and review the versioned migration workflow in `migrations/app` before applying it.
+3. Choose by delivery intent as well as target. For a temporary sync on an isolated local development database, preview with `npx prisma db update --dry-run`. Inspect every structural or destructive operation and stop on unexpected impact.
+4. For that temporary sync only, apply the reviewed local update with `npx prisma db update`; `npx prisma db update -y` is supported only after the impact has been reviewed and non-interactive confirmation is appropriate.
+5. For a structural change intended for commit and deployment across environments, produce and review a versioned migration in `migrations/app` using the installed Prisma 8 workflow, even when developing locally. A history-free `db update` cannot deliver that migration. Never use it on a shared or production-like database.
 6. Use `npx prisma db verify` for explicit verification or drift diagnosis. A successful `db update` already verifies the schema, so do not run verification mechanically.
 7. When application behavior changed, invoke `targeted-validation` for the relevant focused tests.
 

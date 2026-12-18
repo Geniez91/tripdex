@@ -34,6 +34,7 @@ export class CreateTripPipe implements PipeTransform<unknown, ICreateTripDto> {
             'endDate',
             'countryIds',
             'cityIds',
+            'placeIds',
             'rating',
             'review',
             'visibility',
@@ -87,6 +88,20 @@ export class CreateTripPipe implements PipeTransform<unknown, ICreateTripDto> {
     if (new Set(cityIds).size !== cityIds.length) {
       throw new BadRequestException('Each city can only be selected once.');
     }
+    const placeIds = input.placeIds == null ? [] : input.placeIds;
+    if (
+      !Array.isArray(placeIds) ||
+      placeIds.length > 249 ||
+      !placeIds.every(
+        (id): id is string =>
+          typeof id === 'string' && id.length > 0 && id.length <= 128,
+      )
+    ) {
+      throw new BadRequestException('Select valid place IDs.');
+    }
+    if (new Set(placeIds).size !== placeIds.length) {
+      throw new BadRequestException('Each place can only be selected once.');
+    }
     const rating = input.rating == null ? null : input.rating;
     if (
       rating !== null &&
@@ -109,9 +124,9 @@ export class CreateTripPipe implements PipeTransform<unknown, ICreateTripDto> {
       );
     }
     const visibility = input.visibility == null ? 'private' : input.visibility;
-    if (visibility !== 'public' && visibility !== 'private') {
+    if (visibility !== 'public' && visibility !== 'private' && visibility !== 'friends') {
       throw new BadRequestException(
-        'visibility must be either public or private.',
+        'visibility must be public, friends or private.',
       );
     }
     return {
@@ -120,6 +135,7 @@ export class CreateTripPipe implements PipeTransform<unknown, ICreateTripDto> {
       endDate,
       countryIds: input.countryIds,
       cityIds,
+      placeIds,
       rating,
       review: review?.trim() || null,
       visibility,

@@ -1,6 +1,6 @@
 import { defineVuetifyConfiguration } from "vuetify-nuxt-module/custom-configuration";
 
-// TripDex: marine structure, sea actions, warm surfaces and a restrained sun accent.
+// Atlas navigation, travel journal actions, and explicit visited states.
 export default defineVuetifyConfiguration({
   icons: { defaultSet: "mdi" },
   theme: {
@@ -9,25 +9,30 @@ export default defineVuetifyConfiguration({
       tripdex: {
         dark: false,
         colors: {
-          primary: "#27677C",
+          primary: "#315B6D",
           secondary: "#C88B3A",
-          surface: "#FFFEFA",
-          background: "#FAF3E3",
-          ink: "#182C40",
+          surface: "#FFFDF9",
+          background: "#FAF8F3",
+          ink: "#17212B",
           muted: "#596B74",
           sun: "#E8BA59",
-          outline: "#D7DDD8",
+          outline: "#DCD6CB",
           ocean: "#EAF2F3",
           "map-land": "#CFDAD9",
           "map-border": "#607A84",
           "map-visited": "#27677C",
           "map-selected": "#E8BA59",
           "on-sun": "#182C40",
+          "travel-action": "#A74734",
+          "on-travel-action": "#FFFFFF",
+          visited: "#71806B",
+          "on-visited": "#FFFFFF",
+          info: "#315B6D",
           success: "#38654C",
           warning: "#8A601F",
           error: "#A43838",
-          "on-surface": "#253B49",
-          "on-background": "#253B49",
+          "on-surface": "#17212B",
+          "on-background": "#17212B",
           "on-primary": "#FFFFFF",
         },
       },
@@ -51,6 +56,6 @@ export default defineVuetifyConfiguration({
       color: "primary",
       density: "comfortable",
     },
-    VChip: { color: "secondary", rounded: "lg", size: "small" },
+    VChip: { color: "ink", variant: "tonal", rounded: "lg", size: "small" },
   },
 });

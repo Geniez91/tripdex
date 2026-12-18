@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { harness } from "./auth-harness.mjs";
 
-for (const path of ["/journal", "/trips/trip-a", "/profile", "/profile/map"]) {
+for (const path of ["/journal", "/trips/trip-a", "/profile", "/profile/map", "/map", "/map/dex", "/map/passport"]) {
   test(`global middleware redirects anonymous ${path} to login`, async () => {
     // Arrange
     const h = harness(null);
@@ -52,4 +52,14 @@ test("an Auth outage does not redirect a private session to login", async () => 
   assert.equal(result, undefined);
   assert.equal(h.auth.status.value, "error");
   assert.equal(h.signouts, 0);
+});
+
+test("Profile lists preserve category and fragment in the login return path", async () => {
+  const h = harness(null);
+  const middleware = h.load("../app/middleware/auth.global.ts").default;
+  const path = "/profile/want-to-go";
+  const fullPath = path + "?category=places#preference-heading";
+  const result = await middleware({ path, fullPath });
+  assert.equal(result.redirect.path, "/login");
+  assert.equal(result.redirect.query.redirect, fullPath);
 });

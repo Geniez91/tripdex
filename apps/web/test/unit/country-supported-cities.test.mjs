@@ -32,6 +32,24 @@ test("city API service sends the scoped countryId and optional text query", asyn
   assert.equal(request[1].signal, controller.signal);
 });
 
+test("catalog city state remains on the catalog API rather than the map API", () => {
+  const source = readApp("composables/useCountryCities.ts");
+  assert.match(source, /from "~\/services\/api\/cities"/);
+  assert.match(source, /getCities\(baseURL, requestedCountryId, nextController\.signal\)/);
+  assert.doesNotMatch(source, /getCityMap/);
+});
+
+test("country City selector uses a local searchable multi-select over the complete loaded collection", () => {
+  const source = readApp("components/CountrySupportedCities.vue");
+  assert.match(source, /<VAutocomplete/);
+  assert.match(source, /:items="cities"/);
+  assert.match(source, /item-value="id"/);
+  assert.match(source, /multiple/);
+  assert.match(source, /chips/);
+  assert.match(source, /closable-chips/);
+  assert.doesNotMatch(source, /type="checkbox"/);
+});
+
 test("country city state keeps the latest country when an earlier request resolves late", async () => {
   const requests = [];
   const service = {
@@ -99,6 +117,36 @@ test("country city state exposes neutral empty data and an API failure", async (
   }
 });
 
+test("country city state retains Cities beyond the old 50-row boundary", async () => {
+  const completeCountryCities = Array.from({ length: 51 }, (_value, index) => ({
+    id: `city-${index + 1}`,
+    countryId: "country-a",
+    name: index === 50 ? "Baytown" : `City ${index + 1}`,
+    slug: `city-${index + 1}`,
+  }));
+  const module = { exports: {} };
+  vm.runInNewContext(
+    ts.transpileModule(readApp("composables/useCountryCities.ts"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    {
+      module, exports: module.exports,
+      require: name => name === "~/services/api/cities" ? { getCities: async () => completeCountryCities } : {},
+      ref: Vue.ref, watch: Vue.watch, onBeforeUnmount: () => {}, AbortController,
+    },
+  );
+  const scope = Vue.effectScope();
+  const state = scope.run(() => module.exports.useCountryCities(Vue.ref("country-a"), "https://api.tripdex.test"));
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await Vue.nextTick();
+    assert.equal(state.cities.value.length, 51);
+    assert.equal(state.cities.value[50].name, "Baytown");
+  } finally {
+    scope.stop();
+  }
+});
+
 test("trip city selections retain each selected country and remove only deselected countries", () => {
   const selection = loadModule("services/tripCitySelection.ts", {});
   const reconciled = selection.reconcileTripCitySelections(
@@ -107,4 +155,34 @@ test("trip city selections retain each selected country and remove only deselect
   );
   assert.deepEqual(JSON.parse(JSON.stringify(reconciled)), { "country-a": ["city-a"], "country-b": ["city-b"] });
   assert.equal(JSON.stringify(selection.flattenTripCitySelections(reconciled).sort()), JSON.stringify(["city-a", "city-b"]));
+});
+
+test("Explorer keeps trip logging compact and opens the existing form in a dialog", () => {
+  const source = readApp("pages/index.vue");
+  const form = readApp("components/TripForm.vue");
+  assert.match(source, /Logger un voyage/);
+  assert.match(source, /logDialog = ref\(false\)/);
+  assert.match(source, /<VDialog[\s\S]*?@created="onCreated"/);
+  assert.match(source, /class="explorer-log-link"[\s\S]*?@click="logDialog = true"/);
+  assert.doesNotMatch(source, /href="#trip-form-title"/);
+  assert.doesNotMatch(source, /<section class="explorer-log"/);
+  assert.match(form, /<legend>Explorer les villes/);
+  assert.match(form, /Explorer les villes pour \$\{country\.name\}/);
+});
+
+test("Community Explorer shows read-only city Place exploration on the same page", () => {
+  const source = readApp("components/community/CommunityExplorer.vue");
+  const places = readApp("components/CityPlaceExploration.vue");
+  assert.match(source, /@select-city="selectedCity = \$event"/);
+  assert.match(source, /<CityPlaceExploration :city="selectedCity"/);
+  assert.match(places, /discoverPlaces\(api, city\.countryId, city\.id/);
+  assert.match(places, /city-exploration-title/);
+  assert.match(places, /place\.name/);
+  assert.match(places, /place\.description/);
+  assert.match(places, /loading="lazy"/);
+  assert.match(places, /city-place-placeholder/);
+  assert.match(places, /markPlaceImageFailed\(place\.externalId\)/);
+  assert.doesNotMatch(`${source}\n${places}`, /materializePlace|addTripPlace/);
+  assert.match(source, /VTooltip/);
+  assert.doesNotMatch(source, /class="community-note"/);
 });

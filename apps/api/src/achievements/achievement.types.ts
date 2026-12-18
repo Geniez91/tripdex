@@ -28,6 +28,7 @@ export interface ICommunityAchievementCounts {
 
 export interface ICommunityAchievementStats {
   eligibleUserCount: number;
+  contestEligibleUserCount: number;
   holderCounts: Record<string, number>;
 }
 

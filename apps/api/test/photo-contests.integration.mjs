@@ -5,20 +5,25 @@ import { test } from 'node:test';
 import { Test } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import request from 'supertest';
-import { db } from '../src/prisma/db.ts';
-import { DatabaseService } from '../src/prisma/database.service.ts';
-import { PhotoContestController } from '../src/community/photo-contests/photo-contest.controller.ts';
-import { PhotoContestService, PhotoContestClock } from '../src/community/photo-contests/photo-contest.service.ts';
-import { PhotoContestRepository } from '../src/community/photo-contests/photo-contest.repository.ts';
-import { CommunityController } from '../src/community/community.controller.ts';
-import { CommunityService } from '../src/community/community.service.ts';
-import { CommunityActivityService } from '../src/community/community-activity.service.ts';
-import { CommunityActivityRepository } from '../src/community/repositories/community-activity.repository.ts';
-import { TripCoversService } from '../src/trips/trip-covers.service.ts';
-import { TripCoversRepository } from '../src/trips/repositories/trip-covers.repository.ts';
-import { CoverStorageService } from '../src/trips/cover-storage.service.ts';
-import { AuthGuard } from '../src/auth/guards/auth.guard.ts';
-import { authenticatedUser } from '../src/auth/auth-request.ts';
+import { db } from '../dist/prisma/db.js';
+import { DatabaseService } from '../dist/prisma/database.service.js';
+import { PhotoContestController } from '../dist/community/photo-contests/photo-contest.controller.js';
+import { PhotoContestService, PhotoContestClock } from '../dist/community/photo-contests/photo-contest.service.js';
+import { PhotoContestRepository } from '../dist/community/photo-contests/photo-contest.repository.js';
+import { ActivityRepository } from '../dist/activity/activity.repository.js';
+import { NotebookController } from '../dist/activity/notebook.controller.js';
+import { AchievementsService } from '../dist/achievements/achievements.service.js';
+import { DexRepository } from '../dist/dex/dex.repository.js';
+import { CommunityController, FeaturedContestController } from '../dist/community/community.controller.js';
+import { CommunityCountryExplorerService } from '../dist/community/community-country-explorer.service.js';
+import { CommunityService } from '../dist/community/community.service.js';
+import { CommunityActivityService } from '../dist/community/community-activity.service.js';
+import { CommunityActivityRepository } from '../dist/community/repositories/community-activity.repository.js';
+import { TripCoversService } from '../dist/trips/trip-covers.service.js';
+import { TripCoversRepository } from '../dist/trips/repositories/trip-covers.repository.js';
+import { CoverStorageService } from '../dist/trips/cover-storage.service.js';
+import { AuthGuard } from '../dist/auth/guards/auth.guard.js';
+import { authenticatedUser } from '../dist/auth/auth-request.js';
 
 test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', async t => {
   const rollback = new Error('rollback photo contest fixtures');
@@ -27,17 +32,20 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
       const database = { client: { orm: tx.orm, raw: db.raw,
         runtime: () => ({ query: plan => tx.query(plan) }), transaction: operation => operation(tx) } };
       const users = [randomUUID(), randomUUID(), randomUUID()];
-      for (const id of users) await tx.orm.public.User.create({ id, username: id, email: `${id}@tripdex.invalid` });
+      for (const id of users) await tx.orm.public.User.create({ profileVisibility: 'PUBLIC', id, username: id, email: `${id}@tripdex.invalid` });
       const country = await tx.orm.public.Country.create({ iso2: 'XZ', iso3: 'XZQ', name: 'Contest fixture', slug: randomUUID(), continentCode: 'AS' });
       const otherCountry = await tx.orm.public.Country.create({ iso2: 'XY', iso3: 'XYQ', name: 'Other fixture', slug: randomUUID(), continentCode: 'AS' });
       let now = new Date('2042-01-04T00:00:00.000Z');
       const signedPaths = [];
       const cleanedPaths = [];
       const module = await Test.createTestingModule({
-        controllers: [PhotoContestController, CommunityController],
-        providers: [PhotoContestService, PhotoContestRepository, CommunityActivityService, CommunityActivityRepository,
+        controllers: [PhotoContestController, CommunityController, FeaturedContestController, NotebookController],
+        providers: [ActivityRepository, { provide: AuthGuard, useValue: {} },
+          { provide: AchievementsService, useValue: {} }, { provide: DexRepository, useValue: {} },
+          PhotoContestService, PhotoContestRepository, CommunityActivityService, CommunityActivityRepository,
           TripCoversService, TripCoversRepository,
           { provide: DatabaseService, useValue: database },
+          { provide: CommunityCountryExplorerService, useValue: {} },
           { provide: CommunityService, useValue: {} },
           { provide: PhotoContestClock, useValue: { now: () => now } },
           { provide: CoverStorageService, useValue: {
@@ -60,7 +68,7 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
       const createTrip = async (userId, visibility, countryId = country.id, cover = true) => {
         const id = randomUUID();
         const trip = await tx.orm.public.Trip.create({ id, userId, visibility, title: `Souvenir ${id}`,
-          startDate: '2041-12-01T00:00:00.000Z', createdAt: '2042-01-01T00:00:00.000Z',
+          startDate: '2001-12-01T00:00:00.000Z', createdAt: '2042-01-01T00:00:00.000Z',
           coverStoragePath: cover ? `users/${userId}/trips/${id}/cover/${randomUUID()}.png` : null });
         await tx.orm.public.TripCountry.create({ tripId: id, countryId, position: 0 });
         return trip;
@@ -111,6 +119,31 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
           }
           await http.post(path).set('Authorization', `Bearer ${users[0]}`).send({ tripId: own.id, imageUrl: 'https://arbitrary.test/photo' }).expect(400);
         });
+        await t.test('owner list and transactional admission share the public UTC boundary', async () => {
+          const owner = users[2];
+          const isolated = await repository.create(country.id, contest.startsAt, contest.endsAt);
+          const todayTrip = await createTrip(owner, 'public');
+          const tomorrowTrip = await createTrip(owner, 'public');
+          const hidden = await createTrip(owner, 'private');
+          const friendsOnly = await createTrip(owner, 'friends');
+          await tx.orm.public.Trip.where({ id: todayTrip.id }).update({ startDate: '2042-01-04T00:00:00Z' });
+          await tx.orm.public.Trip.where({ id: tomorrowTrip.id }).update({ startDate: '2042-01-05T00:00:00Z' });
+          const path = '/community/photo-contests/' + isolated.id;
+          const token = 'Bearer ' + owner;
+          const submit = id => http.post(path + '/submissions').set('Authorization', token).send({ tripId: id });
+          for (const profileVisibility of ['PRIVATE', 'FRIENDS', 'PUBLIC']) {
+            await tx.orm.public.User.where({ id: owner }).update({ profileVisibility });
+            const { body } = await http.get(path + '/participation').set('Authorization', token).expect(200);
+            assert.deepEqual(body.eligibleTrips.map(trip => trip.id), profileVisibility === 'PUBLIC' ? [todayTrip.id] : []);
+            for (const trip of profileVisibility === 'PUBLIC' ? [hidden, friendsOnly, tomorrowTrip] : [todayTrip]) {
+              await submit(trip.id).expect(400);
+              assert.equal(await tx.orm.public.PhotoContestSubmission.where({ contestId: isolated.id, userId: owner }).first(), null);
+            }
+          }
+          await submit(todayTrip.id).expect(204);
+          const detail = await http.get(path).expect(200);
+          assert.equal(detail.body.submissions[0].trip.id, todayTrip.id);
+        });
         await t.test('eligible PUBLIC covers accepted; one submission per user/contest', async () => {
           // Arrange
           const path = `/community/photo-contests/${contest.id}/submissions`;
@@ -119,7 +152,8 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
           await http.post(path).set('Authorization', `Bearer ${users[1]}`).send({ tripId: other.id }).expect(204);
           await http.post(path).set('Authorization', `Bearer ${users[0]}`).send({ tripId: own.id }).expect(409);
           const result = await service.detail(contest.id);
-          [candidateA, candidateB] = result.submissions;
+          candidateA = result.submissions.find(s => s.trip.id === own.id);
+          candidateB = result.submissions.find(s => s.trip.id === other.id);
           // Assert
           assert.equal(result.submissions.length, 2);
           assert.ok(result.submissions.every(s => s.imageUrl.startsWith('https://photos.test/')));
@@ -152,6 +186,30 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
           assert.equal((await tx.orm.public.PhotoContestVote.where({ contestId: contest.id, userId: users[0] }).all()).length, 1);
           const participation = await http.get(`/community/photo-contests/${contest.id}/participation`).set('Authorization', `Bearer ${users[0]}`).expect(200);
           assert.equal(participation.body.votedSubmissionId, candidateB.id);
+        });
+        await t.test('either block direction hides a historical vote and prevents voting for its author', async () => {
+          const voter = users[0];
+          const author = users[1];
+          const base = '/community/photo-contests/' + contest.id;
+          const vote = id => http.put(base + '/vote').set('Authorization', 'Bearer ' + voter).send({submissionId:id});
+          const participation = () => http.get(base + '/participation').set('Authorization', 'Bearer ' + voter).expect(200);
+          const before = (await participation()).body;
+          assert.equal(before.votedSubmissionId, candidateB.id);
+          for (const [blockerId, blockedId] of [[voter,author],[author,voter]]) {
+            await tx.orm.public.UserBlock.create({blockerId,blockedId});
+            const beforeSigning = signedPaths.length;
+            const visibleContest = await service.detail(contest.id, voter);
+            assert.deepEqual(visibleContest.submissions.map(s=>s.id),[candidateA.id]);
+            assert.ok(!signedPaths.slice(beforeSigning).includes(other.coverStoragePath));
+            assert.deepEqual((await participation()).body, {...before,votedSubmissionId:null});
+            await vote(candidateB.id).expect(400);
+            assert.equal((await service.detail(contest.id)).submissions.find(s=>s.id===candidateB.id).votes,1);
+            await vote(candidateA.id).expect(204);
+            await vote(candidateB.id).expect(400);
+            assert.equal((await participation()).body.votedSubmissionId,candidateA.id);
+            await tx.execute(db.raw.sql`DELETE FROM public."userBlock" WHERE "blockerId"=${blockerId} AND "blockedId"=${blockedId}`.affectedCount().build());
+            await vote(candidateB.id).expect(204);
+          }
         });
         await t.test('feed contains real contest and PUBLIC trips, excludes PRIVATE, and paginates without repeats', async () => {
           // Arrange
@@ -250,6 +308,46 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
           const response = await http.get('/community/memories').expect(200);
           assert.ok(!response.body.some(m => m.countryCode === otherCountry.iso3));
         });
+        await t.test('notebook paginates every eligible contest except the one displayed in the featured slot', async () => {
+          now = new Date('2015-04-15T12:00:00Z');
+          const createContest = (countryId, startsAt, endsAt) =>
+            tx.orm.public.PhotoContest.create({countryId, startsAt, endsAt});
+          const a = await createContest(country.id, '2015-04-14T00:00:00Z', '2099-04-20T00:00:00Z');
+          const b = await createContest(otherCountry.id, '2015-04-13T00:00:00Z', '2099-04-20T00:00:00Z');
+          const archived = [];
+          for (let day = 12; day > 0; day--) {
+            const start = '2015-04-' + String(day).padStart(2,'0') + 'T00:00:00Z';
+            archived.push((await createContest(country.id, start, '2015-04-13T00:00:00Z')).id);
+          }
+          const expected = [a.id,b.id,...archived];
+          const chronology = async featuredContestId => {
+            const ids = [], cursors = new Set();
+            let cursor;
+            do {
+              const {body} = await http.get('/community/notebook').query({
+                filter:'all', ...(featuredContestId && {featuredContestId}), ...(cursor && {cursor})
+              }).expect(200);
+              ids.push(...body.items.filter(x => x.kind==='PHOTO_CONTEST_OPENED' && expected.includes(x.id)).map(x => x.id));
+              cursor = body.nextCursor;
+              if (cursor) {
+                assert.equal(body.items.length,12);
+                assert.ok(!cursors.has(cursor));
+                cursors.add(cursor);
+              }
+            } while (cursor);
+            assert.ok(cursors.size > 0);
+            return ids;
+          };
+          const featured = await http.get('/community/open-contest').expect(200);
+          assert.equal(featured.body.contest.id,a.id);
+          assert.deepEqual(await chronology(featured.body.contest.id),[b.id,...archived]);
+          const link = await http.get('/community/photo-contests/'+b.id).expect(200);
+          assert.equal(link.body.id,b.id);
+          now = new Date('2100-04-21T00:00:00Z');
+          const empty = await http.get('/community/open-contest').expect(200);
+          assert.equal(empty.text,'');
+          assert.deepEqual(await chronology(),expected);
+        });
         for (const invariant of ['period', 'submission', 'vote', 'vote-contest']) {
           await t.test(`PostgreSQL enforces ${invariant} independently of service validation`, async () => {
             // Arrange
@@ -258,7 +356,7 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
             await assert.rejects(db.transaction(async checkTx => {
               const destination = await checkTx.orm.public.Country.where({ iso3: 'JPN' }).first();
               const id = randomUUID();
-              await checkTx.orm.public.User.create({ id, username: id, email: `${id}@tripdex.invalid` });
+              await checkTx.orm.public.User.create({ profileVisibility: 'PUBLIC', id, username: id, email: `${id}@tripdex.invalid` });
               const trip = await checkTx.orm.public.Trip.create({ userId: id, title: 'Constraint fixture', startDate: '2042-01-01T00:00:00.000Z' });
               const checkContest = await checkTx.orm.public.PhotoContest.create({ countryId: destination.id,
                 startsAt: '2042-01-01T00:00:00.000Z', endsAt: invariant === 'period' ? '2042-01-01T00:00:00.000Z' : '2042-01-08T00:00:00.000Z' });

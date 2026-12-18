@@ -1,0 +1,97 @@
+{
+  "slug": "universal-theme-parks",
+  "name": "Universal Theme Parks",
+  "inclusionRule": "Parcs à thème et parcs aquatiques Universal du périmètre retenu, ouverts au public et disposant de leur propre entrée. Les complexes, les hôtels, les projets et les parcs définitivement fermés sont exclus.",
+  "members": [
+    {
+      "name": "Universal Studios Florida",
+      "iso2": "US",
+      "latitude": 28.4772482,
+      "longitude": -81.4697068,
+      "qid": "Q1880820",
+      "reuseId": "e7968c3d-1116-43c8-a139-d37a93cd0c88",
+      "fixedId": null,
+      "reviewedGeoapifyId": "518df4442d035e54c0596b6801d8517a3c40f00102f901cc87cf1a00000000920319556e6976657273616c2053747564696f7320466c6f72696461"
+    },
+    {
+      "name": "Universal Islands of Adventure",
+      "iso2": "US",
+      "latitude": 28.471879,
+      "longitude": -81.4712106,
+      "qid": "Q2583112",
+      "reuseId": "78263b49-1c3b-4f21-8577-31036f07cbcf",
+      "fixedId": null,
+      "reviewedGeoapifyId": "51d684c6ac2e5e54c059ed39a2a3c4783c40f00101f901f52611000000000092031e556e6976657273616c2049736c616e6473206f6620416476656e74757265"
+    },
+    {
+      "name": "Universal Epic Universe",
+      "iso2": "US",
+      "latitude": 28.4437046,
+      "longitude": -81.4477664,
+      "qid": "Q66085108",
+      "reuseId": "35a92dbb-4bca-45a4-9c8d-016ef6feed92",
+      "fixedId": null,
+      "reviewedGeoapifyId": "517c4307749b5c54c059dcd7f0ca6b713c40f00102f9013c70ca5100000000920317556e6976657273616c204570696320556e697665727365"
+    },
+    {
+      "name": "Universal Volcano Bay",
+      "iso2": "US",
+      "latitude": 28.4617,
+      "longitude": -81.4729,
+      "qid": "Q20979434",
+      "reuseId": null,
+      "fixedId": null,
+      "reviewedGeoapifyId": null
+    },
+    {
+      "name": "Universal Studios Hollywood",
+      "iso2": "US",
+      "latitude": 34.13586,
+      "longitude": -118.3539,
+      "qid": "Q1337576",
+      "reuseId": null,
+      "fixedId": null,
+      "reviewedGeoapifyId": null
+    },
+    {
+      "name": "Universal Studios Japan",
+      "iso2": "JP",
+      "latitude": 34.66472,
+      "longitude": 135.43306,
+      "qid": "Q1375103",
+      "reuseId": null,
+      "fixedId": null,
+      "reviewedGeoapifyId": null
+    },
+    {
+      "name": "Universal Studios Singapore",
+      "iso2": "SG",
+      "latitude": 1.254,
+      "longitude": 103.8238,
+      "qid": "Q1186714",
+      "reuseId": null,
+      "fixedId": null,
+      "reviewedGeoapifyId": null
+    },
+    {
+      "name": "Universal Studios Beijing",
+      "iso2": "CN",
+      "latitude": 39.85632,
+      "longitude": 116.67886,
+      "qid": "Q18233530",
+      "reuseId": null,
+      "fixedId": null,
+      "reviewedGeoapifyId": null
+    },
+    {
+      "name": "Universal Kids Resort",
+      "iso2": "US",
+      "latitude": 33.1925,
+      "longitude": -96.8331,
+      "qid": null,
+      "reuseId": null,
+      "fixedId": "7a4fe6b1-2d57-4acb-9b9e-55fb2d69eaf8",
+      "reviewedGeoapifyId": null
+    }
+  ]
+}
