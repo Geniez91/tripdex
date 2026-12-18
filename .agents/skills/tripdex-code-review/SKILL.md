@@ -1,48 +1,48 @@
 ---
 name: tripdex-code-review
-description: Review a TripDex commit, range, or worktree in a separate, read-only task. Use for requested reviews of meaningful implementation slices to find concrete regressions and verify relevant TripDex invariants.
+description: Examiner un commit, une plage ou le worktree TripDex dans une tâche indépendante en lecture seule. Utiliser ce skill pour les revues demandées sur des changements d’implémentation significatifs, afin de détecter les régressions concrètes et de vérifier les invariants TripDex pertinents.
 ---
 
-# TripDex Code Review
+# Revue de code TripDex
 
-Review independently of implementation. Report findings for the product owner to decide. Do not fix findings, modify application files, stage changes, or change the database. Preserve any existing worktree changes.
+Mener la revue indépendamment de l’implémentation. Rapporter les constats pour décision du Product Owner. Ne pas corriger les constats, modifier les fichiers applicatifs, indexer de changements ni modifier la base. Préserver les modifications présentes dans le worktree.
 
-## Method
+## Méthode
 
-1. Select the review mode and record the baseline and target:
-   - **PRE-COMMIT** (default for milestones). Confirm the explicit baseline. Use `git status --short`, `git diff --cached <baseline>` and `git diff` to account for staged and unstaged changes. Inspect the combined tracked result with `git diff <baseline>`. List untracked files with `git ls-files --others --exclude-standard` and open the actual new files. HEAD may still equal the baseline.
-   - **COMMIT REVIEW**. Review the requested commit against its direct parent, or the exact requested range. Isolate it from subsequent and uncommitted changes.
-   - Identify unrelated changes separately. If any in-scope content could not be inspected, mark the review incomplete, identify the omission, and withhold checkpoint acceptance.
-2. Read AGENTS.md and inspect the changed code and tests at the reviewed revision. Trace callers, authorization, persistence, and public/private contracts where needed. Read schema and generated contracts when the diff relies on them.
-3. Verify claims from the evidence. Use targeted static checks or tests only when they help settle a specific question. State what the checks prove and where mocks or an alternate database limit the result. Avoid broad suites.
-4. Order meaningful findings by severity. Keep pre-existing issues separate unless the commit introduces or worsens them. Say explicitly when there are no meaningful findings.
+1. Choisir le mode de revue et consigner la baseline et la cible :
+   - **PRE-COMMIT** (par défaut pour les jalons). Confirmer la baseline explicite. Utiliser `git status --short`, `git diff --cached <baseline>` et `git diff` pour relever les changements indexés et non indexés. Examiner le résultat suivi combiné avec `git diff <baseline>`. Lister les fichiers non suivis avec `git ls-files --others --exclude-standard` et ouvrir les nouveaux fichiers eux-mêmes. HEAD peut encore correspondre à la baseline.
+   - **COMMIT REVIEW**. Examiner le commit demandé par rapport à son parent direct, ou la plage exacte demandée. L’isoler des changements ultérieurs et non commités.
+   - Identifier séparément les changements sans rapport. Si un contenu du périmètre n’a pas pu être examiné, déclarer la revue incomplète, préciser l’omission et suspendre l’acceptation du checkpoint.
+2. Lire AGENTS.md et examiner le code et les tests modifiés dans la révision revue. Suivre si nécessaire les consommateurs, les autorisations, la persistance et les contrats publics ou privés. Lire le schéma et les contrats générés lorsque le diff en dépend.
+3. Vérifier les affirmations à partir des preuves. Utiliser des contrôles statiques ou des tests ciblés uniquement pour trancher une question précise. Indiquer ce que les contrôles prouvent et les limites dues aux mocks ou à une base de substitution. Éviter les suites larges.
+4. Classer les constats significatifs par sévérité. Consigner séparément les problèmes préexistants, sauf si le commit les introduit ou les aggrave. Indiquer explicitement l’absence de constat significatif le cas échéant.
 
-## What to check
+## Contrôles
 
-- **Travel facts and privacy.** Trip is the source of truth. Visits are explicit and Country, City, and Place history comes from persisted relations. Browsing, discovery, materialization alone, and residence do not create visits. Never infer canonical `Place.cityId` from browsing. Owners may read their private trips. Public and Community contracts must not leak them. City or Place completion requires a defensible finite denominator. Provider failures must degrade safely, with no new billing risk.
-- **Shared policies.** For a changed rule, follow the affected read and mutation paths. Check the viewer, UTC boundary, block direction, and filtering before pagination or signing where relevant. A passing helper test alone cannot establish that each consumer applies the rule.
-- **Correctness and boundaries.** Check ownership, failure and retry behavior, cardinality, distinct counts, multi-country trips, revisits, nullable relations, races and idempotency where relevant. Look for concrete risks from misplaced business logic, accidental raw Prisma contracts, duplicated reads, N+1 queries, unnecessary abstractions, or provider-specific logic in the canonical domain.
-- **Tests and scope.** Check meaningful negative and edge cases, whether mocks bypass the claim under test, and whether assertions would catch a regression. Look for unrelated changes, generated churn, lockfile noise, secrets, risky migrations, unnecessary schema changes, or committed reports.
-- **Frontend when relevant.** Check loading, error and empty states, responsive behavior, accessibility, navigation, whether labels match data, and appropriate Vuetify and theme usage. Report defects without proposing a redesign.
+- **Faits de voyage et confidentialité.** Le `Trip` constitue la source de vérité. Les visites sont explicites et l’historique par pays, ville et lieu découle de relations persistées. La consultation, la découverte, la matérialisation seule et la résidence ne créent pas de visites. Ne jamais déduire le `Place.cityId` canonique de la consultation. Les propriétaires peuvent lire leurs voyages privés. Les contrats publics et communautaires ne doivent pas les exposer. Le calcul du taux de complétion des villes ou lieux doit reposer sur un dénominateur fini et défendable. Les défaillances d’un fournisseur doivent dégrader le service sans risque et sans créer de nouveau risque de facturation.
+- **Règles partagées.** Pour une règle modifiée, suivre les lectures et les mutations touchées. Vérifier le lecteur, la limite UTC, le sens du blocage et le filtrage avant la pagination ou la signature selon le cas. La réussite du test d’un helper ne suffit pas à établir que chaque consommateur applique la règle.
+- **Correction et frontières.** Examiner selon le cas la propriété, les échecs et nouvelles tentatives, les cardinalités, les décomptes distincts, les voyages comprenant plusieurs pays, les revisites, les relations nullables, les race conditions et l’idempotence. Rechercher des risques concrets liés à une logique métier mal placée, à des contrats Prisma bruts exposés par inadvertance, à des lectures en double, à des requêtes N+1, à des abstractions inutiles ou à une logique propre à un fournisseur dans le domaine canonique.
+- **Tests et périmètre.** Vérifier les cas négatifs et limites significatifs, si les mocks contournent ce que le test prétend prouver et si les assertions détecteraient une régression. Rechercher les changements sans rapport, les modifications générées parasites, le bruit dans les lockfiles, les secrets, les migrations risquées, les changements de schéma inutiles ou les rapports commités.
+- **Frontend si pertinent.** Vérifier les états de chargement, d’erreur et de contenu vide, le comportement responsive, l’accessibilité, la navigation, la concordance des libellés avec les données et le bon usage de Vuetify et du thème. Signaler les défauts sans proposer de redesign.
 
-Check only dimensions relevant to the diff. Exclude stylistic preferences, speculative scale or refactors, and requests for comments or tests without a concrete need.
+Vérifier uniquement les dimensions pertinentes pour le diff. Écarter les préférences stylistiques, les hypothèses spéculatives sur la montée en charge, les refactorings spéculatifs et les demandes de commentaires ou de tests sans besoin concret.
 
-## Report
+## Rapport
 
-Use the following sections:
+Utiliser les sections suivantes :
 
-- `# TripDex Code Review — <commit>`
-- `## Verdict` with **PASS**, **PASS WITH MINOR FINDINGS**, **CHANGES RECOMMENDED**, or **BLOCKED**, followed by 2–4 sentences.
-- `## Findings` in severity order. Use `### [SEVERITY] Short title` with **Evidence** (path and relevant lines or behavior), **Risk** (concrete consequence), and **Recommendation** (smallest appropriate correction). Avoid large replacement implementations.
-- `## Invariants checked` with the relevant invariants and their outcomes.
-- `## Test assessment` with what existing tests prove and any meaningful gaps.
-- `## Scope assessment` with whether the commit stayed within the intended slice.
-- `## Final recommendation` with one of: accept checkpoint, fix findings before next milestone, or block checkpoint.
+- `# Revue de code TripDex — <commit>`
+- `## Verdict` avec **PASS**, **PASS WITH MINOR FINDINGS**, **CHANGES RECOMMENDED** ou **BLOCKED**, suivi de 2 à 4 phrases.
+- `## Constats` par sévérité. Utiliser `### [SEVERITY] Titre court` avec **Preuve** (chemin et lignes ou comportement pertinents), **Risque** (conséquence concrète) et **Recommandation** (correction minimale appropriée). Éviter les implémentations de remplacement volumineuses.
+- `## Invariants vérifiés` avec les invariants pertinents et leur résultat.
+- `## Évaluation des tests` avec ce que prouvent les tests existants et les lacunes significatives.
+- `## Évaluation du périmètre` précisant si le commit reste dans le périmètre prévu.
+- `## Recommandation finale` avec l’une des décisions suivantes : accepter le checkpoint, corriger les constats avant le prochain jalon ou bloquer le checkpoint.
 
-A BLOCKER requires BLOCKED; an IMPORTANT finding requires CHANGES RECOMMENDED or BLOCKED. Resolve both before accepting the checkpoint. Use PASS WITH MINOR FINDINGS for minor findings only and PASS for a complete review with no meaningful findings.
+Un **BLOCKER** exige **BLOCKED**. Un constat **IMPORTANT** exige **CHANGES RECOMMENDED** ou **BLOCKED**. Résoudre ces deux niveaux avant d’accepter le checkpoint. Utiliser **PASS WITH MINOR FINDINGS** pour des constats mineurs uniquement et **PASS** pour une revue complète sans constat significatif.
 
-Use only these finding severities:
+Utiliser uniquement les niveaux de sévérité suivants :
 
-- **BLOCKER** — correctness, privacy, security, data-integrity, or product-invariant violation that should be fixed before continuing.
-- **IMPORTANT** — concrete defect or meaningful regression risk that should normally be fixed before the next milestone.
-- **MINOR** — real low-impact issue, optional unless trivial.
+- **BLOCKER** — violation d’un invariant produit, de la correction, de la confidentialité, de la sécurité ou de l’intégrité des données à corriger avant de poursuivre.
+- **IMPORTANT** — défaut concret ou risque de régression significatif à corriger normalement avant le prochain jalon.
+- **MINOR** — problème réel à faible impact, facultatif sauf s’il est trivial.

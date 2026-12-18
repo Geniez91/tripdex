@@ -1,71 +1,71 @@
 ---
 name: targeted-validation
-description: Select and run the smallest meaningful TripDex test set for a changed behavior. Use when implementing, fixing, or refactoring a feature that needs validation; do not use for requests that explicitly require full-suite or release validation.
+description: Sélectionner et exécuter le plus petit ensemble de tests TripDex qui prouve un changement de comportement. Utiliser ce skill pour les implémentations, corrections ou refactorings qui exigent une validation. L’omettre lorsque la demande exige explicitement une suite complète ou une validation de release.
 ---
 
-# Targeted Validation
+# Validation ciblée
 
-Validate the changed behavior at the lowest-cost test boundary that proves it. Do not select tests by filename similarity alone.
+Valider le comportement modifié à la couche de test la moins coûteuse qui permette de le prouver. Ne pas sélectionner les tests uniquement d’après la similitude des noms de fichiers.
 
-## Procedure
+## Procédure
 
-1. Start from the implementation diff and any handoff. Identify which callers share the changed rule and which observable failure each selected test would catch. For example, test contest admission as well as its eligibility list when the same publication rule controls both.
-2. Find the closest existing test coverage and inspect its runner/configuration before constructing a command.
-3. Select the smallest relevant layer:
-   - Pure calculation, mapper, pipe, service, or helper: targeted unit test.
-   - Repository or real PostgreSQL/Prisma behavior: targeted database integration test.
-   - Controller, request DTO, guard, or HTTP response contract: targeted API E2E test.
-   - Vue presentation helper, composable, or UI mapping: targeted web unit test.
-   - Interaction that cannot be meaningfully proved below a real browser: targeted Playwright test.
-4. Add a second layer only when the change crosses that boundary. For example, a service business rule plus an HTTP contract needs the relevant service unit test and HTTP test; it does not automatically need Playwright.
-5. When behavior lacks coverage, add the smallest deterministic regression test at its observable boundary. Prefer Arrange / Act / Assert and avoid private-implementation tests or excessive mocking.
+1. Partir du diff d’implémentation et des éléments transmis. Identifier les consommateurs qui partagent la règle modifiée et la défaillance observable que chaque test retenu détecterait. Par exemple, tester l’admission à un concours et sa liste d’éligibilité lorsque la même règle de publication régit les deux.
+2. Trouver la couverture existante la plus proche et examiner son runner et sa configuration avant de composer une commande.
+3. Choisir la couche pertinente la plus limitée :
+   - Calcul pur, mapper, pipe, service ou helper — test unitaire ciblé.
+   - Repository ou comportement réel PostgreSQL/Prisma — test d’intégration de base de données ciblé.
+   - Contrôleur, DTO de requête, guard ou contrat de réponse HTTP — test E2E API ciblé.
+   - Helper de présentation Vue, composable ou mapping UI — test unitaire web ciblé.
+   - Interaction qui nécessite un navigateur réel pour être prouvée utilement — test Playwright ciblé.
+4. Ajouter une deuxième couche uniquement si le changement franchit cette frontière. Par exemple, une règle métier de service combinée à un contrat HTTP exige le test unitaire du service et le test HTTP pertinents. Playwright n’est pas automatiquement nécessaire.
+5. Pour un comportement non couvert, ajouter le plus petit test de régression déterministe à sa frontière observable. Privilégier Arrange / Act / Assert et éviter les tests de l’implémentation privée ou le recours excessif aux mocks.
 
-## Authorization and Side Effects
+## Autorisation et effets de bord
 
-Apply these checks only to affected behavior. Exercise an allowed actor and a denied actor through the boundary that enforces the rule. A mocked guard can supply an identity; it cannot prove credential verification or an authorization decision it replaces.
+Appliquer ces contrôles uniquement aux comportements affectés. Tester un acteur autorisé et un acteur refusé au point où la règle est appliquée. Un guard mocké peut fournir une identité. Il ne prouve ni la vérification des identifiants ni la décision d’autorisation qu’il remplace.
 
-For a refused mutation, inspect relevant persisted effects (for example, the contest slot stays free and a previous vote stays intact). For blocking, exercise both directions. If permissions can change concurrently, test the transaction ordering using independent transactions where a sequential test would miss the race.
+Pour une mutation refusée, examiner les effets persistants pertinents, par exemple la place au concours reste libre et le vote précédent reste intact. Pour les blocages, tester les deux sens. Si les permissions peuvent changer de manière concurrente, tester l’ordre avec des transactions indépendantes lorsqu’un test séquentiel manquerait la race condition.
 
-## TripDex Test Targets
+## Cibles de test TripDex
 
-- API unit tests use Jest for `apps/api/src/**/*.spec.ts`. From the repository root, target one file with `npm run test --workspace=api -- --runInBand src/<area>/<target>.spec.ts`.
-- API HTTP/E2E tests use Jest with `apps/api/test/jest-e2e.json` and `*.e2e-spec.ts`. Target one file with `npm run test:e2e --workspace=api -- test/<target>.e2e-spec.ts`.
-- API database integration tests use Node's test runner. Inspect the available API `test:db:*` scripts and integration test files, then select the smallest relevant target; `test:db:users`, `test:db:community`, and `test:storage` are current examples. Other DB integration files require the scoped API build setup used by those scripts; inspect the test before invoking it directly.
-- Web unit tests use Node's test runner over `apps/web/test/unit/*.test.mjs`. To target one file, run `node --test test/unit/<target>.test.mjs` from `apps/web`.
-- Web browser tests use Playwright. Target a default browser spec with `npm run test:e2e --workspace=web -- test/<target>.spec.ts`; use `test:passport` or `test:community` only when their corresponding configuration is relevant.
+- Les tests unitaires API utilisent Jest pour `apps/api/src/**/*.spec.ts`. Depuis la racine du dépôt, cibler un fichier avec `npm run test --workspace=api -- --runInBand src/<area>/<target>.spec.ts`.
+- Les tests API HTTP/E2E utilisent Jest avec `apps/api/test/jest-e2e.json` et les fichiers `*.e2e-spec.ts`. Cibler un fichier avec `npm run test:e2e --workspace=api -- test/<target>.e2e-spec.ts`.
+- Les tests d’intégration API avec la base utilisent le runner Node. Examiner les scripts API `test:db:*` et les fichiers d’intégration disponibles avant de choisir la plus petite cible pertinente. `test:db:users`, `test:db:community` et `test:storage` sont des exemples actuels. Les autres fichiers d’intégration DB ont besoin du build API ciblé utilisé par ces scripts. Examiner le test avant de l’exécuter directement.
+- Les tests unitaires web utilisent le runner Node sur `apps/web/test/unit/*.test.mjs`. Pour cibler un fichier, exécuter `node --test test/unit/<target>.test.mjs` depuis `apps/web`.
+- Les tests web en navigateur utilisent Playwright. Cibler une spec de navigateur de la configuration par défaut avec `npm run test:e2e --workspace=web -- test/<target>.spec.ts`. Utiliser `test:passport` ou `test:community` uniquement lorsque la configuration correspondante est pertinente.
 
-Do not run every test in a category merely because several changed files participate in one behavior. Validate that behavior with the smallest coherent set.
+Ne pas exécuter tous les tests d’une catégorie uniquement parce que plusieurs fichiers modifiés contribuent à un comportement. Valider ce comportement avec le plus petit ensemble cohérent.
 
-## Failure Handling
+## Gestion des échecs
 
-1. Decide whether a failure is caused by the current change.
-2. Inspect the relevant implementation and test.
-3. Fix only the relevant issue when appropriate.
-4. Rerun the smallest failed target.
-5. Retain passing results for unaffected paths. Rerun previously passing targets when the correction changes their inputs or dependencies.
+1. Déterminer si le changement courant cause l’échec.
+2. Examiner l’implémentation et le test pertinents.
+3. Corriger uniquement le problème pertinent lorsque c’est justifié.
+4. Relancer la plus petite cible en échec.
+5. Conserver les résultats positifs pour les chemins non affectés. Relancer les cibles précédemment réussies si la correction change leurs entrées ou leurs dépendances.
 
-Do not weaken assertions, blindly update snapshots, broaden scope to unrelated failures, or silently ignore a relevant failure. Report evidence when a failure is clearly pre-existing or unrelated.
+Ne pas affaiblir les assertions, mettre à jour les snapshots à l’aveugle, élargir le périmètre à des échecs sans rapport ou ignorer silencieusement un échec pertinent. Fournir des preuves quand un échec est clairement préexistant ou sans rapport.
 
-## Boundaries
+## Limites
 
-Do not routinely run the full repository suite, global build, global lint, global formatting, global typecheck, Prisma verification, or Playwright when a lower layer proves the behavior. Use them only when explicitly requested or when a concrete technical reason prevents targeted validation.
+Ne pas exécuter systématiquement la suite complète, le build global, le lint global, le formatage global, le typecheck global, la vérification Prisma ou Playwright lorsqu’une couche inférieure prouve le comportement. Les utiliser uniquement sur demande explicite ou lorsqu’une raison technique concrète empêche la validation ciblée.
 
-Do not create tests solely to increase coverage metrics. Do not include Git operations in this workflow.
+Ne pas créer de tests uniquement pour augmenter les métriques de couverture. Ce workflow exclut les opérations Git.
 
-## Report
+## Rapport
 
-Return a short factual summary:
+Retourner une courte synthèse factuelle :
 
 ```text
-Targeted Validation
+Validation ciblée
 
-- Changed behavior: <summary>
-- Unit: PASS / N/A
-- Integration: PASS / N/A
-- HTTP/E2E: PASS / N/A
-- Browser: PASS / N/A
-- Relevant failures: NONE / <summary>
-- Verdict: PASS / BLOCKED
+- Comportement modifié : <résumé>
+- Unitaire : PASS / N/A
+- Intégration : PASS / N/A
+- HTTP/E2E : PASS / N/A
+- Navigateur : PASS / N/A
+- Échecs pertinents : NONE / <résumé>
+- Verdict : PASS / BLOCKED
 ```
 
-Include counts only when the runner provides them reliably.
+Inclure les décomptes uniquement si le runner les fournit de manière fiable.
