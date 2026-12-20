@@ -3,6 +3,7 @@ import { hasTripStarted } from "~/utils/dates";
 import type { JournalTrip } from "~/types/tripdex";
 import TripHero from "~/components/trips/TripHero.vue";
 import TripMetadata from "~/components/trips/TripMetadata.vue";
+import TripVisibilitySettings from "~/components/trips/TripVisibilitySettings.vue";
 import CountryFlag from "~/components/tripdex/CountryFlag.vue";
 import AddTripPlaceDialog from "~/components/trips/AddTripPlaceDialog.vue";
 import { statusCodeFrom } from "~/services/errors";
@@ -18,6 +19,8 @@ const route = useRoute();
 const api = useTripdexApi();
 const tripsCache = useTrips();
 const travelFacts = useTravelFactsInvalidation();
+const social = useSocialDataInvalidation();
+const communityActivity = useCommunityActivity();
 const {
   data: trip,
   status,
@@ -138,6 +141,14 @@ async function handlePlaceAdded(): Promise<void> {
   await refresh();
 }
 
+function handleVisibilitySaved(visibility: NonNullable<JournalTrip["visibility"]>): void {
+  if (!trip.value) return;
+  trip.value.visibility = visibility;
+  tripsCache.invalidate();
+  social.invalidateVisibility();
+  communityActivity.invalidate(true);
+}
+
 async function changeCover(remove = false): Promise<void> {
   if (!trip.value || changingCover.value) return;
   changingCover.value = true;
@@ -253,6 +264,14 @@ async function changeCover(remove = false): Promise<void> {
         {{ coverError }}
       </p>
       <TripMetadata :trip="trip" />
+      <TripVisibilitySettings
+        v-if="trip.visibility"
+        :key="trip.id"
+        :trip-id="trip.id"
+        :start-date="trip.startDate"
+        :visibility="trip.visibility"
+        @saved="handleVisibilitySaved"
+      />
       <section
         v-if="tripCountries.length"
         class="visited-cities"

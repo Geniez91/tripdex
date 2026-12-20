@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -29,6 +30,8 @@ import {
   TripPlaceParamsPipe,
 } from './trip-place.pipe.js';
 import { TripCityIdPipe } from './trip-city-id.pipe.js';
+import type { ITripVisibilityDto } from './dto/trip-visibility.dto.js';
+import { TripVisibilityPipe } from './trip-visibility.pipe.js';
 import { TripsService } from './trips.service.js';
 
 @Controller('me/trips')
@@ -63,6 +66,17 @@ export class TripsJournalController {
     @CurrentUser() user: ITripDexUser,
   ): Promise<ITripResponseDto> {
     return this.trips.detail(user.id, id);
+  }
+
+  @Patch(':tripId/visibility')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'private, no-store')
+  updateVisibility(
+    @Param(TripIdParamsPipe) params: ITripIdParamsDto,
+    @Body(TripVisibilityPipe) input: ITripVisibilityDto,
+    @CurrentUser() user: ITripDexUser,
+  ): Promise<ITripVisibilityDto> {
+    return this.trips.updateVisibility(user.id, params.tripId, input);
   }
 
   @Post(':tripId/cities')

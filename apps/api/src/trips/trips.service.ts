@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { ICountryHistoryResponseDto, ICountryHistoryTripDto } from './dto/country-history-response.dto.js';
 import type { ICreateTripDto } from './dto/create-trip.dto.js';
+import type { ITripVisibilityDto } from './dto/trip-visibility.dto.js';
 import type {
   ITripPlaceInputDto,
   ITripPlaceResponseDto,
@@ -95,6 +96,17 @@ export class TripsService {
   async detail(userId: string, tripId: string): Promise<ITripResponseDto> {
     const trip = await this.ownedTrip(userId, tripId);
     return this.toResponse(userId, trip, true);
+  }
+
+  async updateVisibility(
+    userId: string,
+    tripId: string,
+    input: ITripVisibilityDto,
+  ): Promise<ITripVisibilityDto> {
+    const updated = await this.trips.updateVisibility(userId, tripId, input.visibility);
+    if (!updated) throw new NotFoundException('Trip not found.');
+    this.logger.log('Trip visibility saved.');
+    return { visibility: input.visibility };
   }
 
   async addCity(userId: string, tripId: string, cityId: string): Promise<ICityResponseDto> {

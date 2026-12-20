@@ -10,11 +10,13 @@ export async function getConnections(api: TripdexApi) {
   const [relationships, blocked, privacy] = await Promise.all([
     api.get<IRelationships>("/me/relationships"),
     api.get<string[]>("/me/blocks"),
-    api.get<{ profileVisibility: TProfileVisibility }>(
-      "/me/profile-visibility",
-    ),
+    getProfileVisibility(api),
   ]);
   return { ...relationships, blocked, visibility: privacy.profileVisibility };
+}
+
+export function getProfileVisibility(api: TripdexApi) {
+  return api.get<{ profileVisibility: TProfileVisibility }>("/me/profile-visibility");
 }
 export function changeConnection(
   api: TripdexApi,
