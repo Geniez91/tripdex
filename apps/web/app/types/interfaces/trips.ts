@@ -33,3 +33,7 @@ export interface TripPlaceRemovalResult {
 export interface TripPlaceAdditionResult {
   placeId: string;
 }
+
+export interface ITripVisibilityResult {
+  visibility: CreateTripInput["visibility"];
+}

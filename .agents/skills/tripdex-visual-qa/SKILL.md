@@ -1,62 +1,62 @@
 ---
 name: tripdex-visual-qa
-description: Review rendered TripDex UI in read-only mode after meaningful layout, navigation, dialog, responsive, or visible state changes. Use after implementation and targeted validation; skip backend, schema, test-only, and visually unchanged work unless requested.
+description: Examiner en lecture seule le rendu TripDex après un changement significatif de mise en page, navigation, dialogue, responsive ou état visible. Utiliser ce skill après l’implémentation et la validation ciblée. Omettre les changements backend, de schéma, de tests seuls ou sans effet visuel, sauf demande explicite.
 ---
 
-# TripDex Visual QA
+# QA visuelle TripDex
 
-Inspect the rendered experience and report concrete visual or interaction regressions. Code review owns implementation correctness. This workflow does not redesign, certify accessibility, or fix findings.
+Inspecter l’expérience rendue et signaler les régressions visuelles ou d’interaction concrètes. La revue de code couvre la correction de l’implémentation. Ce workflow exclut le redesign, la certification de l’accessibilité et la correction des constats.
 
-Invoke with `$tripdex-visual-qa baseline=<commit> head=<commit> routes=<optional> intent=<optional>`. For an uncommitted milestone, review the running worktree against its baseline, including affected new files, and label the target ?worktree?. For committed work use the current commit when head is omitted. Resolve the baseline from the supplied change when unambiguous. Record the actual range, and infer routes from changed pages, components, navigation, and styles when routes are omitted. Keep the review to affected surfaces. Read the responsive guidance in [AGENTS.md](../../../AGENTS.md).
+Invoquer avec `$tripdex-visual-qa baseline=<commit> head=<commit> routes=<optional> intent=<optional>`. Pour un jalon non commité, examiner le worktree en cours d’exécution par rapport à sa baseline, y compris les nouveaux fichiers touchés, et nommer la cible `worktree`. Pour un travail commité, utiliser le commit courant si head est omis. Déduire la baseline du changement transmis lorsque c’est non ambigu. Consigner la plage réellement examinée. Si les routes sont omises, les déduire des pages, composants, éléments de navigation et styles modifiés. Limiter la revue aux surfaces touchées. Lire les consignes responsive dans [AGENTS.md](../../../AGENTS.md).
 
-## Read-only boundary
+## Périmètre en lecture seule
 
-Use an existing development session or start the normal local web server with `npm run dev:web`; start `npm run dev:api` only when needed and already configured. Use the available browser or existing Playwright tooling for rendered inspection. Inspect a spec before running it to ensure it will not write application data. Use existing or already seeded data, and an existing authenticated session if available. Do not seed or migrate a database, create/edit/delete trips, places, preferences, or account data, change configuration, edit source, format, autofix, stage, commit, or push. Screenshots may be captured outside the tracked tree; avoid including credentials or unnecessary personal data.
+Utiliser une session de développement existante ou démarrer le serveur web local habituel avec `npm run dev:web`. Démarrer `npm run dev:api` uniquement si nécessaire et déjà configuré. Utiliser le navigateur disponible ou les outils Playwright existants pour inspecter le rendu. Examiner une spec avant de l’exécuter pour vérifier qu’elle n’écrit pas de données applicatives. Utiliser les données existantes ou déjà alimentées par un seed, et une session authentifiée existante si disponible. Ne pas alimenter ni migrer de base, créer, modifier ou supprimer de voyages, lieux, préférences ou données de compte, changer la configuration, modifier les sources, formater, appliquer un autofix, indexer, commiter ni pousser. Les captures d’écran peuvent être prises hors de l’arborescence suivie. Éviter d’y inclure des identifiants d’authentification ou des données personnelles superflues.
 
-## Inspect
+## Inspection
 
-1. Check Git status and inspect the requested diff before opening the browser. Use it to scope the rendered review and identify expected behavior, not to declare a visual verdict. Confirm the running app corresponds to the requested revision without switching or overwriting the worktree.
-2. Reuse screenshots and interaction evidence from targeted browser tests when they cover the same revision, routes, states, and viewports. Inspect the rendered captures yourself and exercise remaining gaps. Report separately what was seen on screen, which interactions used simulated sessions or API data, and which backend behavior was independently verified. A mocked API demonstrates browser behavior only. Cite existing targeted integration evidence when available; avoid another E2E run solely to repeat it.
-3. Review at about **1440 px** and **390 px** by default. Add an intermediate width only when affected. Record each viewport actually checked; desktop success does not establish mobile success.
-4. Choose the relevant available states: populated, empty, loading/error when safely observable, selected, long labels, single/multiple items, missing image. Inspect hierarchy, density, grid/column fit, wrapping, clipping, horizontal overflow, image crop/fallback, visible focus and practical touch targets. Check dialogs, sticky elements, and overlap with bottom navigation where relevant.
-5. For navigation changes, exercise destination and active state, Back/Forward, direct refresh, desktop header, mobile bottom bar, account access, and guest/authenticated variants when safely reachable. Verify the intended interaction, not merely the URL. For example, if the global Add Trip `+` should open a dialog, activate it and check whether the dialog opens. The known hash target `/#trip-form-title` is a prompt to check behavior, not evidence of a rendered finding.
-6. Judge against TripDex's contemporary atlas and personal travel journal: paper/ivory, ink hierarchy, atlas blue for exploration, terracotta for travel actions, sage for factual visits, selective gold, and distinct system status colors. Look for observable drift such as excessive panels, shadows, chips, status colors, or cards that are too large or too small for their content. Use exact pixel comparisons only with an explicit reference.
+1. Vérifier l’état Git et inspecter le diff demandé avant d’ouvrir le navigateur. S’en servir pour délimiter la revue du rendu et identifier le comportement attendu. Le verdict visuel exige l’observation du rendu. Confirmer que l’application en cours d’exécution correspond à la révision demandée sans changer ni écraser le worktree.
+2. Réutiliser les captures et preuves d’interaction des tests navigateur ciblés lorsqu’elles couvrent la même révision, les mêmes routes, états et viewports. Inspecter soi-même les captures de rendu et vérifier les cas manquants. Distinguer dans le rapport ce qui a été vu à l’écran, les interactions effectuées avec des sessions ou données API simulées, et les comportements backend vérifiés indépendamment. Une API mockée démontre uniquement le comportement dans le navigateur. Citer les preuves d’intégration ciblée existantes si elles sont disponibles. Éviter de relancer des E2E dans le seul but de les répéter.
+3. Examiner par défaut à environ **1440 px** et **390 px**. Ajouter une largeur intermédiaire uniquement si elle est touchée. Consigner chaque viewport effectivement vérifié. Un succès sur desktop ne démontre pas un succès sur mobile.
+4. Choisir les états disponibles pertinents : contenu présent, vide, chargement ou erreur si observable sans risque, sélection, libellés longs, un ou plusieurs éléments, image manquante. Inspecter la hiérarchie, la densité, l’adaptation des grilles et colonnes, les retours à la ligne, les éléments rognés, le débordement horizontal, le recadrage ou fallback des images, le focus visible et la taille pratique des cibles tactiles. Vérifier les dialogues, éléments sticky et chevauchements avec la navigation basse lorsque c’est pertinent.
+5. Pour les changements de navigation, tester la destination et l’état actif, Précédent/Suivant, l’actualisation directe, l’en-tête desktop, la barre basse mobile, l’accès au compte et les variantes anonyme et authentifiée lorsqu’elles sont accessibles sans risque. Vérifier l’interaction attendue au-delà de l’URL. Par exemple, si le bouton global Add Trip `+` doit ouvrir un dialogue, l’activer et vérifier son ouverture. La cible de hash connue `/#trip-form-title` invite à un contrôle du comportement et ne constitue pas un constat de rendu.
+6. Évaluer le rendu selon l’identité TripDex d’atlas contemporain et de carnet personnel de voyage : papier ou ivoire, hiérarchie à l’encre, bleu atlas pour l’exploration, terracotta pour les actions de voyage, sauge pour les visites factuelles, or par touches et couleurs distinctes pour les états système. Relever les écarts observables, notamment les panneaux, ombres ou chips excessifs, les couleurs de statut inadaptées ou les cartes trop grandes ou trop petites pour leur contenu. Utiliser des comparaisons exactes au pixel uniquement avec une référence explicite.
 
-## Verdict and report
+## Verdict et rapport
 
-- **BLOCKER** — UI unusable or a primary flow cannot be completed.
-- **MAJOR** — clear user-facing regression or substantial responsive/navigation problem.
-- **MINOR** — real visual or interaction defect that does not block the flow.
-- **POLISH** — optional refinement that does not affect acceptance.
+- **BLOCKER** — interface inutilisable ou parcours principal impossible à terminer.
+- **MAJOR** — régression visible pour l’utilisateur ou problème responsive ou de navigation substantiel.
+- **MINOR** — défaut réel de rendu ou d’interaction qui ne bloque pas le parcours.
+- **POLISH** — amélioration facultative sans effet sur l’acceptation.
 
-Use **FAIL** for any BLOCKER, MAJOR, or meaningful MINOR regression requiring correction. Use **PASS WITH POLISH** for optional refinements only, otherwise **PASS** when the relevant rendered scope was checked and has no acceptance findings. If a browser or required dev server cannot start, or the app cannot be rendered at all, use **VISUAL QA NOT RUN** and log what was attempted. For partial inspection report unverified scenarios explicitly; use **VISUAL QA NOT RUN** if a required viewport or primary interaction is unverified and no observed regression already warrants FAIL. Never substitute static inspection or test output for rendered verification.
+Utiliser **FAIL** pour tout **BLOCKER**, **MAJOR** ou **MINOR** significatif qui nécessite une correction. Utiliser **PASS WITH POLISH** uniquement lorsque les constats se limitent à des améliorations facultatives. Utiliser **PASS** lorsque le rendu pertinent a été vérifié et que rien ne fait obstacle à son acceptation. Si le navigateur ou un serveur de développement requis ne démarre pas, ou si aucun rendu de l’application n’est possible, utiliser **VISUAL QA NOT RUN** et consigner les tentatives. En cas d’inspection partielle, indiquer explicitement les scénarios non vérifiés. Utiliser **VISUAL QA NOT RUN** lorsqu’un viewport requis ou une interaction principale reste non vérifié et qu’aucune régression observée ne justifie déjà **FAIL**. Ne jamais substituer l’inspection statique ou les résultats de tests à la vérification du rendu.
 
-Use this report shape:
+Utiliser ce format de rapport :
 
 ```text
-TRIPDEX VISUAL QA
+QA VISUELLE TRIPDEX
 
-Scope:
+Périmètre :
 ...
 
-Viewports:
+Viewports :
 ...
 
-Verdict:
+Verdict :
 PASS | PASS WITH POLISH | FAIL | VISUAL QA NOT RUN
 
-Findings:
+Constats :
 [severity] route — viewport
-Observed:
-Expected:
-Impact:
-Reproduction:
-Screenshot: <if available>
+Observé :
+Attendu :
+Impact :
+Reproduction :
+Capture d’écran : <si disponible>
 
-Unverified:
+Non vérifié :
 ...
 ```
 
-If reviewed scope has no findings, state: “No visual or interaction regressions found in the reviewed scope.” Omit Unverified when everything relevant was checked. For NOT RUN, report the startup failure without inventing findings; a short manual checklist is optional.
+Si le périmètre examiné ne comporte aucun constat, indiquer « Aucune régression visuelle ou d’interaction constatée dans le périmètre examiné. » Omettre la section Non vérifié lorsque tout ce qui est pertinent a été vérifié. Pour **VISUAL QA NOT RUN**, rapporter l’échec de démarrage sans inventer de constat. Une courte checklist manuelle est facultative.
 
-Workflow: implementation → targeted tests → code review → Visual QA for meaningful UI changes → separate implementation pass for accepted findings → targeted QA rerun.
+Workflow : implémentation → tests ciblés → revue de code → QA visuelle pour les changements d’interface significatifs → passe d’implémentation distincte pour les constats acceptés → nouvelle QA ciblée.

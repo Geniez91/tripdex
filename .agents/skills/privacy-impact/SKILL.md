@@ -1,43 +1,32 @@
 ---
 name: privacy-impact
-description: Before implementing changes to visibility, authorization, friendship, blocking, social interactions, or signed media exposure, identify affected TripDex reads, writes, and side effects.
+description: Identifier les lectures, écritures et effets de bord TripDex touchés avant de modifier la visibilité, les autorisations, les amitiés, les blocages, les interactions sociales ou l’exposition de médias signés.
 ---
 
-# Privacy Impact
+# Impact sur la confidentialité
 
-Start with the resource, the proposed change, and the actors whose access could change.
-Use the entry point and existing policy to find concrete consumers. Stop tracing once the
-affected boundaries are accounted for. Keep the analysis local to the change.
+Partir de la ressource, du changement proposé et des acteurs dont l’accès pourrait évoluer. Utiliser le point d’entrée et la politique existante pour identifier les consommateurs concrets. Arrêter la recherche après avoir couvert les frontières affectées. Limiter l’analyse au changement.
 
-## TripDex rules
+## Règles TripDex
 
-- Profile visibility caps Trip visibility. The owner retains access to private and future Trips.
-- A future Trip stays owner-only until its first UTC civil day.
-- FRIENDS access requires an accepted friendship. A pending request grants no access.
-- A block in either direction prevents authenticated social access between the accounts.
-- Anonymous public projections have no viewer identity. Check what they may disclose independently.
-- Preserve explicit travel facts and distinguish private owner history from permitted public projections.
+- La visibilité du profil plafonne celle des `Trip`. Le propriétaire garde accès aux `Trip` privés et futurs.
+- Un `Trip` futur reste réservé au propriétaire jusqu’à son premier jour civil UTC.
+- L’accès `FRIENDS` requiert une amitié acceptée. Une demande en attente n’accorde aucun accès.
+- Un blocage dans un sens ou dans l’autre empêche l’accès social authentifié entre les comptes.
+- Les projections publiques anonymes n’ont pas d’identité de lecteur. Vérifier indépendamment ce qu’elles peuvent révéler.
+- Préserver les faits de voyage explicites et distinguer l’historique privé du propriétaire des projections publiques autorisées.
 
-## Trace affected boundaries
+## Frontières touchées
 
-1. **READ** ? Identify endpoints and projections that expose the resource to each affected viewer.
-   Locate the authorization point before pagination, serialization, caching or cover signing.
-2. **WRITE** ? Find mutations that create or reference it. Check actor and target at the write
-   boundary even when a selection list already filters eligible choices.
-3. **DERIVED DATA** ? Check returned identifiers, counts, aggregates and rankings for indirect
-   disclosure. Identify the intended audience of the derived value.
-4. **SIDE EFFECTS** ? Identify votes, submissions, consumed slots, signed URLs or other persisted
-   changes that an unauthorized operation might still produce.
-5. **CONCURRENCY** ? Identify permissions that can change between check and use. Where ordering
-   matters, locate the transaction and the synchronization shared with the permission writer.
-6. **HISTORICAL STATE** ? Determine what happens to existing records and references after a
-   visibility change or block. Distinguish hiding a reference from changing a historical count.
+1. **LECTURE** — Identifier les endpoints et projections qui exposent la ressource à chaque lecteur touché. Localiser le contrôle d’autorisation avant la pagination, la sérialisation, la mise en cache ou la signature de la couverture.
+2. **ÉCRITURE** — Identifier les mutations qui créent la ressource ou y font référence. Vérifier l’acteur et la cible au point d’écriture, même si une liste ne propose déjà que les choix éligibles.
+3. **DONNÉES DÉRIVÉES** — Examiner les identifiants retournés, décomptes, agrégats et classements pour détecter les divulgations indirectes. Identifier le public visé par la donnée dérivée.
+4. **EFFETS DE BORD** — Identifier les votes, soumissions, places consommées, URL signées et autres effets persistants qu’une opération non autorisée pourrait quand même produire.
+5. **CONCURRENCE** — Identifier les permissions qui peuvent évoluer entre leur vérification et leur utilisation. Si l’ordre importe, localiser la transaction et la synchronisation partagée avec l’opération qui modifie les permissions.
+6. **ÉTAT HISTORIQUE** — Déterminer le devenir des enregistrements et références existants après un changement de visibilité ou un blocage. Distinguer le masquage d’une référence de la modification d’un décompte historique.
 
-## Handoff
+## Transmission
 
-Record only applicable paths, the policy to reuse, and any uncovered consumer. For each
-material risk, name the expected allowed and denied outcomes and the evidence needed.
-Flag unresolved product decisions before changing historical semantics.
+Noter uniquement les chemins concernés, la politique à réutiliser et les consommateurs non couverts. Pour chaque risque significatif, préciser les résultats attendus pour les cas autorisés et refusés ainsi que les preuves nécessaires. Signaler les décisions produit non résolues avant de modifier la sémantique historique.
 
-Pass the relevant cases to targeted-validation. This is a short pre-implementation analysis;
-test execution and independent review of the resulting diff belong to their respective skills.
+Transmettre les cas pertinents à `targeted-validation`. Cette analyse courte précède l’implémentation. L’exécution des tests et la revue indépendante du diff relèvent de leurs skills respectifs.

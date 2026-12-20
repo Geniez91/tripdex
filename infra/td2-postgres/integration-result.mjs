@@ -3,7 +3,7 @@ const expected = new Map([
   ['users', 5], ['database', 1], ['places', 1], ['place-materialization', 1], ['city-photos', 1],
   ['community', 1], ['community-activity', 1], ['community-country-explorer', 1], ['privacy', 1],
   ['preferences', 1], ['relationships', 1], ['traveler-profile', 1], ['traveler-discovery', 1],
-  ['inspiration', 1], ['travel-activity', 1], ['photo-contests', 22], ['weekly-photo-contest', 4],
+  ['inspiration', 1], ['travel-activity', 1], ['photo-contests', 23], ['weekly-photo-contest', 4],
   ['photo-contest-vote-concurrency', 10], ['place-materialization-concurrency', 3],
 ]);
 const counters = ['tests', 'pass', 'fail', 'skipped', 'cancelled', 'todo'];

@@ -136,6 +136,18 @@ export class TripRepository {
       .first();
   }
 
+  async updateVisibility(
+    userId: string,
+    tripId: string,
+    visibility: ITripRecord['visibility'],
+  ): Promise<boolean> {
+    const updated = await this.database.client.orm.public.Trip.where({
+      id: tripId,
+      userId,
+    }).update({ visibility });
+    return Boolean(updated);
+  }
+
   async findCountryLinks(tripId: string): Promise<ITripCountryLink[]> {
     return this.database.client.orm.public.TripCountry.where({ tripId })
       .select('countryId', 'tripId', 'position')

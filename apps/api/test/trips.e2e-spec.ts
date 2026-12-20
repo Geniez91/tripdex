@@ -37,6 +37,7 @@ describe('Milestone HTTP contract', () => {
   const visitedCities = jest.fn<TripsService['visitedCities']>();
   const journal = jest.fn<TripsService['journal']>();
   const detail = jest.fn<TripsService['detail']>();
+  const updateVisibility = jest.fn<TripsService['updateVisibility']>();
   const countryHistory = jest.fn<TripsService['countryHistory']>();
   const addCity = jest.fn<TripsService['addCity']>();
   const progressionForUser = jest.fn<ProgressionService['forUser']>();
@@ -75,7 +76,7 @@ describe('Milestone HTTP contract', () => {
       .overrideProvider(CountriesService)
       .useValue({ list: () => [country] })
       .overrideProvider(TripsService)
-      .useValue({ create, visitedCountries: visited, visitedCities, journal, detail, addCity, countryHistory })
+      .useValue({ create, visitedCountries: visited, visitedCities, journal, detail, updateVisibility, addCity, countryHistory })
       .overrideProvider(ProgressionService)
       .useValue({ forUser: progressionForUser })
       .overrideProvider(AchievementsService)
@@ -192,6 +193,33 @@ describe('Milestone HTTP contract', () => {
       .expect('Cache-Control', 'private, no-store').expect(history);
     expect(countryHistory).toHaveBeenCalledTimes(1);
     expect(countryHistory).toHaveBeenCalledWith('current-user', 'japan');
+  });
+
+  it('updates trip visibility through the authenticated journal route', async () => {
+    const tripId = '06591f0e-f400-4ed1-b773-b53fd2a9c101';
+    const url = '/me/trips/' + tripId + '/visibility';
+    userId.mockResolvedValue('current-user');
+
+    await request(app.getHttpServer()).patch(url).send({ visibility: 'public' }).expect(401);
+    for (const payload of [{}, { visibility: null }, { visibility: 'PUBLIC' }, { visibility: 'public', userId: 'another' }]) {
+      await request(app.getHttpServer()).patch(url)
+        .set('Authorization', 'Bearer test-token').send(payload).expect(400);
+    }
+    await request(app.getHttpServer()).patch('/me/trips/invalid/visibility')
+      .set('Authorization', 'Bearer test-token').send({ visibility: 'friends' }).expect(400);
+    expect(updateVisibility).not.toHaveBeenCalled();
+
+    for (const visibility of ['private', 'friends', 'public'] as const) {
+      updateVisibility.mockResolvedValueOnce({ visibility });
+      await request(app.getHttpServer()).patch(url + '?userId=another')
+        .set('Authorization', 'Bearer test-token').send({ visibility }).expect(200)
+        .expect('Cache-Control', 'private, no-store').expect({ visibility });
+    }
+    expect(updateVisibility.mock.calls).toEqual([
+      ['current-user', tripId, { visibility: 'private' }],
+      ['current-user', tripId, { visibility: 'friends' }],
+      ['current-user', tripId, { visibility: 'public' }],
+    ]);
   });
 
   it('accepts an authenticated City addition and validates both IDs', async () => {

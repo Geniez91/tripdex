@@ -2,6 +2,7 @@ import type { ICountryHistory } from "~/types/interfaces/country-history";
 import type { TripdexApi } from "~/types/interfaces/api";
 import type {
   CreateTripInput,
+  ITripVisibilityResult,
   TripCoverResult,
   TripPlaceAdditionResult,
   TripPlaceRemovalResult,
@@ -17,6 +18,17 @@ export function createTrip(
 
 export function getTrip(api: TripdexApi, tripId: string): Promise<JournalTrip> {
   return api.get<JournalTrip>(`/me/trips/${tripId}`);
+}
+
+export function updateTripVisibility(
+  api: TripdexApi,
+  tripId: string,
+  visibility: ITripVisibilityResult["visibility"],
+): Promise<ITripVisibilityResult> {
+  return api.get<ITripVisibilityResult>(`/me/trips/${tripId}/visibility`, {
+    method: "PATCH",
+    body: { visibility },
+  });
 }
 
 export function getCountryHistory(

@@ -47,6 +47,7 @@ describe('TripsService places', () => {
     findPlaceIds: jest.fn<TripRepository['findPlaceIds']>(),
     listByUser: jest.fn<TripRepository['listByUser']>(),
     findOwned: jest.fn<TripRepository['findOwned']>(),
+    updateVisibility: jest.fn<TripRepository['updateVisibility']>(),
     findVisitedCities: jest.fn<TripRepository['findVisitedCities']>(),
     countryHistory: jest.fn<TripRepository['countryHistory']>(),
     addCity: jest.fn<TripRepository['addCity']>(),
@@ -67,6 +68,14 @@ describe('TripsService places', () => {
       ],
     }).compile();
     service = module.get(TripsService);
+  });
+
+  it('returns 404 when no trip belongs to the authenticated owner', async () => {
+    trips.updateVisibility.mockResolvedValueOnce(false);
+
+    await expect(service.updateVisibility('owner', 'other-trip', { visibility: 'public' }))
+      .rejects.toBeInstanceOf(NotFoundException);
+    expect(trips.updateVisibility).toHaveBeenLastCalledWith('owner', 'other-trip', 'public');
   });
 
   it('groups Country history by Trip and deduplicates cities across repeat visits', async () => {

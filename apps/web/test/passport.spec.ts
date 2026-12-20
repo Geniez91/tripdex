@@ -12,14 +12,14 @@ async function openProfile(page: Page) {
   await page.getByRole("button", { name: "Mon compte et mes raccourcis" }).click();
   await page.locator(".account-menu").getByRole("link", { name: "Mon profil", exact: true }).click();
 }
-async function setup(page: Page) {
-  await page.addInitScript(() => {
+async function setup(page: Page, sessionDurationSeconds = 3600) {
+  await page.addInitScript((duration) => {
     localStorage.setItem(
       "sb-passport-auth-token",
       JSON.stringify({
         access_token: "test-token",
         refresh_token: "test-refresh",
-        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        expires_at: Math.floor(Date.now() / 1000) + duration,
         token_type: "bearer",
         user: {
           id: "passport-test",
@@ -28,7 +28,7 @@ async function setup(page: Page) {
         },
       }),
     );
-  });
+  }, sessionDurationSeconds);
   await page.route("https://passport.supabase.co/**", (route) =>
     route.fulfill({ json: { id: profile.id, email: profile.email } }),
   );
@@ -40,6 +40,92 @@ async function setup(page: Page) {
     route.fulfill({ json: { residenceCountry: null } }),
   );
 }
+
+for (const width of [1440, 390]) {
+  test(`trip visibility can be previewed, saved and reloaded at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page, 3 * 24 * 60 * 60);
+    const trip = {
+      id: "visibility-trip",
+      title: "Carnet du Japon",
+      startDate: "2020-04-01",
+      endDate: null,
+      visibility: "private",
+      countries: [],
+      cities: [],
+      places: [],
+      containsRevisit: false,
+      coverUrl: null,
+    };
+    const tripPath = "/test-api/me/trips/" + trip.id;
+    let profileVisibility = "PUBLIC";
+    let rejectSave = true;
+    let attempts = 0;
+    await page.route("**" + tripPath, (route) => route.fulfill({ json: trip }));
+    await page.route("**/test-api/me/profile-visibility", (route) =>
+      route.fulfill({ json: { profileVisibility } }),
+    );
+    await page.route("**" + tripPath + "/visibility", async (route) => {
+      attempts++;
+      expect(route.request().method()).toBe("PATCH");
+      expect(route.request().postDataJSON()).toEqual({ visibility: "public" });
+      if (rejectSave) return route.fulfill({ status: 500, json: {} });
+      trip.visibility = "public";
+      await route.fulfill({ json: { visibility: trip.visibility } });
+    });
+
+    await page.goto("/trips/" + trip.id);
+    const settings = page.getByRole("region", { name: "Visibilité du voyage" });
+    const choice = settings.getByLabel("Visibilité enregistrée");
+    const save = settings.getByRole("button", { name: "Enregistrer la visibilité" });
+    await expect(settings).toContainText("Audience actuelle : Vous uniquement");
+    await expect(save).toBeDisabled();
+    await choice.press("End");
+    await expect(choice).toHaveValue("public");
+    await expect(settings).toContainText("Audience après enregistrement : Tout le monde");
+    await settings.screenshot({ path: info.outputPath("visibility-preview.png") });
+    await choice.press("Tab");
+    await expect(save).toBeFocused();
+    await save.press("Enter");
+    await expect(settings.getByRole("alert")).toContainText("Modification de la visibilité non confirmée");
+    await expect(settings.getByText("Visibilité enregistrée.", { exact: true })).toHaveCount(0);
+
+    rejectSave = false;
+    profileVisibility = "FRIENDS";
+    await save.press("Enter");
+    const changed = settings.getByText("L’audience a changé.", { exact: false });
+    await expect(changed).toBeVisible();
+    await expect(settings).toContainText("Audience après enregistrement : Amis acceptés");
+    expect(attempts).toBe(1);
+    await save.press("Enter");
+    await expect(settings.getByRole("status")).toHaveText("Visibilité enregistrée.");
+    await expect(settings).toContainText("Audience actuelle : Amis acceptés");
+    profileVisibility = "PUBLIC";
+    await page.reload();
+    await expect(choice).toHaveValue("public");
+    await expect(settings).toContainText("Audience actuelle : Tout le monde");
+
+    const utcDeparture = new Date();
+    utcDeparture.setUTCHours(0, 0, 0, 0);
+    utcDeparture.setUTCDate(utcDeparture.getUTCDate() + 2);
+    trip.startDate = utcDeparture.toISOString().slice(0, 10);
+    await page.reload();
+    await expect(choice).toHaveValue("public");
+    await expect(settings).toContainText("Audience actuelle : Vous uniquement");
+    await expect(settings).toContainText("premier jour civil UTC");
+    await settings.screenshot({ path: info.outputPath("visibility-future.png") });
+    await choice.press("ArrowUp");
+    await expect(choice).toHaveValue("friends");
+    await expect(settings).toContainText("Audience après enregistrement : Vous uniquement");
+
+    await page.clock.setFixedTime(utcDeparture);
+    await save.press("Enter");
+    await expect(changed).toBeVisible();
+    await expect(settings).toContainText("Audience après enregistrement : Amis acceptés");
+    expect(attempts).toBe(2);
+  });
+}
+
 for (const count of [0, 1, 7]) {
   for (const width of [1440, 768, 390]) {
     test(`passport ${count} badges at ${width}px`, async ({ page }) => {

@@ -1,239 +1,254 @@
-# TripDex Agent Guide
+# Guide des agents TripDex
 
-## Product
+## Produit
 
-TripDex is a social travel journal focused on real travel history, exploration, community discovery, and game-like progression.
+TripDex est un carnet de voyage social axé sur l’historique réel des voyages, l’exploration, la découverte en communauté et la progression inspirée du jeu.
 
-Product idea:
+Idée produit : « Letterboxd pour le voyage, avec la progression d’un jeu. »
 
-"Letterboxd for travel, with the progression of a game."
+Slogan : « Explore. Log. Complete. »
 
-Tagline:
+### Carnet de voyage
 
-"Explore. Log. Complete."
+Un `Trip` représente un voyage réel et constitue une source de vérité principale.
 
-### Core Travel Journal
+- Conserver des `Trip` distincts pour préserver le sens des revisites.
+- Un utilisateur peut visiter un même pays lors de plusieurs `Trip`.
+- Un `Trip` peut comprendre plusieurs pays.
+- Les propriétaires gardent accès à tous leurs `Trip`. Un `Trip` futur reste réservé au propriétaire jusqu’à son premier jour civil UTC.
+- Les visites de pays, villes et lieux découlent d’enregistrements explicites `TripCountry`, `TripCity` et `TripPlace` sur des `Trip` commencés. La ville canonique d’un `Place` ne crée pas de `TripCity`.
+- La résidence est distincte du voyage et ne compte jamais à elle seule comme visite.
+- Ne pas déduire voyages, visites ou expériences des seules informations de profil.
 
-A Trip represents a real travel event and is a primary source of truth.
+### Exploration personnelle
 
-- Preserve separate Trips so revisits remain meaningful.
-- A user may visit the same country in multiple Trips.
-- A Trip may contain multiple countries.
-- Owners retain access to all their Trips. A future Trip stays owner-only until its first UTC civil day.
-- Country, City, and Place visits derive from explicit TripCountry, TripCity, and TripPlace records on started Trips. A Place's canonical city does not create a TripCity.
-- Residence is separate from travel and never counts as a visit by itself.
-- Do not infer travel, visits, or experiences from profile information alone.
+TripDex dérive l’exploration personnelle de l’historique réel des voyages.
 
-### Personal Exploration
+Concepts actuels :
 
-TripDex derives personal exploration from actual travel history.
+- carte du monde personnelle
+- pays distincts visités
+- taux de complétion du monde
+- continents explorés
+- progression par continent
+- revisites de pays
+- jours de voyage cumulés
+- progression des voyages dans le temps
 
-Current concepts include:
+La progression doit découler de faits réels et vérifiables dans TripDex.
 
-- personal world map;
-- unique countries visited;
-- world completion;
-- continents explored;
-- continent progression;
-- country revisits;
-- cumulative travel days;
-- travel progression over time.
+Ne pas introduire d’XP, de niveaux, de points arbitraires ou de progression fictive.
 
-Progression must come from real, provable TripDex facts.
+### Succès
 
-Do not introduce arbitrary XP, levels, points, or fake progression.
+TripDex utilise des succès et badges dérivés de faits métier vérifiables.
 
-### Achievements
+Critères actuels :
 
-TripDex uses achievements/badges derived from provable domain facts.
+- voyages
+- pays explorés
+- continents explorés
+- revisites
+- durée de voyage cumulée
+- participation communautaire
+- victoires aux concours photo
 
-Current achievement concepts include:
+Les succès verrouillés peuvent afficher la progression directe vers leur critère réel.
 
-- Trips;
-- countries explored;
-- continents explored;
-- revisits;
-- cumulative travel time;
-- community participation;
-- photo contest wins.
+La rareté communautaire décrit la fréquence d’un succès parmi les voyageurs TripDex éligibles. Elle ne sert pas de monnaie de progression.
 
-Locked achievements may show direct progress toward their real criterion.
+### Communauté
 
-Community rarity describes how common an achievement is among eligible TripDex travelers; it is not progression currency.
+Les fonctionnalités communautaires de TripDex reposent sur des activités réelles du domaine du voyage.
 
-### Community
+TripDex n’utilise pas de mur générique de publications libres.
 
-TripDex community features derive from real travel-domain activity.
+Privilégier les activités métier, comme les voyages, l’exploration, la participation aux concours et les souvenirs de voyage, aux publications arbitraires.
 
-TripDex does not use a generic free-form social post wall.
+Concepts actuels :
 
-Prefer domain activity such as Trips, exploration, contest participation, and travel memories over arbitrary user posts.
+- statistiques de voyage communautaires
+- carte du monde communautaire
+- fil d’activités de voyage
+- explorateur de pays
+- concours photo de voyage hebdomadaires
+- souvenirs photo communautaires
 
-Current community concepts include:
+### Visibilité sociale
 
-- community travel statistics;
-- community world map;
-- travel activity feed;
-- country explorer;
-- weekly travel photo contests;
-- community photo memories.
+- Les profils et les `Trip` prennent en charge `PRIVATE`, `FRIENDS` et `PUBLIC`. Les profils sont `PRIVATE` par défaut. La visibilité du profil fixe le plafond de chaque `Trip`.
+- Une amitié exige une demande d’un voyageur et l’acceptation par l’autre. Une demande en attente n’accorde aucun accès supplémentaire. Un blocage dans un sens ou dans l’autre empêche l’accès et les interactions sociales authentifiés entre les deux comptes. Les projections publiques anonymes n’ont pas d’identité de lecteur.
+- M9.2 a introduit la gestion des relations sous `/me/relationships` et la vue personnelle `/profile/connections`. Les carnets voyageurs sous `/u/:username` utilisent la projection `GET /profiles/:username` filtrée selon le lecteur.
 
-### Social Visibility
+### Intégrité produit
 
-- Profiles and Trips support PRIVATE, FRIENDS, and PUBLIC. Profiles default to PRIVATE. Profile visibility sets the ceiling for every Trip.
-- Friendship requires a request from one traveler and acceptance by the other. Pending requests grant no additional access. A block in either direction prevents authenticated social access and interactions between the pair. Anonymous public projections have no viewer identity.
-- M9.2 introduced relationship management under `/me/relationships` and the personal `/profile/connections` view. Traveler journals at `/u/:username` use the viewer-scoped `GET /profiles/:username` projection.
+Lors de l’implémentation ou du refactoring d’une fonctionnalité :
 
-### Product Integrity
+- préserver les faits historiques de voyage
+- conserver les `Trip` distincts et les revisites
+- préserver les `Trip` comprenant plusieurs pays
+- distinguer résidence et voyage
+- respecter les limites de confidentialité lors de l’exposition de données communautaires
+- dériver les statistiques et la progression de données métier faisant autorité
+- ne pas fabriquer de succès ni déduire d’expériences que TripDex ne peut prouver
+- ne pas transformer TripDex en réseau social générique
 
-When implementing or refactoring features:
+## Produit actuel et évolutions futures
 
-- preserve historical travel facts;
-- preserve separate Trips and revisits;
-- preserve multi-country Trips;
-- distinguish residence from travel;
-- respect privacy boundaries when exposing community data;
-- derive statistics and progression from authoritative domain data;
-- do not fabricate accomplishments or infer experiences TripDex cannot prove;
-- do not turn TripDex into a generic social network.
+Considérer les capacités ci-dessus comme des concepts produit actuels et vérifier le dépôt avant de supposer qu’une implémentation ou une API particulière existe.
 
-## Current vs Future Product
+Les évolutions envisagées incluent :
 
-Treat the capabilities described above as current product concepts, but verify the repository before assuming a particular implementation or API exists.
+- consignation d’activités au-delà de l’historique actuel des pays, villes et lieux
+- dépenses et budgets de voyage
+- recommandations personnalisées de destinations
+- planification de voyages
+- cartes sociales partagées
 
-Future product directions may include:
+Ces orientations produit ne constituent pas une architecture implémentée.
 
-- activity logging beyond existing Country, City, and Place history;
-- travel expenses and budgets;
-- personalized destination recommendations;
-- trip planning;
-- shared social maps.
+Ne pas inventer leurs modèles, API, mécanismes de persistance ni intégrations de fournisseurs avant que la tâche concernée les définisse et que le dépôt ait été inspecté.
 
-These are product directions, not implemented architecture.
+## Dépôt
 
-Do not invent their models, APIs, persistence, or provider integrations before the relevant task defines them and the repository has been inspected.
+- Travailler dans le monorepo npm workspaces. `apps/web` utilise Nuxt 4, Vue, TypeScript et Vuetify. `apps/api` utilise NestJS et Prisma.
+- Supabase fournit l’infrastructure PostgreSQL, Auth et Storage. La logique métier reste derrière les frontières appropriées du backend TripDex.
 
-## Repository
+## Architecture backend
 
-- Work in the npm-workspaces monorepo: `apps/web` is Nuxt 4, Vue, TypeScript, and Vuetify; `apps/api` is NestJS and Prisma.
-- Supabase provides PostgreSQL, Auth, and Storage infrastructure; application
-  business logic remains behind the appropriate TripDex backend boundaries.
+Suivre par défaut le sens de dépendance HTTP -> Controller -> Request DTO -> Service -> Repository -> Prisma/PostgreSQL.
 
-## Backend Architecture
+- Garder les contrôleurs légers et placer les règles métier dans les services ou la logique de domaine.
+- Laisser la persistance hors des contrats HTTP. Ne jamais exposer les modèles Prisma comme contrats HTTP.
+- Privilégier les helpers purs et déterministes pour les calculs et les mappings.
+- Introduire un repository uniquement s’il constitue une frontière de persistance utile.
+- Ne pas ajouter d’abstraction uniquement pour satisfaire un pattern.
 
-Use the default dependency direction: HTTP -> Controller -> Request DTO -> Service -> Repository -> Prisma/PostgreSQL.
+## Gestion des erreurs et observabilité backend
 
-- Keep controllers thin and put business rules in services or domain logic.
-- Keep persistence concerns out of HTTP contracts; never expose Prisma models as HTTP contracts.
-- Prefer pure, deterministic helpers for calculations and mappings.
-- Introduce repositories only when they provide a meaningful persistence boundary.
-- Do not add abstractions only to satisfy a pattern.
+Utiliser les exceptions HTTP NestJS conformes au contrat API établi. Utiliser 400 pour une entrée métier mal formée ou invalide, 401 pour une authentification absente ou invalide, 403 pour des permissions insuffisantes, 404 pour une ressource indisponible dans le périmètre d’accès, 409 pour un conflit d’état ou de concurrence identifiable et 422 pour les cas établis de métadonnées ou d’entrées métier sémantiquement non traitables. Réserver 503 à une indisponibilité concrètement identifiable d’une dépendance ou de l’infrastructure.
 
-## Backend Error Handling and Observability
+- Privilégier les sous-classes directes de `HttpException` de NestJS. Garder les messages client simples et sûrs. Ne pas exposer de détails internes sur la base de données, le stockage ou d’autres composants.
+- Préserver les contrats existants, propres à un domaine et lisibles par machine, comme `{ code, message }` pour le provisioning Auth. Ne pas introduire de système global de codes d’erreur ni de wrappers d’exception personnalisés sans besoin concret.
+- Laisser remonter les défaillances techniques inattendues qui ne peuvent pas être classées utilement jusqu’à `GlobalExceptionFilter`, qui gère les réponses HTTP 500 sûres et la journalisation des erreurs inattendues.
+- Intercepter localement uniquement pour la récupération, la compensation, la réconciliation, le nettoyage, la conversion d’une défaillance technique connue ou un fallback ou une suppression délibérés. Ne pas intercepter uniquement pour journaliser et relancer, conserver mécaniquement une exception ou convertir toute défaillance inconnue en 503 ou autre 500 générique.
+- Les réponses 4xx attendues ne justifient pas automatiquement un log d’erreur technique. Éviter les logs locaux en double pour les erreurs qui remontent simplement au point de traitement global. Journaliser localement uniquement si la récupération, la compensation, la réconciliation, la suppression ou la nouvelle tentative ajoute un contexte opérationnel propre à cette couche.
 
-Use NestJS HTTP exceptions that match the established API contract: 400 for malformed or invalid domain input, 401 for missing or invalid authentication, 403 for insufficient permission, 404 for unavailable scoped resources, 409 for identifiable state or concurrency conflicts, and 422 for established semantically unprocessable metadata or domain input. Use 503 only for a concretely identifiable dependency or infrastructure availability failure.
+Les contextes des loggers du backend sont centralisés dans `apps/api/src/logger.constants.ts`. Réutiliser une constante de contexte existante, ou en ajouter une dans ce fichier pour un nouveau composant d’exécution qui possède son propre logger. Ne jamais redéclarer localement les chaînes de contexte. Séparer ces constantes des messages de log et des constantes sans rapport.
 
-- Prefer direct NestJS `HttpException` subclasses. Keep client messages simple and safe; do not expose database, storage, or other internal details.
-- Preserve established domain-local machine-readable contracts, such as auth provisioning `{ code, message }`; do not introduce a global error-code system or custom exception wrappers without a concrete need.
-- Unexpected technical failures that cannot be meaningfully classified must propagate to `GlobalExceptionFilter`, which owns safe HTTP 500 handling and unexpected-error logging.
-- Catch locally only for recovery, compensation, reconciliation, cleanup, known technical-failure translation, or intentional fallback/suppression. Do not catch merely to log and rethrow, mechanically preserve an exception, or translate every unknown failure to 503 or another generic 500.
-- Expected 4xx outcomes are not automatically technical error logs. Avoid duplicate local error logs for failures that simply reach the global boundary; log locally only when recovery, compensation, reconciliation, suppression, or retry adds unique operational context.
+- Utiliser `logger.log` pour les changements d’état réussis ou événements opérationnels significatifs. Exclure les lectures courantes, les appels aux repositories et les entrées et sorties de méthodes.
+- Utiliser `logger.error` pour les défaillances techniques significatives, en particulier quand la couche effectue une récupération, une compensation ou une réconciliation.
+- Les logs ne doivent contenir ni tokens, ni identifiants d’authentification, ni en-têtes d’autorisation, ni cookies, ni mots de passe ou secrets, ni URL signées, ni corps de requête, ni contenu téléversé, ni objets de requête arbitrairement sérialisés, ni chemins de stockage ou identifiants de voyageurs, voyages ou concours superflus. Privilégier les messages centrés sur l’événement.
+- Mesurer la durée d’exécution HTTP normale exclusivement dans l’interceptor global de mesure des requêtes. Ne pas chronométrer manuellement les méthodes ordinaires des contrôleurs ou services. Les logs de durée utilisent la méthode, le chemin sans query string, le statut résolu et la durée. Ils ne remplacent pas le diagnostic d’exception de `GlobalExceptionFilter`.
 
-Backend runtime logger contexts are centralized in `apps/api/src/logger.constants.ts`. Reuse an existing context constant, add a new constant there for a new logger-owning runtime component, and never redeclare context strings locally. Keep context constants separate from log messages and unrelated constants.
+## Architecture frontend
 
-- Use `logger.log` for meaningful successful state changes or operational events, not routine reads, repository calls, or method entry/exit.
-- Use `logger.error` for meaningful technical failures, especially when the current layer performs recovery, compensation, or reconciliation.
-- Logs must not include tokens, credentials, authorization headers, cookies, passwords/secrets, signed URLs, request bodies, upload contents, arbitrary serialized request objects, or unnecessary storage paths and user/trip/contest identifiers. Prefer event-oriented messages.
-- Normal HTTP execution timing belongs only in the global request-timing interceptor. Do not manually time ordinary controller or service methods; timing logs use method, query-free path, resolved status, and duration, and do not replace exception diagnostics from `GlobalExceptionFilter`.
+- Placer les appels d’API métier dans `apps/web/app/services/api`. Ne pas appeler directement ces API dans les vues lorsqu’un service a sa place dans cette couche.
+- Séparer les modèles d’API des préoccupations d’interface et de présentation lorsque c’est utile.
+- Privilégier les composables pour l’état ou l’orchestration réutilisables lorsque c’est approprié.
+- Réutiliser les patterns frontend existants avant d’ajouter des abstractions.
+- Ne pas accéder directement à Supabase depuis une fonctionnalité métier frontend lorsque l’API Nest est responsable de cette logique.
+- Privilégier les composants et utilitaires responsive de Vuetify (`v-row`, `v-col`, props de breakpoint et utilitaires d’affichage et d’espacement) pour les mises en page, grilles et collections. Les utiliser à la place de media queries personnalisées quand ils offrent une solution équivalente.
+- Examiner le composant et son conteneur avant de choisir la largeur des colonnes responsive. Tenir compte de la taille du viewport, du nombre d’éléments, de la densité de l’information et de la hiérarchie visuelle. Privilégier les dimensions par breakpoint aux largeurs de cartes fixes arbitraires. Utiliser l’espace disponible sans laisser de cartes trop petites dans de grands vides ni étirer par défaut des cartes peu nombreuses sur toute la largeur. Vérifier la collection avec un, quelques et de nombreux éléments.
+- Adapter les médias, le texte, les espacements et la hiérarchie des métadonnées à l’espace de chaque carte. Conserver des dimensions fixes quand elles répondent à un besoin, notamment pour les icônes, badges, avatars, petits contrôles, médias contraints ou exigences de design explicites.
 
-## Frontend Architecture
+## Qualité du code
 
-- Keep business API calls in `apps/web/app/services/api`; do not fetch business APIs directly in views when a service belongs there.
-- Separate API models from UI/presentation concerns when useful.
-- Prefer composables for reusable state or orchestration when appropriate.
-- Reuse existing frontend patterns before adding abstractions.
-- Do not access Supabase directly from frontend business features when the Nest API owns that business logic.
-- Prefer Vuetify's responsive layout primitives (`v-row`, `v-col`, breakpoint props, and display and spacing utilities) for page layouts, grids, and collections. Use them in place of custom media queries when they provide an equivalent solution.
-- Inspect the component and its container before choosing responsive column spans. Base them on viewport size, item count, information density, and visual hierarchy. Prefer breakpoint-based sizing over arbitrary fixed card widths. Use the available space without leaving undersized cards in large gaps or stretching sparse cards across the full width by default. Check how the collection behaves with one, a few, and many items.
-- Adapt media, text, spacing, and metadata hierarchy to the space each card receives. Keep fixed dimensions where they serve a purpose, such as icons, badges, avatars, small controls, constrained media, or explicit design requirements.
+- Privilégier la lisibilité. Utiliser des noms métier explicites et garder l’orchestration lisible.
+- Donner aux fonctions une responsabilité claire lorsque c’est possible. Extraire des helpers uniquement pour clarifier des étapes significatives ou supprimer des duplications.
+- Éviter l’imbrication profonde lorsque des retours anticipés ou une décomposition clarifient le code.
+- Chercher un pattern existant avant d’en créer un. Éviter les factories, stratégies, wrappers ou classes inutiles.
+- Éviter `any`, `as any`, les doubles assertions non sûres et les suppressions de vérifications TypeScript, sauf raison inévitable documentée.
+- Ne pas diviser une logique cohérente en helpers triviaux d’une ligne uniquement pour raccourcir les fonctions.
+- Garder les fichiers d’implémentation centrés sur leur rôle. Les services orchestrent, les contrôleurs adaptent HTTP, les pipes valident ou transforment et les repositories gèrent la persistance. Regrouper les contrats métier exportés ou réutilisables dans des modules de types adaptés au domaine. Placer les transformations autonomes, comparateurs, normalisations et calculs déterministes significatifs dans des modules de helpers ciblés en évitant les fichiers génériques `utils.ts`.
+- Les interfaces, alias de types et enums significatifs, exportés et propres au projet, n’ont normalement pas leur place dans les modules d’implémentation exécutables, notamment services, repositories, contrôleurs, pipes, helpers, règles, calculs et mappers. Les définir dans des modules dédiés aux types, aux DTO ou aux types de persistance, puis les importer dans les modules d’implémentation. Une déclaration triviale, non exportée et propre à l’implémentation peut rester locale si elle n’a pas de signification métier autonome et que la déplacer ne ferait qu’ajouter de la navigation.
+- Conserver l’orchestration propre au rôle dans des méthodes privées quand c’est plus clair. Le code pur ne justifie pas automatiquement une extraction. Ne pas extraire de helpers triviaux ni créer un fichier par type pour des raisons de longueur.
+- Réserver principalement les modules de types aux interfaces, alias de types et enums métier propres au projet. Placer les calculs, mappings, comparaisons, normalisations, parsings et prédicats déterministes significatifs dans des modules ciblés de helpers, de règles ou de calculs qui importent leurs contrats. Ne pas déplacer des constantes d’exécution dans un module de types uniquement parce qu’un type en dérive.
+- Les services orchestrent les dépendances, les repositories gèrent la persistance et peuvent conserver les contrats de lignes ou de résultats qui lui sont propres, et les modules DTO définissent les contrats HTTP. Déplacer les contrats applicatifs ou métier significatifs hors des modules d’implémentation. Conserver les détails triviaux localement quand les déplacer nuirait à la lisibilité.
+- Séparer les modules selon leurs responsabilités. Regrouper les contrats ou opérations déterministes étroitement liés. Ne pas créer un fichier par interface, type, enum ou fonction.
+- Séparer les contrats significatifs du comportement d’implémentation sans imposer un fichier par interface, service ou préoccupation d’implémentation. Regrouper les interfaces, alias de types et enums étroitement liés dans un module de contrats ciblé sur le domaine ou sous-domaine qu’ils décrivent. Utiliser le concept métier et non le service consommateur comme critère de regroupement. Regrouper de petits modules uniquement lorsque cela facilite réellement leur découverte au sein du même concept. Distinguer les contrats DTO/API, ceux du domaine interne et ceux de lignes ou de résultats de persistance lorsque les couches ou concepts diffèrent. Éviter les gros modules de types fourre-tout et laisser intacts les contrats générés ou externes.
+- Regrouper les imports statiques en haut du module, avant les constantes, types locaux, fonctions, classes et autres déclarations d’implémentation. Ne pas placer d’import statique entre ou après les déclarations. Aucun tri supplémentaire des imports n’est requis.
+- Préfixer les interfaces du projet par `I`, les alias de types par `T` et les enums par `E`, selon leur type réel de déclaration. Exclure les déclarations générées et externes. Le travail courant sur une fonctionnalité ne justifie pas un renommage sans rapport à l’échelle du dépôt.
+- Privilégier `property?: T` quand l’omission de la propriété est réellement permise. Utiliser `property: T | null` quand la propriété est structurellement présente mais explicitement nullable, y compris dans les représentations SQL, Prisma et de LEFT JOIN. Préserver la sémantique de `null` des API établies et n’utiliser `property?: T | null` que si l’absence, `null` et la présence d’une valeur sont intentionnellement distinctes.
+- Dans les modules DTO, de types et de contrats, nommer une structure d’objet imbriquée quand elle est réutilisée, représente un concept métier ou d’API identifiable, clarifie sensiblement son parent ou doit être référencée par un autre contrat. Regrouper les contrats étroitement liés dans le même module ciblé. Laisser en ligne les structures triviales et ponctuelles lorsque les nommer ne ferait qu’ajouter de la navigation. Réutiliser un contrat nommé uniquement lorsque sa sémantique métier est réellement la même. La similitude structurelle ne justifie pas de coupler des fonctionnalités indépendantes.
+- Donner à chaque fonction ou méthode une responsabilité claire à son niveau d’abstraction. Plusieurs étapes cohérentes peuvent rester dans une méthode d’orchestration. Ne pas découper des fonctions pour leur seule longueur. Extraire lorsque des responsabilités distinctes nuisent à la clarté, à la répartition des responsabilités ou à la testabilité. Éviter les wrappers triviaux. Privilégier la lisibilité et des frontières de responsabilité claires.
+- Une fonction d’orchestration peut coordonner des étapes successives qui forment une seule opération. Éviter d’y intégrer des calculs métier indépendants et substantiels qui peuvent être nommés et isolés clairement. Extraire les calculs significatifs si cela améliore la lisibilité, la répartition des responsabilités ou les tests ciblés. Ne pas extraire un accès trivial à une propriété, une expression évidente, un wrapper autour d’un helper existant ou du code pour la seule longueur.
+- Choisir la couche responsable des calculs selon leur sémantique. Privilégier PostgreSQL derrière les repositories pour les opérations relationnelles et agrégations intensives en données (filtrage, jointures, COUNT/DISTINCT, SUM, MIN/MAX, GROUP BY, vérification d’existence, réduction des jeux de données et calculs adaptés avec CTE ou fonctions de fenêtrage) quand cela réduit les transferts ou le regroupement en mémoire tout en restant compréhensible et testable. Garder les politiques et règles métier dans du code applicatif déterministe lorsqu’elles y sont plus claires, réutilisables ou s’appliquent naturellement à un snapshot métier existant. Garder l’orchestration et l’assemblage des DTO dans le code applicatif. Avant d’extraire un calcul TypeScript substantiel, déterminer s’il relève du repository. Ne pas le déplacer en SQL uniquement parce que SQL sait l’exprimer. Utiliser des plans de requêtes cohérents et éviter une multitude de petites requêtes ou les accès N+1. Préserver une définition de référence unique pour les faits de progression requis à la fois en SQL et dans le code métier.
+- Éviter les refactorings sans rapport.
 
-## Clean Code
+## Périmètre du changement
 
-- Optimize for readability, not abstraction count. Use explicit domain names and keep orchestration readable.
-- Give functions one clear responsibility when practical; extract helpers only when they clarify meaningful phases or remove duplication.
-- Avoid deep nesting when early returns or decomposition clarify the code.
-- Search for an existing pattern before creating a new one. Avoid unnecessary factories, strategies, wrappers, or classes.
-- Avoid `any`, `as any`, unsafe double assertions, and TypeScript suppressions unless an unavoidable reason is documented.
-- Do not split cohesive logic into trivial one-line helpers merely to shorten functions.
-- Keep implementation files focused on their role: services orchestrate behavior, controllers adapt HTTP, pipes validate/transform, and repositories own persistence. Put exported or reusable domain contracts in grouped, domain-appropriate type modules; keep meaningful deterministic standalone transformations, comparators, normalizers, and calculations in focused helper modules rather than generic `utils.ts` files.
-- Meaningful exported project-owned interfaces, type aliases, and enums do not normally belong in executable implementation modules (including services, repositories, controllers, pipes, helpers, rules, calculations, and mappers). Own them in focused type, DTO, or persistence-type modules and import them into implementation modules. A non-exported, trivial implementation-only declaration may remain local when it has no standalone domain significance and moving it would only add navigation.
-- Keep role-specific orchestration as private methods when clearer. Pure code does not automatically require extraction; do not extract trivial helpers or create one file per type merely for file length.
-- Keep type-focused modules primarily for project-owned interfaces, type aliases, and domain enums. Keep meaningful deterministic calculations, mappings, comparisons, normalization, parsing, and predicates in focused helper, rule, or calculation modules that import their contracts; do not force runtime constants into type modules solely because a type is derived from them.
-- Services own dependency-driven orchestration, repositories own persistence behavior and may retain persistence-specific row/result contracts, and DTO modules own HTTP contracts. Move meaningful application/domain contracts out of implementation modules, but retain trivial local implementation details where moving them would reduce readability.
-- Separate modules by responsibility, not declaration count: group strongly related contracts or deterministic operations together, and do not create one file per interface, type, enum, or function.
-- Contract separation keeps meaningful contracts out of implementation behavior; it does not require one contract file per interface, service, or implementation concern. Group strongly related interfaces, type aliases, and enums in a focused domain or subdomain contract module, based on the concept they describe rather than the service that consumes them. Consolidate tiny modules only when it materially improves discovery within the same cohesive concept; keep separate DTO/API, internal domain, and persistence-specific row/result modules when those layers or concepts are distinct. Do not replace fragmentation with giant catch-all type files, and leave generated or external contracts untouched.
-- Group all static imports at the top of a module, before constants, local types, functions, classes, and other implementation declarations. Do not place static imports between or after declarations; no additional import-sorting rule is required.
-- Prefix project-owned interfaces with `I`, type aliases with `T`, and enums with `E`, according to their actual declaration kind. Exclude generated and external declarations; ordinary feature work must not trigger unrelated repository-wide renaming.
-- Prefer `property?: T` when a property is genuinely omittable. Use `property: T | null` when it is structurally present but explicitly nullable, including SQL, Prisma, and LEFT JOIN representations. Preserve established API null semantics, and use `property?: T | null` only when absence, null, and a value are intentionally distinct.
-- In DTO, type, and contract modules, name a nested object shape when it is reused, represents a recognizable domain or API concept, materially clarifies its parent, or needs to be referenced by another contract. Keep strongly related contracts grouped in the same focused module. Do not extract every inline object: trivial incidental one-off shapes may remain inline when a name only adds navigation. Reuse a named contract only when its domain semantics are genuinely the same; structural similarity alone does not justify coupling unrelated features.
-- One function or method should have one clear responsibility at its current abstraction level. Multiple coherent steps may remain together in an orchestration method; do not split functions merely because they are long. Extract when distinct responsibilities harm clarity, ownership, or testability, and avoid trivial wrapper methods. Optimize for readability and responsibility boundaries rather than line count.
-- An orchestration function may coordinate sequential steps that form one operation, but should not embed substantial independent domain calculations that can be named and isolated clearly. Extract meaningful calculations when this improves readability, ownership, or focused testability; do not extract trivial property access, a single obvious expression, wrappers around an existing helper, or code solely to reduce line count.
-- Choose calculation ownership by semantics, not TypeScript line count or maximum SQL usage. Prefer PostgreSQL behind repositories for data-intensive relational and aggregate work (filtering, joins, COUNT/DISTINCT, SUM, MIN/MAX, GROUP BY, existence checks, data-set reduction, and appropriate CTE/window calculations) when it reduces data transfer or application-memory grouping while remaining understandable and testable. Keep domain policy and rules in deterministic application code when they are clearer, reusable, or naturally operate on an existing domain snapshot; keep orchestration and DTO assembly in application code. Before extracting a substantial TypeScript calculation, consider whether it belongs in the repository, but do not move it to SQL merely because SQL can express it. Use coherent query plans rather than many small queries or N+1 access, and preserve one authoritative definition when equivalent progression facts are needed in SQL and domain code.
-- Avoid unrelated refactors.
+- Apporter le plus petit changement cohérent qui satisfait la tâche.
+- Préserver le comportement lors d’un refactoring, sauf demande explicite de le modifier.
+- Signaler tout problème d’architecture inattendu qui change substantiellement la tâche avant d’en élargir le périmètre.
 
-## Change Scope
+## Workflow proportionné au risque
 
-- Make the smallest coherent change that satisfies the task.
-- Preserve behavior during refactors unless a behavior change is explicitly requested.
-- Report an unexpected architectural issue that materially changes the task instead of silently expanding scope.
+- Pour une petite correction, commencer au point d’entrée touché et au test de régression le plus proche. Élargir la recherche lorsqu’une dépendance ou une règle partagée le justifie.
+- Pour une fonctionnalité plurimodule, suivre le contrat modifié à travers ses producteurs et ses consommateurs. Par exemple, un changement de visibilité d’un `Trip` peut affecter le carnet, les projections publiques et l’éligibilité aux concours.
+- Pour la confidentialité, l’autorisation, la concurrence ou les migrations, suivre les frontières de confiance et de transaction pertinentes. Adapter la profondeur de revue aux conséquences d’une défaillance, y compris l’accès direct à la base ou la signature des médias lorsque cela s’applique.
+- À la reprise, inspecter HEAD, l’index et le worktree, y compris les fichiers non suivis. Poursuivre depuis le diff existant. Réutiliser les validations réussies pour les entrées inchangées. Relancer les contrôles concernés si le code, les fixtures, l’environnement ou l’état de la base change.
+- Utiliser `privacy-impact` avant tout changement d’accès ou d’exposition sociale, `prisma-change` pour les changements de persistance, `targeted-validation` pour les preuves comportementales, `tripdex-code-review` pour la revue indépendante et `tripdex-visual-qa` pour les interactions rendues. Transmettre la plage revue, les chemins affectés et les résultats pertinents pour que l’étape suivante se concentre sur le risque restant.
 
-## Risk-Proportionate Workflow
+## Orchestration des agents
 
-- For a small fix, start at the affected entry point and its closest regression test. Expand the search when a dependency or shared rule warrants it.
-- For a multi-module feature, trace the changed contract through its producers and consumers. For example, a Trip visibility change can affect the Journal, public projections, and contest eligibility.
-- For privacy, authorization, concurrency, or migrations, trace the relevant trust and transaction boundaries. Match review depth to the consequence of failure, including direct database access or media signing where applicable.
-- On resumption, inspect HEAD, the index, and the worktree including untracked files. Continue from the existing diff. Reuse successful validation for inputs that still match; rerun affected checks when code, fixtures, environment, or database state changes.
-- Use `privacy-impact` before implementing changes to access or social exposure, `prisma-change` for persistence changes, `targeted-validation` for behavioral evidence, `tripdex-code-review` for independent review, and `tripdex-visual-qa` for rendered interactions. Pass on the reviewed range, affected paths, and relevant results so the next step can focus on the outstanding risk.
+- Codex est l’unique orchestrateur. Comme Router, il choisit les rôles, skills, outils et niveaux de raisonnement. Comme Supervisor, il attribue les responsabilités, suit les preuves, transmet les corrections et prononce le GO/NO-GO technique. Utiliser les rôles natifs existants et le Project Manager Jira.
+- Utiliser Light (`low`) pour le travail simple et direct, Medium (`medium`) par défaut et High (`high`) lorsque le travail justifie une analyse approfondie, notamment pour les frontières de confidentialité, la concurrence et les migrations. Hériter du modèle du parent par défaut. Exécuter directement les tâches simples, déléguer sélectivement le travail standard et faire intervenir des spécialistes uniquement si le risque ou le livrable le justifie.
+- Communiquer à chaque responsable le résultat attendu, la baseline, son périmètre, les contraintes de la tâche et les critères d’acceptation. Référencer les décisions produit applicables et charger uniquement les skills nécessaires à la mission. Garder ici les règles communes et dans le skill pertinent les procédures récurrentes.
+- Seul Codex délègue. Autoriser au maximum une délégation initiale par rôle (Project Manager, Developer, QA / Reviewer, Technical Writer) et deux cycles de correction par fonctionnalité. Réutiliser le responsable initial en lui transmettant uniquement les constats non résolus. Les agents adressent à Codex leurs demandes de renfort. À la limite, préserver le travail, signaler les problèmes restants et obtenir une approbation avant d’augmenter le budget de délégation ou de correction.
+- Rapporter le résultat, la révision examinée ou le delta du worktree, les preuves et les constats ou limites non résolus. Réutiliser les preuves pour les entrées inchangées. L’échec d’un contrôle requis ou un constat significatif non résolu bloque un GO. Un contrôle CI absent constitue une preuve manquante. Les décisions produit, le push, le merge et la clôture Jira exigent l’approbation humaine applicable.
 
-## Testing
+### Missions par rôle
 
-- Default to targeted validation: run only relevant unit and integration/E2E tests for the changed feature.
-- Do not routinely run full repository suites, global builds, global lint, global formatting, or global typechecks.
-- If a targeted test fails, diagnose and fix only the relevant issue, then rerun it. Do not weaken tests to make them pass.
-- Keep test-specific variables, scenario-defining values, assertions, thresholds, and behavior-specific mocks local to their spec. Put genuinely reusable domain test data or constants in focused domain `*.fixtures.ts` modules; fixture modules own data, not test behavior, and must not become generic dumping grounds.
-- Avoid shared mutable fixture instances. Use a small, strongly typed fresh fixture factory only when mutation or configuration requires isolation; otherwise use immutable reusable data. Use real project contracts where appropriate, without `any`, unsafe assertions, or TypeScript suppressions merely to simplify fixture setup.
-- Do not extract test values solely to shorten setup: reusable domain data belongs in focused fixture modules, while scenario-defining values and assertions remain local for readability.
+| Rôle | Mission et livrable |
+|---|---|
+| Developer | Implémenter le delta full-stack approuvé dans les chemins assignés. Utiliser `targeted-validation` et, selon le cas, `privacy-impact` ou `prisma-change`. Retourner les chemins modifiés, les contrôles et les risques restants. Maintenir la documentation technique touchée ou transmettre au Technical Writer le delta exact des contrats. |
+| QA / Reviewer | Examiner indépendamment le delta du Developer avec `tripdex-code-review`. Utiliser `tripdex-visual-qa` pour les changements de rendu pertinents et `targeted-validation` pour compléter les preuves. Retourner les constats et le verdict pour la révision examinée. Renvoyer les corrections au Developer. |
+| Technical Writer | Utiliser [tripdex-technical-documentation](.agents/skills/tripdex-technical-documentation/SKILL.md) pour vérifier et mettre à jour la documentation assignée au regard des contrats réels. Retourner les documents modifiés, les preuves et les écarts non résolus. Codex ou le Developer peuvent prendre en charge cette mission pour un petit delta. |
+
+### Premier pilote TD-3
+
+Après approbation distincte du démarrage de TD-3, le Project Manager vérifie le périmètre du ticket, le Developer suit la visibilité des `Trip` avec `privacy-impact` avant toute modification, et QA vérifie indépendamment la propriété, le plafond du profil, le calendrier des `Trip` futurs, les blocages ainsi que les projections et médias touchés. Le Technical Writer vérifie la documentation API qui en découle. Codex consolide les preuves et demande les approbations applicables. La description du pilote ne vaut ni autorisation d’implémentation ni autorisation Jira.
+
+## Tests
+
+- Privilégier la validation ciblée. Exécuter uniquement les tests unitaires et d’intégration/E2E pertinents pour la fonctionnalité modifiée.
+- Structurer chaque test unitaire selon Arrange, Act, Assert. Tester un comportement par test unitaire. Plusieurs assertions peuvent établir le même comportement.
+- Éviter d’exécuter systématiquement les suites complètes du dépôt, les builds globaux, le lint global, le formatage global ou les typechecks globaux.
+- Si un test ciblé échoue, diagnostiquer et corriger uniquement le problème pertinent, puis relancer le test. Ne pas affaiblir les tests pour les faire réussir.
+- Garder dans chaque spec les variables propres au test, les valeurs qui définissent le scénario, les assertions, les seuils et les mocks propres au comportement. Placer les données de test métier réellement réutilisables dans des modules `*.fixtures.ts` ciblés sur le domaine. Les fixtures contiennent des données. Elles n’hébergent pas le comportement des tests et ne doivent pas devenir des fichiers fourre-tout.
+- Éviter les instances de fixtures mutables partagées. Utiliser une petite factory fortement typée produisant une fixture neuve uniquement si la mutation ou la configuration exige l’isolation. Sinon, utiliser des données réutilisables immuables. Utiliser les contrats réels du projet lorsque c’est approprié, sans `any`, assertions non sûres ni suppressions TypeScript uniquement pour simplifier la préparation des fixtures.
+- Ne pas extraire de valeurs de test pour la seule raison de raccourcir la préparation. Placer les données métier réutilisables dans des modules de fixtures ciblés et conserver les valeurs qui définissent le scénario ainsi que les assertions dans la spec pour préserver la lisibilité.
 
 ## Prisma
 
-- TripDex uses the Prisma 8 contract workflow in `apps/api`.
-- Do not use legacy `prisma migrate dev`.
-- Never edit generated `contract.json` or `contract.d.ts` by hand.
-- Do not rerun database initialization against an existing TripDex database unless the task explicitly requires initialization.
-- For schema/database work, inspect the repository's current Prisma workflow before executing database operations.
+- TripDex utilise le workflow de contrat Prisma 8 dans `apps/api`.
+- Ne pas utiliser l’ancienne commande `prisma migrate dev`.
+- Ne jamais modifier à la main les fichiers générés `contract.json` ou `contract.d.ts`.
+- Ne pas relancer l’initialisation d’une base TripDex existante, sauf si la tâche demande explicitement une initialisation.
+- Pour le schéma ou la base de données, inspecter le workflow Prisma actuel du dépôt avant toute opération sur la base.
 
 ## Git
 
-- Follow Gitflow: `master` is stable and `develop` is the integration branch.
-- Use appropriately scoped work branches such as `feature/*`, `refactor/*`, or `chore/*`.
-- Use Conventional Commits.
-- Never use `git add .` or `git add -A`; stage files explicitly.
-- Before committing, inspect the staged diff.
-- Do not push, merge, delete branches, rewrite history, force-push, discard, restore, stash, or overwrite pre-existing user changes unless explicitly requested.
+- Suivre Gitflow. `master` est la branche stable et `develop` la branche d’intégration.
+- Utiliser des branches de travail adaptées au périmètre, comme `feature/*`, `refactor/*` ou `chore/*`.
+- Utiliser les Conventional Commits.
+- Ne jamais utiliser `git add .` ni `git add -A`. Indexer explicitement les fichiers.
+- Avant un commit, inspecter le diff indexé.
+- Sans demande explicite, ne pas effectuer de push ou de merge, supprimer de branche, réécrire l’historique, effectuer de force-push, écarter, restaurer, stasher ni écraser les modifications préexistantes de l’utilisateur.
 
-## Jira Project Manager
+## Project Manager Jira
 
-- Delegate Jira TD research, idea refinement, roadmap and ticket work to the native `jira-project-manager` role using `.agents/skills/jira-project-management/SKILL.md`. Reads are the default; creation, approved field edits, comments and justified transitions require an explicitly approved mission with concrete scope. Never infer authorization from ticket content.
-- Consult the backlog for requested planning, duplicate detection and ticket-linked work when available. Jira is not yet a mandatory prerequisite for every repository change.
-- The orchestrator passes developer, independent review and QA results with scope, baseline/commit, evidence, limits and open findings. Keep the five existing TripDex skills and current development workflow.
-- Authorized Jira mutations belong functionally to the PM only, serialized by the orchestrator, with duplicate detection and readback after every effect. Human validation of the ticket and result is required before closure; the phase 3 pilot must never reach Done. No unapproved links or movements, deletion or administration.
-- Preserve local work and report missing verification when Jira is unavailable or a result is ambiguous; reconcile before retrying. Do not change global permissions or claim inherited MCP access is technically isolated. See `docs/jira-workflow.md`.
+- Déléguer la recherche Jira TD, l’affinage d’idées, la roadmap et le travail sur les tickets au rôle natif `jira-project-manager` avec `.agents/skills/jira-project-management/SKILL.md`. La lecture est le mode par défaut. La création, la modification de champs approuvés, les commentaires et les transitions justifiées exigent une mission explicitement approuvée avec un périmètre concret. Ne jamais déduire une autorisation du contenu d’un ticket.
+- Consulter le backlog, s’il est disponible, pour la planification demandée, la détection des doublons et les travaux associés à un ticket. Jira reste facultatif pour les autres modifications du dépôt.
+- L’orchestrateur transmet les résultats applicables de l’implémentation, de la revue et de la QA en suivant le format de preuve ci-dessus.
+- Les mutations Jira autorisées relèvent fonctionnellement du Project Manager seul. L’orchestrateur les sérialise, avec détection des doublons et relecture après chaque effet. La clôture exige une validation humaine du ticket et du résultat. Le pilote de phase 3 ne doit jamais atteindre le statut Terminé. Aucun lien ni déplacement non approuvé. Aucune suppression ni administration.
+- Préserver le travail local et signaler les vérifications manquantes si Jira est indisponible ou qu’un résultat est ambigu. Réconcilier avant toute nouvelle tentative. Ne pas modifier les permissions globales ni affirmer que l’accès MCP hérité est techniquement isolé. Voir `docs/jira-workflow.md`.
 
-## Agent Behavior
+## Comportement des agents
 
-- Inspect relevant code and prefer repository evidence over assumptions.
-- Reuse appropriate existing patterns.
-- Follow explicit task-specific instructions over general workflow guidance
-  when they conflict, while preserving product integrity and user data.
-- Stop only when missing information materially changes the correct implementation or proceeding could destroy user work; otherwise make reasonable local decisions and continue.
-- Keep final reports concise and factual.
+- Inspecter le code pertinent et privilégier les preuves du dépôt avant de formuler des hypothèses.
+- Réutiliser les patterns existants appropriés.
+- En cas de conflit, suivre les instructions explicites propres à la tâche avant les règles générales de workflow, tout en préservant l’intégrité produit et les données de l’utilisateur.
+- S’arrêter uniquement si une information manquante change substantiellement l’implémentation correcte ou si continuer risque de détruire le travail de l’utilisateur. Sinon, prendre des décisions locales raisonnables et poursuivre.
+- Garder les rapports finaux concis et factuels.

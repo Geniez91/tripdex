@@ -21,6 +21,7 @@ import { CommunityActivityService } from '../dist/community/community-activity.s
 import { CommunityActivityRepository } from '../dist/community/repositories/community-activity.repository.js';
 import { TripCoversService } from '../dist/trips/trip-covers.service.js';
 import { TripCoversRepository } from '../dist/trips/repositories/trip-covers.repository.js';
+import { TripRepository } from '../dist/trips/repositories/trip.repository.js';
 import { CoverStorageService } from '../dist/trips/cover-storage.service.js';
 import { AuthGuard } from '../dist/auth/guards/auth.guard.js';
 import { authenticatedUser } from '../dist/auth/auth-request.js';
@@ -210,6 +211,38 @@ test('Photo contests: real PostgreSQL and HTTP contracts (fixtures roll back)', 
             await tx.execute(db.raw.sql`DELETE FROM public."userBlock" WHERE "blockerId"=${blockerId} AND "blockedId"=${blockedId}`.affectedCount().build());
             await vote(candidateB.id).expect(204);
           }
+        });
+        await t.test('restricting an owned trip hides its entry and vote reference while preserving the original records', async () => {
+          const trips = new TripRepository(database);
+          const [voter, author] = users;
+          const base = '/community/photo-contests/' + contest.id;
+          const participation = id => http.get(base + '/participation')
+            .set('Authorization', 'Bearer ' + id).expect(200);
+          const historicalVote = () => tx.orm.public.PhotoContestVote
+            .where({ contestId: contest.id, userId: voter }).first();
+          const before = await historicalVote();
+          const originalTrip = await trips.findOwned(author, other.id);
+          const countries = await trips.findCountryLinks(other.id);
+          assert.equal(before.submissionId, candidateB.id);
+          assert.equal(await trips.updateVisibility(voter, other.id, 'private'), false);
+          assert.deepEqual(await trips.findOwned(author, other.id), originalTrip);
+
+          assert.equal(await trips.updateVisibility(author, other.id, 'private'), true);
+
+          assert.deepEqual(await trips.findOwned(author, other.id), { ...originalTrip, visibility: 'private' });
+          assert.deepEqual(await trips.findCountryLinks(other.id), countries);
+          assert.equal((await participation(voter)).body.votedSubmissionId, null);
+          assert.equal((await participation(author)).body.ownSubmissionId, candidateB.id);
+          const beforeSigning = signedPaths.length;
+          for (const detail of [await service.detail(contest.id), await service.detail(contest.id, voter)]) {
+            assert.ok(detail.submissions.every(submission => submission.id !== candidateB.id));
+          }
+          assert.ok(!signedPaths.slice(beforeSigning).includes(other.coverStoragePath));
+          assert.deepEqual(await historicalVote(), before);
+
+          assert.equal(await trips.updateVisibility(author, other.id, 'public'), true);
+          assert.equal((await participation(voter)).body.votedSubmissionId, candidateB.id);
+          assert.deepEqual(await historicalVote(), before);
         });
         await t.test('feed contains real contest and PUBLIC trips, excludes PRIVATE, and paginates without repeats', async () => {
           // Arrange

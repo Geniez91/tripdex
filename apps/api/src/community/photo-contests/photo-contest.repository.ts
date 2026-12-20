@@ -154,9 +154,14 @@ export class PhotoContestRepository {
 
   async participation(contestId: string, countryId: string, userId: string, today: string) {
     const orm = this.database.client.orm.public;
+    const scope = anonymousTripScope(today);
     const visibleVote = this.database.client.raw.sql`SELECT v."submissionId" FROM public."photoContestVote" v
       JOIN public."photoContestSubmission" s ON s.id = v."submissionId"
+      JOIN public.trip t ON t.id = s."tripId"
+      JOIN public."user" author ON author.id = s."userId"
       WHERE v."contestId" = ${contestId} AND v."userId" = ${userId}
+        AND author."profileVisibility" = ${scope.profileVisibility}
+        AND t.visibility = ${scope.tripVisibility} AND t."startDate" < ${scope.before}
         AND NOT EXISTS (SELECT 1 FROM public."userBlock" b WHERE (b."blockerId", b."blockedId")
           IN ((v."userId", s."userId"), (s."userId", v."userId")))`.returnsRow({ submissionId: 'pg/text@1' }).build();
     let votedSubmissionId: string | null = null;

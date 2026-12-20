@@ -3,7 +3,7 @@ name: jira-project-management
 description: Rechercher et raffiner les idées, Epics et tickets Jira TD de TripDex, préparer roadmap et suivi à partir de preuves. Écritures limitées à une mission explicitement approuvée, sans développement applicatif.
 ---
 
-# Jira Project Management
+# Gestion de projet Jira
 
 ## Mode actuel et périmètre
 

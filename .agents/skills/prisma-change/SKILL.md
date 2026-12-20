@@ -1,86 +1,85 @@
 ---
 name: prisma-change
-description: Safely perform TripDex Prisma 8 contract, schema, and database changes. Use when a task changes persistence structure, regenerates the Prisma contract, initializes a database, or updates database schema; do not use for application-only code that merely reads through existing Prisma repositories.
+description: Effectuer en sécurité les changements de contrat, de schéma et de base de données Prisma 8 de TripDex. Utiliser ce skill pour modifier la structure de persistance, régénérer le contrat Prisma, initialiser une base ou modifier son schéma. L’omettre pour le code applicatif qui se contente de lire via les repositories Prisma existants.
 ---
 
-# Prisma Changes
+# Changements Prisma
 
-Use the TripDex Prisma 8 contract workflow from `apps/api`. Begin by classifying the task; do not run a standard sequence for every Prisma-related request.
+Utiliser le workflow de contrat Prisma 8 de TripDex depuis `apps/api`. Commencer par classer la tâche. Éviter d’appliquer la même séquence à toutes les demandes liées à Prisma.
 
-## Classify First
+## Classer la tâche
 
-Choose one category before executing Prisma commands:
+Choisir une catégorie avant d’exécuter des commandes Prisma :
 
-- **A. Contract/schema inspection only:** inspect `apps/api/src/prisma/contract.prisma`, `prisma.config.ts`, generated artifacts, and migrations. Do not mutate the contract or database.
-- **B. Generated contract refresh:** the contract source changed and only emitted artifacts need regeneration.
-- **C. New database initialization:** an explicitly new, empty database requires its first contract application.
-- **D. Existing database schema update/migration:** an existing database must change to match an intended contract change.
-- **E. Database verification:** confirm consistency or diagnose suspected drift without changing the schema.
-- **F. Application-only change:** no persistence structure changes; do not run Prisma commands.
+- **A. Inspection du contrat ou du schéma uniquement** — Inspecter `apps/api/src/prisma/contract.prisma`, `prisma.config.ts`, les artefacts générés et les migrations. Ne modifier ni le contrat ni la base.
+- **B. Régénération du contrat** — La source du contrat a changé et seuls les artefacts générés doivent être régénérés.
+- **C. Initialisation d’une nouvelle base** — Une base explicitement nouvelle et vide nécessite sa première application du contrat.
+- **D. Mise à jour ou migration du schéma d’une base existante** — Une base existante doit être adaptée au changement de contrat prévu.
+- **E. Vérification de la base** — Confirmer la cohérence ou diagnostiquer une dérive présumée sans modifier le schéma.
+- **F. Changement applicatif uniquement** — Aucune modification de la structure de persistance. Ne pas exécuter de commande Prisma.
 
-## Repository Facts
+## Repères dans le dépôt
 
-- Contract source: `apps/api/src/prisma/contract.prisma`.
-- Generated, versioned artifacts: `apps/api/src/prisma/contract.json` and `apps/api/src/prisma/contract.d.ts`.
-- Configuration: `apps/api/prisma.config.ts`; package scripts expose `contract:emit` and `db:verify`.
-- Versioned migration packages and refs live in `apps/api/migrations/app` and `apps/api/migrations/snapshots`.
+- Source du contrat : `apps/api/src/prisma/contract.prisma`.
+- Artefacts générés et versionnés : `apps/api/src/prisma/contract.json` et `apps/api/src/prisma/contract.d.ts`.
+- Configuration : `apps/api/prisma.config.ts`. Les scripts du package exposent `contract:emit` et `db:verify`.
+- Les packages de migration versionnés et leurs références se trouvent dans `apps/api/migrations/app` et `apps/api/migrations/snapshots`.
 
-Never edit generated contract artifacts by hand. Never use legacy `prisma migrate dev`.
+Ne jamais modifier les artefacts générés du contrat à la main. Ne jamais utiliser l’ancienne commande `prisma migrate dev`.
 
-## Procedures
+## Procédures
 
-### B. Generated Contract Refresh
+### B. Régénération du contrat
 
-1. Inspect the source-contract change.
-2. From `apps/api`, run `npx prisma contract emit`.
-3. Inspect the generated `contract.json` and `contract.d.ts` diff. Keep it only when it corresponds to the intended source change.
+1. Inspecter le changement de la source du contrat.
+2. Depuis `apps/api`, exécuter `npx prisma contract emit`.
+3. Inspecter le diff de `contract.json` et `contract.d.ts`. Le conserver uniquement s’il correspond au changement de source prévu.
 
-Do not emit artifacts when the task does not affect the contract source.
+Ne pas générer les artefacts quand la tâche n’affecte pas la source du contrat.
 
-### C. New Database Initialization
+### C. Initialisation d’une nouvelle base
 
-Use this path only when initialization of a new database is explicitly required.
+Suivre cette procédure uniquement si l’initialisation d’une nouvelle base est explicitement requise.
 
-1. Emit the current contract if its source changed.
-2. Run `npx prisma db init --dry-run` and inspect the proposed impact.
-3. Run `npx prisma db init` only after the preview matches the intended new database.
-4. Run `npx prisma db verify` when verification is required.
+1. Générer le contrat courant si sa source a changé.
+2. Exécuter `npx prisma db init --dry-run` et inspecter l’impact prévu.
+3. Exécuter `npx prisma db init` uniquement si l’aperçu correspond à la nouvelle base prévue.
+4. Exécuter `npx prisma db verify` lorsque la vérification est requise.
 
-Never treat normal feature work against an existing TripDex database as initialization.
+Ne jamais assimiler le travail courant sur une fonctionnalité utilisant une base TripDex existante à une initialisation.
 
-### D. Existing Database Schema Update/Migration
+### D. Mise à jour ou migration du schéma d’une base existante
 
-1. Inspect the current contract, migration history, target database, and whether it is isolated local development or shared/reviewable.
-   On resumption, compare the existing versioned migration and target marker with the verified contract. Continue from the first unfinished step; never reapply an already verified migration.
-2. Make the minimal source-contract change, then run `npx prisma contract emit` and inspect generated artifact diffs.
-3. Choose by delivery intent as well as target. For a temporary sync on an isolated local development database, preview with `npx prisma db update --dry-run`. Inspect every structural or destructive operation and stop on unexpected impact.
-4. For that temporary sync only, apply the reviewed local update with `npx prisma db update`; `npx prisma db update -y` is supported only after the impact has been reviewed and non-interactive confirmation is appropriate.
-5. For a structural change intended for commit and deployment across environments, produce and review a versioned migration in `migrations/app` using the installed Prisma 8 workflow, even when developing locally. A history-free `db update` cannot deliver that migration. Never use it on a shared or production-like database.
-6. Use `npx prisma db verify` for explicit verification or drift diagnosis. A successful `db update` already verifies the schema, so do not run verification mechanically.
-7. When application behavior changed, invoke `targeted-validation` for the relevant focused tests.
+1. Inspecter le contrat courant, l’historique des migrations, la base cible et déterminer s’il s’agit d’un environnement de développement local isolé ou d’une base partagée ou destinée à la revue. À la reprise, comparer la migration versionnée existante et le marqueur de la cible au contrat vérifié. Reprendre à la première étape inachevée. Ne jamais réappliquer une migration déjà vérifiée.
+2. Effectuer le changement minimal de la source du contrat, puis exécuter `npx prisma contract emit` et inspecter le diff des artefacts générés.
+3. Choisir la procédure selon l’objectif de livraison et la cible. Pour une synchronisation temporaire sur une base de développement locale isolée, utiliser `npx prisma db update --dry-run` pour prévisualiser. Inspecter chaque opération structurelle ou destructive et s’arrêter si l’impact est inattendu.
+4. Pour cette seule synchronisation temporaire, appliquer la mise à jour locale revue avec `npx prisma db update`. Utiliser `npx prisma db update -y` uniquement après revue de l’impact et si une confirmation non interactive convient.
+5. Pour un changement structurel destiné à être commité et déployé dans plusieurs environnements, produire et revoir une migration versionnée dans `migrations/app` avec le workflow Prisma 8 installé, même en développement local. Un `db update` sans historique ne peut pas livrer cette migration. Ne jamais l’utiliser sur une base partagée ou assimilable à la production.
+6. Utiliser `npx prisma db verify` pour une vérification explicite ou un diagnostic de dérive. Un `db update` réussi vérifie déjà le schéma. Éviter de relancer mécaniquement la vérification.
+7. Si le comportement applicatif change, invoquer `targeted-validation` pour les tests ciblés pertinents.
 
-## Safety Stops
+## Conditions d’arrêt de sécurité
 
-- Never initialize an existing TripDex database as routine validation.
-- Never reset, drop, or recreate a production-like or user database to make a task pass.
-- Inspect the generated and database diffs before applying structural or destructive operations.
-- Stop and report if a preview or command indicates unexpected destructive impact, drift, or an unclear target database.
-- Do not invent recovery procedures. Inspect the installed Prisma 8 guidance and the specific migration state before proceeding.
+- Ne jamais initialiser une base TripDex existante comme validation de routine.
+- Ne jamais réinitialiser, supprimer ni recréer une base assimilable à la production ou appartenant à un utilisateur pour faire réussir une tâche.
+- Inspecter les diffs des artefacts générés et de la base avant toute opération structurelle ou destructive.
+- S’arrêter et signaler tout impact destructif inattendu, toute dérive ou toute ambiguïté sur la base cible indiqués par un aperçu ou une commande.
+- Ne pas inventer de procédure de récupération. Consulter les instructions de la version installée de Prisma 8 et l’état précis de la migration avant de poursuivre.
 
-## Report
+## Rapport
 
-Return a concise factual summary:
+Retourner une synthèse factuelle concise :
 
 ```text
-Prisma Change
+Changement Prisma
 
-- Task classification: <A-F / description>
-- Contract regeneration: DONE / N/A
-- Database initialization: DONE / N/A
-- Database update: DONE / N/A
-- Database verification: PASS / N/A
-- Generated artifacts inspected: PASS / N/A
-- Targeted validation: PASS / N/A
-- Unexpected destructive impact: NONE / <summary>
-- Verdict: PASS / BLOCKED
+- Classement de la tâche : <A-F / description>
+- Régénération du contrat : DONE / N/A
+- Initialisation de la base : DONE / N/A
+- Mise à jour de la base : DONE / N/A
+- Vérification de la base : PASS / N/A
+- Artefacts générés inspectés : PASS / N/A
+- Validation ciblée : PASS / N/A
+- Impact destructif inattendu : NONE / <résumé>
+- Verdict : PASS / BLOCKED
 ```
