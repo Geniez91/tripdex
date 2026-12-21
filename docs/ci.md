@@ -10,9 +10,22 @@ Le [workflow CI](../.github/workflows/ci.yml) s’exécute sur les PR vers `deve
 
 Les deux jobs installent le lockfile avec `npm ci`. Le cache npm conserve les téléchargements, pas les installations du projet. Une nouvelle exécution annule la précédente pour la même PR. Le workflow n’utilise aucun secret applicatif ni identifiant de production et le jeton du dépôt est en lecture seule.
 
-## Preuves et mesure
+## Lire et transmettre les preuves
 
-Pour le premier run GitHub, relever le lien, les SHA, le résultat de chaque job, la durée de bout en bout et la somme des durées des jobs. Cette référence servira à mesurer, sur des PR comparables, les minutes économisées et les campagnes non relancées après sélection ou réutilisation d’une preuve valide. Une absence de données n’est pas un gain mesuré ; une campagne encore hors CI n’est pas un rejeu évité.
+1. Relever la PR, le lien du run et sa tentative, les SHA de base, de tête et testé, puis le résultat et le périmètre de chaque job requis. Le résumé du Verdict indique les SHA testés et les campagnes sélectionnées. Un job explicitement hors périmètre n’est pas un test réussi.
+2. Utiliser le résumé du job ou le rapport expurgé avant ses logs. Si un résultat manque ou échoue, transmettre seulement le job et l’étape concernés, leur diagnostic, la limite de la preuve et l’action restante. Codex consolide une fois ; le Developer corrige le delta, QA en vérifie indépendamment la couverture, et le Project Manager reprend la synthèse pour Jira.
+3. Un résultat du bon SHA peut servir de preuve CI si le contrôle couvre le risque et a réussi. Si une ancienne preuve couvre des entrées inchangées, indiquer lesquelles et la réutiliser seulement pour éviter un rejeu local. Une modification de contrat, du lockfile, de la configuration, des fixtures ou de l’environnement peut invalider cette preuve ; ne jamais déduire qu’un ancien run satisfait un contrôle requis au nouveau SHA.
+
+## Mesures observées
+
+| Exécution GitHub, tentative 1 | SHA de tête | Résultat | Durée jusqu’au dernier job | Somme des durées des jobs | Temps de jobs simultanés |
+|---|---|---|---:|---:|---:|
+| [Run #2, socle](https://github.com/Geniez91/tripdex/actions/runs/50870293021) | `d9155f1` | 3 jobs réussis | 2 min 33 s | 4 min 33 s | 2 min 06 s |
+| [Run #5, campagne complète](https://github.com/Geniez91/tripdex/actions/runs/50879102019) | `4bc901b` | 6 jobs réussis | 11 min 15 s | 17 min 32 s | 6 min 22 s |
+
+Mesures issues des horodatages GitHub : durée entre `run_started_at` et la fin du dernier job ; somme des intervalles début–fin des jobs ; temps simultané = somme de ces intervalles moins la durée de leur union. Ce dernier chiffre mesure le travail exécuté en parallèle, **pas** des minutes de runner économisées ni une comparaison entre les deux runs, qui n’ont pas le même périmètre.
+
+Pour mesurer les minutes économisées par la sélection ou le cache, comparer des runs de même périmètre de référence, sur le même type de runner et avec un état du cache connu, en distinguant durée écoulée et somme des temps des jobs. Pour les rejeux évités, noter le contrôle qui aurait été relancé, la preuve réutilisée et pourquoi ses entrées sont toujours valides ; ne compter qu’une fois la même décision. Le jalon 3 réutilise le run #5 sans rejeu local. Aucun gain chiffré de cache ou de sélection n’est encore établi ; une campagne hors périmètre ou une durée inconnue n’est pas une économie mesurée.
 
 ## Campagnes du jalon 2
 
@@ -32,4 +45,4 @@ Les impacts se cumulent. Les labels `risk:high` et `risk:cross-cutting` ne peuve
 
 Le versionnement de livraison partira du `0.1.0` existant à la racine ; aucun changement de version ou tag n’est effectué ici.
 
-Le premier passage hébergé et les checks de branche nécessitent les approbations de publication et de protection applicables. Un résultat local ne constitue pas un résultat GitHub Actions.
+Les checks de branche ne sont rendus obligatoires qu’après l’approbation applicable. Un résultat local ne constitue pas un résultat GitHub Actions.

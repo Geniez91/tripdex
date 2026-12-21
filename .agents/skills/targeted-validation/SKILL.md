@@ -7,6 +7,12 @@ description: Sélectionner et exécuter le plus petit ensemble de tests TripDex 
 
 Valider le comportement modifié à la couche de test la moins coûteuse qui permette de le prouver. Ne pas sélectionner les tests uniquement d’après la similitude des noms de fichiers.
 
+## Réutiliser la CI
+
+- Commencer par le verdict et les résumés des jobs de la PR. Vérifier la tentative, les SHA de base, de tête et testé, les contrôles exécutés et les limites (mocks, services réels, environnement). Consulter uniquement le job, l’étape ou l’artefact utile ; ne pas télécharger les logs complets par défaut.
+- Pour un delta local ou une ancienne révision, comparer les entrées du contrôle : code et dépendances, contrat, configuration, tests, fixtures et environnement. Si leur équivalence est démontrée, consigner le résultat réutilisé et le rejeu local réellement évité. Sinon, compléter le contrôle affecté ou attendre le run du bon SHA. Ne jamais présenter la réutilisation comme un PASS CI du nouveau SHA.
+- La sélection locale ne réduit pas le socle obligatoire de la PR. Un contrôle requis absent, non terminé ou non réussi est une preuve manquante ou un échec, pas une exclusion acceptable. Voir le [guide CI](../../../docs/ci.md).
+
 ## Procédure
 
 1. Partir du diff d’implémentation et des éléments transmis. Identifier les consommateurs qui partagent la règle modifiée et la défaillance observable que chaque test retenu détecterait. Par exemple, tester l’admission à un concours et sa liste d’éligibilité lorsque la même règle de publication régit les deux.
