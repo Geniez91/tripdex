@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./browser-api-fixtures";
 import { communityCountries as countries } from "./community-fixtures";
 import type { ITripProject } from "../app/types/interfaces/trip-projects";
@@ -12,6 +12,22 @@ const profile = {
 async function openProfile(page: Page) {
   await page.getByRole("button", { name: "Mon compte et mes raccourcis" }).click();
   await page.locator(".account-menu").getByRole("link", { name: "Mon profil", exact: true }).click();
+}
+async function expectPrimaryNavigation(nav: Locator) {
+  const destinations = [
+    ["Explorer", "/"],
+    ["Journal", "/journal"],
+    ["Ma carte", "/map"],
+    ["Planificateur", "/planner"],
+    ["Logger un voyage", "/?log=trip"],
+  ] as const;
+  const links = nav.getByRole("link");
+  await expect(links).toHaveCount(destinations.length);
+  for (const [index, [label, href]] of destinations.entries()) {
+    const link = links.nth(index);
+    await expect(link).toHaveAccessibleName(label);
+    await expect(link).toHaveAttribute("href", href);
+  }
 }
 async function setup(page: Page, sessionDurationSeconds = 3600) {
   await page.addInitScript((duration) => {
@@ -532,7 +548,7 @@ for (const width of [1440, 390]) {
 }
 
 for (const width of [1440, 390]) {
-  test(`Profile completes the four-space navigation at ${width}px`, async ({ page }) => {
+  test(`Profile complements the primary navigation including Planner at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await setup(page);
     const pref = (entityId: string, name: string, wantToGo: boolean) => ({
@@ -594,7 +610,7 @@ for (const width of [1440, 390]) {
     await page.locator(".v-overlay--active .v-list-item").filter({ hasText: /^France$/ }).click();
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Pays de résidence enregistré.")).toBeVisible();
-    expect(await nav.getByRole("link").allTextContents()).toEqual(["Explorer", "Journal", "Ma carte", ""]);
+    await expectPrimaryNavigation(nav);
     await page.screenshot({ path: test.info().outputPath("overview.png") });
 
     await profileNav.getByRole("link", { name: "Favoris" }).click();
@@ -778,7 +794,7 @@ for (const width of [1440, 390]) {
     await expect(trigger).toBeFocused();
 
     const primary = page.getByRole("navigation", { name: "Navigation principale" });
-    await expect(primary.getByRole("link")).toHaveCount(4);
+    await expectPrimaryNavigation(primary);
     await expect(primary.getByRole("link", { name: "Profil", exact: true })).toHaveCount(0);
     for (const [label, path] of [
       ["Mon profil", "/profile"],

@@ -3,6 +3,7 @@ name: CI
 on:
   pull_request:
     branches: [develop]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -15,6 +16,28 @@ env:
   NODE_VERSION: '26.15.1'
 
 jobs:
+  impact:
+    name: Impact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      postgres: ${{ steps.plan.outputs.postgres }}
+      browser: ${{ steps.plan.outputs.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: node --test scripts/ci-impact.test.mjs scripts/ci-browser-report.test.mjs
+      - id: plan
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          ELEVATED_RISK: ${{ contains(github.event.pull_request.labels.*.name, 'risk:high') || contains(github.event.pull_request.labels.*.name, 'risk:cross-cutting') }}
+        run: node scripts/ci-impact.mjs
+
   api:
     name: API
     runs-on: ubuntu-24.04
@@ -58,18 +81,92 @@ jobs:
       - run: npm run test:unit --workspace=web
       - run: npm run build --workspace=web
 
+  postgres:
+    name: PostgreSQL and Prisma
+    needs: impact
+    if: ${{ needs.impact.outputs.postgres == 'planner' || needs.impact.outputs.postgres == 'full' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Validate qualified databases
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          POSTGRES_CAMPAIGN: ${{ needs.impact.outputs.postgres }}
+        run: bash scripts/ci-postgres.sh
+
+  browser:
+    name: Playwright
+    needs: impact
+    if: ${{ needs.impact.outputs.browser == 'planner' || needs.impact.outputs.browser == 'full' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - name: Run isolated fixtures
+        shell: bash
+        working-directory: apps/web
+        env:
+          BROWSER_CAMPAIGN: ${{ needs.impact.outputs.browser }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ../../artifacts/td5-playwright/ci-report.json
+          DEBUG: pw:webserver
+        run: |
+          case "$BROWSER_CAMPAIGN" in
+            planner) selection=(passport.spec.ts --grep 'planner manages a private project') ;;
+            full) selection=(community.spec.ts explorer.spec.ts passport.spec.ts) ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p ../../artifacts/td5-playwright
+          node ../../node_modules/@playwright/test/cli.js test --config playwright.ci.config.ts \
+            --reporter=list,json "${selection[@]}" 2>&1 |
+            tee ../../artifacts/td5-playwright/nuxt-and-playwright.log
+          node ../../scripts/ci-browser-report.mjs
+      - name: Preserve synthetic browser evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-ci
+          path: |
+            artifacts/td5-playwright/ci-report.json
+            artifacts/td5-playwright/traces
+            artifacts/td5-playwright/nuxt-and-playwright.log
+          retention-days: 7
+
   verdict:
     name: Verdict
     # GitHub reports skipped jobs as successful checks. A skipped prerequisite must fail this gate.
     if: ${{ always() }}
-    needs: [api, web]
+    needs: [impact, api, web, postgres, browser]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require both jobs to succeed
+      - name: Require the socle and every selected campaign to succeed
         env:
           API_RESULT: ${{ needs.api.result }}
           WEB_RESULT: ${{ needs.web.result }}
+          IMPACT_RESULT: ${{ needs.impact.result }}
+          POSTGRES_CAMPAIGN: ${{ needs.impact.outputs.postgres }}
+          POSTGRES_RESULT: ${{ needs.postgres.result }}
+          BROWSER_CAMPAIGN: ${{ needs.impact.outputs.browser }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -79,5 +176,16 @@ jobs:
               "$PR_HEAD_SHA" "$PR_BASE_SHA" "$GITHUB_SHA"
             printf '| Suite | Result |\n| --- | --- |\n| API | %s |\n| Web | %s |\n' \
               "$API_RESULT" "$WEB_RESULT"
+            printf '| Impact | %s |\n| PostgreSQL & Prisma (%s) | %s |\n| Playwright (%s) | %s |\n' \
+              "$IMPACT_RESULT" "$POSTGRES_CAMPAIGN" "$POSTGRES_RESULT" "$BROWSER_CAMPAIGN" "$BROWSER_RESULT"
           } >> "$GITHUB_STEP_SUMMARY"
-          test "$API_RESULT" = success && test "$WEB_RESULT" = success
+          campaign_succeeded() {
+            case "$1" in
+              none) test "$2" = skipped ;;
+              planner|full) test "$2" = success ;;
+              *) return 1 ;;
+            esac
+          }
+          test "$IMPACT_RESULT" = success && test "$API_RESULT" = success && test "$WEB_RESULT" = success &&
+            campaign_succeeded "$POSTGRES_CAMPAIGN" "$POSTGRES_RESULT" &&
+            campaign_succeeded "$BROWSER_CAMPAIGN" "$BROWSER_RESULT"
