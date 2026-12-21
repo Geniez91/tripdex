@@ -1,4 +1,4 @@
-const privatePrefixes = ["/journal", "/trips", "/profile", "/map", "/dex", "/lists"];
+const privatePrefixes = ["/journal", "/trips", "/profile", "/map", "/dex", "/lists", "/planner"];
 
 function isPrivateRoute(path: string): boolean {
   return privatePrefixes.some(

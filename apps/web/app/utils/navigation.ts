@@ -14,6 +14,7 @@ export const navigationItems: readonly NavigationItem[] = [
     icon: "mdi-notebook-outline",
   },
   { id: "map", label: "Ma carte", to: "/map", icon: "mdi-map-outline" },
+  { id: "planner", label: "Planificateur", to: "/planner", icon: "mdi-calendar-outline" },
 ];
 
 export function activeNavigation(path: string): NavigationId | null {
@@ -21,5 +22,6 @@ export function activeNavigation(path: string): NavigationId | null {
   if (path === "/") return "explorer";
   if (within("/journal") || within("/trips")) return "journal";
   if (within("/map") || within("/profile/map") || within("/dex")) return "map";
+  if (within("/planner")) return "planner";
   return null;
 }

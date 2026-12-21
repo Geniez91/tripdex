@@ -1,0 +1,462 @@
+[
+  {
+    "id": "table.tripProject",
+    "label": "Create table \"tripProject\"",
+    "summary": "Creates table \"tripProject\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tripProject"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tripProject\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProject\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tripProject\"",
+        "sql": "CREATE TABLE \"public\".\"tripProject\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"destinationLabel\" text,\n  \"id\" text NOT NULL,\n  \"plannedEndDate\" text,\n  \"plannedStartDate\" text,\n  \"title\" text NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tripProject\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProject\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.tripProjectCountry",
+    "label": "Create table \"tripProjectCountry\"",
+    "summary": "Creates table \"tripProjectCountry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tripProjectCountry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tripProjectCountry\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProjectCountry\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tripProjectCountry\"",
+        "sql": "CREATE TABLE \"public\".\"tripProjectCountry\" (\n  \"countryId\" text NOT NULL,\n  \"projectId\" text NOT NULL,\n  PRIMARY KEY (\"projectId\", \"countryId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tripProjectCountry\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProjectCountry\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tripProject.tripProject_userId_idx_a489d58a",
+    "label": "Create index \"tripProject_userId_idx_a489d58a\" on \"tripProject\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tripProject_userId_idx_a489d58a",
+        "table": "tripProject"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tripProject_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProject_userId_idx_a489d58a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tripProject_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"tripProject_userId_idx_a489d58a\" ON \"public\".\"tripProject\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tripProject_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProject_userId_idx_a489d58a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tripProject.tripProject_userId_updatedAt_id_idx_24e48dc2",
+    "label": "Create index \"tripProject_userId_updatedAt_id_idx_24e48dc2\" on \"tripProject\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tripProject_userId_updatedAt_id_idx_24e48dc2",
+        "table": "tripProject"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tripProject_userId_updatedAt_id_idx_24e48dc2\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProject_userId_updatedAt_id_idx_24e48dc2\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tripProject_userId_updatedAt_id_idx_24e48dc2\"",
+        "sql": "CREATE INDEX \"tripProject_userId_updatedAt_id_idx_24e48dc2\" ON \"public\".\"tripProject\" (\"userId\", \"updatedAt\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tripProject_userId_updatedAt_id_idx_24e48dc2\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProject_userId_updatedAt_id_idx_24e48dc2\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tripProjectCountry.tripProjectCountry_countryId_idx_27b43b27",
+    "label": "Create index \"tripProjectCountry_countryId_idx_27b43b27\" on \"tripProjectCountry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tripProjectCountry_countryId_idx_27b43b27",
+        "table": "tripProjectCountry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tripProjectCountry_countryId_idx_27b43b27\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProjectCountry_countryId_idx_27b43b27\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tripProjectCountry_countryId_idx_27b43b27\"",
+        "sql": "CREATE INDEX \"tripProjectCountry_countryId_idx_27b43b27\" ON \"public\".\"tripProjectCountry\" (\"countryId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tripProjectCountry_countryId_idx_27b43b27\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProjectCountry_countryId_idx_27b43b27\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tripProjectCountry.tripProjectCountry_projectId_idx_a96e4d92",
+    "label": "Create index \"tripProjectCountry_projectId_idx_a96e4d92\" on \"tripProjectCountry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tripProjectCountry_projectId_idx_a96e4d92",
+        "table": "tripProjectCountry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tripProjectCountry_projectId_idx_a96e4d92\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProjectCountry_projectId_idx_a96e4d92\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tripProjectCountry_projectId_idx_a96e4d92\"",
+        "sql": "CREATE INDEX \"tripProjectCountry_projectId_idx_a96e4d92\" ON \"public\".\"tripProjectCountry\" (\"projectId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tripProjectCountry_projectId_idx_a96e4d92\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tripProjectCountry_projectId_idx_a96e4d92\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.tripProject.tripProject_userId_fkey",
+    "label": "Add foreign key \"tripProject_userId_fkey\" on \"tripProject\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "tripProject_userId_fkey",
+        "table": "tripProject"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"tripProject_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripProject_userId_fkey",
+          "public",
+          "\"public\".\"tripProject\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"tripProject_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"tripProject\"\nADD CONSTRAINT \"tripProject_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"tripProject_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripProject_userId_fkey",
+          "public",
+          "\"public\".\"tripProject\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.tripProjectCountry.tripProjectCountry_projectId_fkey",
+    "label": "Add foreign key \"tripProjectCountry_projectId_fkey\" on \"tripProjectCountry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "tripProjectCountry_projectId_fkey",
+        "table": "tripProjectCountry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"tripProjectCountry_projectId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripProjectCountry_projectId_fkey",
+          "public",
+          "\"public\".\"tripProjectCountry\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"tripProjectCountry_projectId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"tripProjectCountry\"\nADD CONSTRAINT \"tripProjectCountry_projectId_fkey\"\nFOREIGN KEY (\"projectId\")\nREFERENCES \"public\".\"tripProject\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"tripProjectCountry_projectId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripProjectCountry_projectId_fkey",
+          "public",
+          "\"public\".\"tripProjectCountry\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.tripProjectCountry.tripProjectCountry_countryId_fkey",
+    "label": "Add foreign key \"tripProjectCountry_countryId_fkey\" on \"tripProjectCountry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "tripProjectCountry_countryId_fkey",
+        "table": "tripProjectCountry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"tripProjectCountry_countryId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripProjectCountry_countryId_fkey",
+          "public",
+          "\"public\".\"tripProjectCountry\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"tripProjectCountry_countryId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"tripProjectCountry\"\nADD CONSTRAINT \"tripProjectCountry_countryId_fkey\"\nFOREIGN KEY (\"countryId\")\nREFERENCES \"public\".\"country\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"tripProjectCountry_countryId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tripProjectCountry_countryId_fkey",
+          "public",
+          "\"public\".\"tripProjectCountry\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.tripProject",
+    "label": "Enable row-level security on \"tripProject\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "tripProject"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"tripProject\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "tripProject"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"tripProject\"",
+        "sql": "ALTER TABLE \"public\".\"tripProject\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"tripProject\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "tripProject"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.tripProjectCountry",
+    "label": "Enable row-level security on \"tripProjectCountry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "tripProjectCountry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"tripProjectCountry\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "tripProjectCountry"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"tripProjectCountry\"",
+        "sql": "ALTER TABLE \"public\".\"tripProjectCountry\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"tripProjectCountry\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "tripProjectCountry"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "protect_trip_projects",
+    "label": "Revoke direct client access to trip projects",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tripProject"
+      }
+    },
+    "precheck": [],
+    "postcheck": [],
+    "execute": [
+      {
+        "description": "Revoke direct client access to project and country selection tables",
+        "params": [],
+        "sql": "REVOKE ALL ON public.\"tripProject\", public.\"tripProjectCountry\" FROM PUBLIC, anon, authenticated"
+      }
+    ]
+  }
+]
