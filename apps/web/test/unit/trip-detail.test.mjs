@@ -76,6 +76,8 @@ function load(path, data = trip, harness = {}) {
       require: (id) =>
         id === "~/utils/dates"
           ? { ...dates, hasTripStarted: (startDate) => dates.hasTripStarted(startDate, now) }
+          : id === "~/services/api/connections"
+            ? { getProfileVisibility: async () => ({ profileVisibility: "PRIVATE" }) }
           : id.endsWith(".json")
             ? { default: require(id) }
             : id.startsWith("~/")
@@ -105,6 +107,8 @@ function load(path, data = trip, harness = {}) {
       useTripdexApi: () => ({}),
       useTrips: harness.useTrips ?? (() => ({ invalidate: () => {} })),
       useTravelFactsInvalidation: harness.useTravelFactsInvalidation ?? (() => ({ invalidate: () => {} })),
+      useSocialDataInvalidation: () => ({ visibilityKey: Vue.ref("test"), invalidateVisibility: () => {} }),
+      useCommunityActivity: () => ({ invalidate: () => {} }),
       useAsyncData: async () => ({
         data: Vue.ref(data),
         status: Vue.ref("success"),
