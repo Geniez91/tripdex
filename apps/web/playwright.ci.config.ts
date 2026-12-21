@@ -24,10 +24,12 @@ export default defineConfig(base, {
     },
   },
   webServer: {
-    command: "node ../../node_modules/nuxt/bin/nuxt.mjs dev --no-fork --hostname 127.0.0.1 --port 3098 --dotenv /dev/null",
+    command: "node ../../node_modules/nuxt/bin/nuxt.mjs dev --no-fork --host 127.0.0.1 --port 3098 --dotenv /dev/null",
     url: origin,
     reuseExistingServer: false,
     timeout: 180_000,
+    stdout: "pipe",
+    stderr: "pipe",
     env: {
       NUXT_TELEMETRY_DISABLED: "1",
       NUXT_PUBLIC_SUPABASE_URL: "https://passport.supabase.co",

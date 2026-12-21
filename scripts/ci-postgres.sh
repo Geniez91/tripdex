@@ -124,5 +124,8 @@ if [[ $POSTGRES_CAMPAIGN == full ]]; then
   # The rollback integration uses the canonical synthetic development user.
   NODE_ENV=test DEV_AUTH_ENABLED=true node dist/prisma/seed.js
   run_suite \
-    test/{database,users,places,place-materialization,community,community-activity,community-country-explorer,privacy,preferences,relationships,traveler-profile,traveler-discovery,inspiration,travel-activity,photo-contests,weekly-photo-contest}.integration.mjs
+    test/{database,users,places,place-materialization,community,community-activity,community-country-explorer,privacy,preferences,relationships,traveler-discovery,inspiration,travel-activity,photo-contests,weekly-photo-contest}.integration.mjs
+  # Profile comparisons require catalog Places that belong to a Collection.
+  node dist/prisma/seed-disney-cli.js
+  run_suite test/traveler-profile.integration.mjs
 fi

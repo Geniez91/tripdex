@@ -122,18 +122,22 @@ jobs:
       - run: npm ci
       - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
       - name: Run isolated fixtures
+        shell: bash
         working-directory: apps/web
         env:
           BROWSER_CAMPAIGN: ${{ needs.impact.outputs.browser }}
           PLAYWRIGHT_JSON_OUTPUT_FILE: ../../artifacts/td5-playwright/ci-report.json
+          DEBUG: pw:webserver
         run: |
           case "$BROWSER_CAMPAIGN" in
             planner) selection=(passport.spec.ts --grep 'planner manages a private project') ;;
             full) selection=(community.spec.ts explorer.spec.ts passport.spec.ts) ;;
             *) exit 1 ;;
           esac
+          mkdir -p ../../artifacts/td5-playwright
           node ../../node_modules/@playwright/test/cli.js test --config playwright.ci.config.ts \
-            --reporter=list,json "${selection[@]}"
+            --reporter=list,json "${selection[@]}" 2>&1 |
+            tee ../../artifacts/td5-playwright/nuxt-and-playwright.log
           node ../../scripts/ci-browser-report.mjs
       - name: Preserve synthetic browser evidence
         if: ${{ always() }}
@@ -143,6 +147,7 @@ jobs:
           path: |
             artifacts/td5-playwright/ci-report.json
             artifacts/td5-playwright/traces
+            artifacts/td5-playwright/nuxt-and-playwright.log
           retention-days: 7
 
   verdict:
