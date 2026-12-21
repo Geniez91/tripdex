@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./browser-api-fixtures";
 import { communityCountries as countries } from "./community-fixtures";
+import type { ITripProject } from "../app/types/interfaces/trip-projects";
 
 // Isolated browser fixtures, never persisted in TripDex or sent to a live API.
 const profile = {
@@ -123,6 +124,109 @@ for (const width of [1440, 390]) {
     await expect(changed).toBeVisible();
     await expect(settings).toContainText("Audience après enregistrement : Amis acceptés");
     expect(attempts).toBe(2);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`planner manages a private project at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    const destinations = ["JPN", "FRA"].map((iso3) => {
+      const country = countries.find((entry) => entry.iso3 === iso3);
+      if (!country) throw new Error(`Missing fixture for ${iso3}`);
+      return country;
+    });
+    const collection = "**/test-api/me/trip-projects";
+    let project: ITripProject | null = null;
+    let failSave = false;
+    await page.route(collection, async (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: project ? [project] : [] });
+      expect(route.request().method()).toBe("POST");
+      const input = route.request().postDataJSON();
+      expect(input).toMatchObject({
+        title: "Deux idées de voyage", countryIds: [], plannedStartDate: null, plannedEndDate: null,
+      });
+      project = { ...input, id: "project-a", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" };
+      return route.fulfill({ status: 201, json: project });
+    });
+    await page.route(collection + "/project-a", async (route) => {
+      if (!project) return route.fulfill({ status: 404, json: {} });
+      switch (route.request().method()) {
+        case "GET": return route.fulfill({ json: project });
+        case "PATCH":
+          if (failSave) return route.fulfill({ status: 500, json: {} });
+          expect(route.request().postDataJSON()).toMatchObject({
+            countryIds: destinations.map((country) => country.id),
+            destinationLabel: "Premières pistes",
+            plannedStartDate: "2025-03-08",
+            plannedEndDate: "2025-03-10",
+          });
+          project = { ...project, ...route.request().postDataJSON() };
+          return route.fulfill({ json: project });
+        case "DELETE":
+          project = null;
+          return route.fulfill({ status: 204 });
+        default: throw new Error("Unexpected project request");
+      }
+    });
+
+    await page.goto("/planner");
+    const planner = page.getByRole("navigation", { name: "Navigation principale" })
+      .getByRole("link", { name: "Planificateur" });
+    await expect(planner).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("Vous n’avez encore aucun projet de voyage.")).toBeVisible();
+    await page.getByRole("link", { name: "Nouveau projet" }).press("Enter");
+    const title = page.getByRole("textbox", { name: "Titre du projet" });
+    const save = page.getByRole("button", { name: "Enregistrer le projet" });
+    await title.fill("Deux idées de voyage");
+    await save.press("Enter");
+    await expect(page).toHaveURL(/\/planner\/project-a$/);
+    await expect(page.getByText("Sans dates")).toBeVisible();
+    await expect(title).toHaveValue("Deux idées de voyage");
+
+    const selector = page.getByRole("textbox", { name: "Pays envisagés" });
+    for (const country of destinations) {
+      await selector.fill(country.name);
+      const option = page.getByRole("option", { name: country.name, exact: true });
+      await expect(option).toBeVisible();
+      await selector.press("ArrowDown");
+      await expect(option).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Escape");
+      await expect(option).toBeHidden();
+      await expect(page.getByText(country.name, { exact: true })).toBeVisible();
+    }
+    const label = page.getByRole("textbox", { name: "Libellé libre de destination" });
+    await label.fill("Premières pistes");
+    await page.getByLabel("Début prévu").fill("2025-03-08");
+    await page.getByLabel("Fin prévue").fill("2025-03-10");
+    failSave = true;
+    await save.press("Enter");
+    await expect(page.getByRole("alert").filter({ hasText: "Impossible d’enregistrer le projet." })).toBeVisible();
+    await expect(label).toHaveValue("Premières pistes");
+    failSave = false;
+    await save.press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: "Projet enregistré." })).toBeVisible();
+    await page.reload();
+    await expect(label).toHaveValue("Premières pistes");
+    for (const country of destinations) await expect(page.getByText(country.name, { exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("planner-detail.png"), fullPage: true });
+
+    const back = page.getByRole("link", { name: "Mes projets", exact: true });
+    await back.click();
+    const card = page.getByRole("link", { name: /Deux idées de voyage/ });
+    await expect(card).toBeVisible();
+    await page.screenshot({ path: info.outputPath("planner-list.png"), fullPage: true });
+    await card.click();
+    const remove = page.getByRole("button", { name: "Supprimer le projet" });
+    await remove.click();
+    const dialog = page.getByRole("dialog", { name: "Supprimer ce projet ?" });
+    await dialog.getByRole("button", { name: "Annuler" }).press("Enter");
+    await expect(dialog).toBeHidden();
+    await remove.click();
+    await dialog.getByRole("button", { name: "Confirmer la suppression" }).press("Enter");
+    await expect(page).toHaveURL(/\/planner$/);
+    await expect(page.getByText("Vous n’avez encore aucun projet de voyage.")).toBeVisible();
   });
 }
 

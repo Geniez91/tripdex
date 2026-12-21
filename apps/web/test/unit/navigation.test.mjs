@@ -31,6 +31,8 @@ test("navigation keeps parent sections active across nested routes", () => {
     ["/map", "map"],
     ["/map/dex", "map"],
     ["/map/achievements", "map"],
+    ["/planner", "planner"],
+    ["/planner/project-a", "planner"],
     ["/profile", null],
     ["/profile/favorites", null],
     ["/profile/want-to-go", null],
@@ -70,6 +72,7 @@ async function mountNavigation(path = '/journal') {
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/', component: {} }, { path: '/journal', component: {} },
     { path: '/map', component: {} }, { path: '/dex', component: {} }, { path: '/profile', component: {} },
+    { path: '/planner', component: {} },
   ] });
   await router.push(path); await router.isReady();
   const node = tag => ({ tag, children: [] });
@@ -107,7 +110,7 @@ test('global action is icon-only with an accessible name and the existing form t
     assert.equal(action['aria-label'], 'Logger un voyage');
     assert.equal(action.children.some(child => child.tag === 'i'), true);
     assert.equal(action.children.some(child => child.text === 'Logger un voyage'), false);
-    assert.equal(h.find('a').length, 4);
+    assert.equal(h.find('a').length, 5);
   } finally { h.dispose(); }
 });
 for (const interaction of ['desktop click', 'mobile tap']) {
@@ -151,7 +154,7 @@ test('mobile keeps the existing bottom bar and allocates a comfortable action ta
   const css = descriptor.styles[0].content;
   assert.match(css, /width: 44px/); assert.match(css, /height: 44px/);
   assert.match(css, /@media \(max-width: 959px\)/);
-  assert.match(css, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\) 52px/);
+  assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) 52px/);
   assert.match(css, /safe-area-inset-bottom/);
 });
 

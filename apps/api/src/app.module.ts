@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { DatabaseModule } from './prisma/database.module.js';
 import { CountriesModule } from './countries/countries.module.js';
 import { TripsModule } from './trips/trips.module.js';
+import { TripProjectModule } from './trip-projects/trip-project.module.js';
 import { CitiesModule } from './cities/cities.module.js';
 import { CommunityModule } from './community/community.module.js';
 import { AchievementsModule } from './achievements/achievements.module.js';
@@ -21,6 +22,7 @@ import { HttpRequestTimingInterceptor } from './http-request-timing.interceptor.
     DatabaseModule,
     CountriesModule,
     TripsModule,
+    TripProjectModule,
     CitiesModule,
     CommunityModule,
     AchievementsModule,
