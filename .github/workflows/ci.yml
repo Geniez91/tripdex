@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '26.15.1'
+
+jobs:
+  api:
+    name: API
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run typecheck --workspace=api
+      - run: npm test --workspace=api -- --runInBand
+      # The Jest HTTP setup substitutes the database boundary; this is not the PostgreSQL suite.
+      - run: npm run test:e2e --workspace=api
+      - run: npm run build --workspace=api
+
+  web:
+    name: Web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NUXT_TELEMETRY_DISABLED: '1'
+      NUXT_PUBLIC_API_BASE: http://127.0.0.1:1
+      NUXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:1
+      NUXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: test-only-key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run typecheck --workspace=web
+      - run: npm run test:unit --workspace=web
+      - run: npm run build --workspace=web
+
+  verdict:
+    name: Verdict
+    # GitHub reports skipped jobs as successful checks. A skipped prerequisite must fail this gate.
+    if: ${{ always() }}
+    needs: [api, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require both jobs to succeed
+        env:
+          API_RESULT: ${{ needs.api.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          {
+            printf '### TripDex CI\n\n'
+            printf 'PR head: `%s` · base: `%s` · tested merge commit: `%s`\n\n' \
+              "$PR_HEAD_SHA" "$PR_BASE_SHA" "$GITHUB_SHA"
+            printf '| Suite | Result |\n| --- | --- |\n| API | %s |\n| Web | %s |\n' \
+              "$API_RESULT" "$WEB_RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$API_RESULT" = success && test "$WEB_RESULT" = success
