@@ -14,7 +14,7 @@ Mener la revue indépendamment de l’implémentation. Rapporter les constats po
    - **COMMIT REVIEW**. Examiner le commit demandé par rapport à son parent direct, ou la plage exacte demandée. L’isoler des changements ultérieurs et non commités.
    - Identifier séparément les changements sans rapport. Si un contenu du périmètre n’a pas pu être examiné, déclarer la revue incomplète, préciser l’omission et suspendre l’acceptation du checkpoint.
 2. Lire AGENTS.md et examiner le code et les tests modifiés dans la révision revue. Suivre si nécessaire les consommateurs, les autorisations, la persistance et les contrats publics ou privés. Lire le schéma et les contrats générés lorsque le diff en dépend.
-3. Vérifier les affirmations à partir des preuves. Utiliser des contrôles statiques ou des tests ciblés uniquement pour trancher une question précise. Indiquer ce que les contrôles prouvent et les limites dues aux mocks ou à une base de substitution. Éviter les suites larges.
+3. Vérifier les affirmations à partir des preuves transmises et du diff réel. Partir du verdict et des résumés CI ; vérifier la tentative et les SHA de tête, de base et testé, puis relier les jobs aux risques du delta. Consulter seulement les logs ou artefacts nécessaires. Ne pas rejouer une preuve adéquate ; une ancienne réussite ne valide pas un contrôle obligatoire du SHA courant. Utiliser un contrôle statique ou un test ciblé uniquement pour une question ouverte. Indiquer les limites dues aux mocks ou à une base de substitution.
 4. Classer les constats significatifs par sévérité. Consigner séparément les problèmes préexistants, sauf si le commit les introduit ou les aggrave. Indiquer explicitement l’absence de constat significatif le cas échéant.
 
 ## Contrôles
@@ -35,7 +35,7 @@ Utiliser les sections suivantes :
 - `## Verdict` avec **PASS**, **PASS WITH MINOR FINDINGS**, **CHANGES RECOMMENDED** ou **BLOCKED**, suivi de 2 à 4 phrases.
 - `## Constats` par sévérité. Utiliser `### [SEVERITY] Titre court` avec **Preuve** (chemin et lignes ou comportement pertinents), **Risque** (conséquence concrète) et **Recommandation** (correction minimale appropriée). Éviter les implémentations de remplacement volumineuses.
 - `## Invariants vérifiés` avec les invariants pertinents et leur résultat.
-- `## Évaluation des tests` avec ce que prouvent les tests existants et les lacunes significatives.
+- `## Évaluation des tests` avec les références et le périmètre des preuves réutilisées, les contrôles réellement nouveaux et les lacunes significatives.
 - `## Évaluation du périmètre` précisant si le commit reste dans le périmètre prévu.
 - `## Recommandation finale` avec l’une des décisions suivantes : accepter le checkpoint, corriger les constats avant le prochain jalon ou bloquer le checkpoint.
 

@@ -90,6 +90,17 @@ for (const width of [1440, 390]) {
       trip.visibility = "public";
       await route.fulfill({ json: { visibility: trip.visibility } });
     });
+    const reloadVisibility = async () => {
+      const [tripResponse, profileResponse] = await Promise.all([
+        page.waitForResponse(r => r.request().method() === "GET" && new URL(r.url()).pathname === tripPath),
+        page.waitForResponse(r => r.request().method() === "GET" && new URL(r.url()).pathname === "/test-api/me/profile-visibility"),
+        page.reload(),
+      ]);
+      for (const response of [tripResponse, profileResponse]) {
+        expect(response.status()).toBe(200);
+        expect(await response.finished()).toBeNull();
+      }
+    };
 
     await page.goto("/trips/" + trip.id);
     const settings = page.getByRole("region", { name: "Visibilité du voyage" });
@@ -118,7 +129,7 @@ for (const width of [1440, 390]) {
     await expect(settings.getByRole("status")).toHaveText("Visibilité enregistrée.");
     await expect(settings).toContainText("Audience actuelle : Amis acceptés");
     profileVisibility = "PUBLIC";
-    await page.reload();
+    await reloadVisibility();
     await expect(choice).toHaveValue("public");
     await expect(settings).toContainText("Audience actuelle : Tout le monde");
 
@@ -126,7 +137,7 @@ for (const width of [1440, 390]) {
     utcDeparture.setUTCHours(0, 0, 0, 0);
     utcDeparture.setUTCDate(utcDeparture.getUTCDate() + 2);
     trip.startDate = utcDeparture.toISOString().slice(0, 10);
-    await page.reload();
+    await reloadVisibility();
     await expect(choice).toHaveValue("public");
     await expect(settings).toContainText("Audience actuelle : Vous uniquement");
     await expect(settings).toContainText("premier jour civil UTC");
@@ -1299,7 +1310,19 @@ test(`Explorer refreshes the active inspiration page only after saving the trip 
     expect(reads).toEqual(["countries:0", "countries:6"]);
     rejectSave = false;
   }
-  await save.click();
+  const [created, refreshedInspiration] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/test-api/trips"),
+    page.waitForResponse(r => {
+      const url = new URL(r.url());
+      return r.request().method() === "GET" &&
+        url.pathname === "/test-api/me/activity/inspiration/countries" &&
+        url.searchParams.get("offset") === "6";
+    }),
+    save.click(),
+  ]);
+  expect(created.status()).toBe(201);
+  expect(refreshedInspiration.status()).toBe(200);
+  expect(await refreshedInspiration.finished()).toBeNull();
   if (cover === "retry") {
     await expect(dialog.getByText(/Le voyage est enregistré, mais l’envoi de la cover a échoué/)).toBeVisible();
     // The background is inert while the upload error dialog is open.
@@ -1308,6 +1331,7 @@ test(`Explorer refreshes the active inspiration page only after saving the trip 
     expect(reads).toEqual(["countries:0", "countries:6", "countries:6"]);
     await dialog.getByRole("button", { name: "Terminer l’enregistrement" }).click();
   }
+  await expect(page.getByText("« Mon séjour au Japon » est enregistré.", { exact: true })).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(section.getByRole("heading", { name: italy.name, exact: true })).toBeVisible();
   await expect(suggestion).toHaveCount(0);
