@@ -70,20 +70,7 @@ jobs:
           name: rehearsal-web-${{ github.sha }}-${{ github.run_attempt }}
           path: release-preview
       - name: Write draft changelog and integrity manifest
-        shell: bash
-        run: |
-          node scripts/release-candidate.mjs
-          test -s release-preview/api.tar.gz
-          test -s release-preview/web.tar.gz
-          {
-            printf '# TripDex v%s — draft changelog\n\n' "$CANDIDATE_VERSION"
-            printf 'Review compatibility, migration requirements and generated changes before release.\n\n'
-            git log --no-merges --format='- %s (%h)' "$RELEASE_BASELINE..$CANDIDATE_SHA"
-          } > release-preview/CHANGELOG.md
-          node -e 'const {CANDIDATE_VERSION: version, CANDIDATE_SHA: sha, RELEASE_BASELINE: baseSha, GITHUB_RUN_ID: runId, GITHUB_RUN_ATTEMPT: attempt} = process.env; console.log(JSON.stringify({version, sha, baseSha, runId, attempt}, null, 2))' > release-preview/release.json
-          cd release-preview
-          sha256sum api.tar.gz web.tar.gz CHANGELOG.md release.json > SHA256SUMS
-          sha256sum --check SHA256SUMS
+        run: bash scripts/release-evidence.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-preview-v${{ inputs.version }}-${{ github.run_attempt }}
