@@ -4,12 +4,18 @@ on:
   pull_request:
     branches: [develop]
     types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_call:
+    inputs:
+      release_baseline:
+        description: Audited base commit for an isolated release rehearsal
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-pr-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -31,11 +37,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - run: node --test scripts/ci-impact.test.mjs scripts/ci-browser-report.test.mjs
+      - run: node --test scripts/ci-impact.test.mjs scripts/ci-browser-report.test.mjs scripts/release-candidate.test.mjs
       - id: plan
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          ELEVATED_RISK: ${{ contains(github.event.pull_request.labels.*.name, 'risk:high') || contains(github.event.pull_request.labels.*.name, 'risk:cross-cutting') }}
+          PR_BASE_SHA: ${{ inputs.release_baseline || github.event.pull_request.base.sha }}
+          ELEVATED_RISK: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'risk:high') || contains(github.event.pull_request.labels.*.name, 'risk:cross-cutting') }}
         run: node scripts/ci-impact.mjs
 
   api:
@@ -57,6 +63,16 @@ jobs:
       # The Jest HTTP setup substitutes the database boundary; this is not the PostgreSQL suite.
       - run: npm run test:e2e --workspace=api
       - run: npm run build --workspace=api
+      - name: Archive the tested API build
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_baseline != '' }}
+        run: tar -czf api.tar.gz -C apps/api dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_baseline != '' }}
+        with:
+          name: rehearsal-api-${{ github.sha }}-${{ github.run_attempt }}
+          path: api.tar.gz
+          if-no-files-found: error
+          retention-days: 7
 
   web:
     name: Web
@@ -80,6 +96,16 @@ jobs:
       - run: npm run typecheck --workspace=web
       - run: npm run test:unit --workspace=web
       - run: npm run build --workspace=web
+      - name: Archive the tested Web build
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_baseline != '' }}
+        run: tar -czf web.tar.gz -C apps/web .output
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_baseline != '' }}
+        with:
+          name: rehearsal-web-${{ github.sha }}-${{ github.run_attempt }}
+          path: web.tar.gz
+          if-no-files-found: error
+          retention-days: 7
 
   postgres:
     name: PostgreSQL and Prisma
@@ -100,7 +126,7 @@ jobs:
       - run: npm ci
       - name: Validate qualified databases
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_SHA: ${{ inputs.release_baseline || github.event.pull_request.base.sha }}
           POSTGRES_CAMPAIGN: ${{ needs.impact.outputs.postgres }}
         run: bash scripts/ci-postgres.sh
 
@@ -143,7 +169,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-ci
+          name: ${{ github.event_name == 'workflow_dispatch' && format('playwright-ci-{0}', github.run_attempt) || 'playwright-ci' }}
           path: |
             artifacts/td5-playwright/ci-report.json
             artifacts/td5-playwright/traces
@@ -167,12 +193,12 @@ jobs:
           POSTGRES_RESULT: ${{ needs.postgres.result }}
           BROWSER_CAMPAIGN: ${{ needs.impact.outputs.browser }}
           BROWSER_RESULT: ${{ needs.browser.result }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BASE_SHA: ${{ inputs.release_baseline || github.event.pull_request.base.sha }}
         run: |
           {
             printf '### TripDex CI\n\n'
-            printf 'PR head: `%s` · base: `%s` · tested merge commit: `%s`\n\n' \
+            printf 'Head: `%s` · base: `%s` · tested commit: `%s`\n\n' \
               "$PR_HEAD_SHA" "$PR_BASE_SHA" "$GITHUB_SHA"
             printf '| Suite | Result |\n| --- | --- |\n| API | %s |\n| Web | %s |\n' \
               "$API_RESULT" "$WEB_RESULT"

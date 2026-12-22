@@ -1,0 +1,92 @@
+name: Release rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Full SHA at the selected develop or master branch head
+        required: true
+        type: string
+      baseline_sha:
+        description: Earlier audited ancestor with a Prisma contract
+        required: true
+        type: string
+      version:
+        description: Root manifest version or its -rc.N candidate (no v prefix)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+  CANDIDATE_VERSION: ${{ inputs.version }}
+  RELEASE_BASELINE: ${{ inputs.baseline_sha }}
+
+jobs:
+  candidate:
+    name: Verify release candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require an exact revision, SemVer and an auditable baseline
+        run: |
+          node scripts/release-candidate.mjs
+          git merge-base --is-ancestor "$RELEASE_BASELINE" "$CANDIDATE_SHA"
+          git cat-file -e "$RELEASE_BASELINE:apps/api/src/prisma/contract.json"
+          if git show-ref --verify --quiet "refs/tags/v$CANDIDATE_VERSION"; then
+            echo 'This version already has a Git tag.' >&2
+            exit 1
+          fi
+
+  checks:
+    name: Full release checks
+    needs: candidate
+    uses: ./.github/workflows/ci.yml
+    with:
+      release_baseline: ${{ inputs.baseline_sha }}
+
+  evidence:
+    name: Assemble release evidence
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rehearsal-api-${{ github.sha }}-${{ github.run_attempt }}
+          path: release-preview
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rehearsal-web-${{ github.sha }}-${{ github.run_attempt }}
+          path: release-preview
+      - name: Write draft changelog and integrity manifest
+        shell: bash
+        run: |
+          node scripts/release-candidate.mjs
+          test -s release-preview/api.tar.gz
+          test -s release-preview/web.tar.gz
+          {
+            printf '# TripDex v%s — draft changelog\n\n' "$CANDIDATE_VERSION"
+            printf 'Review compatibility, migration requirements and generated changes before release.\n\n'
+            git log --no-merges --format='- %s (%h)' "$RELEASE_BASELINE..$CANDIDATE_SHA"
+          } > release-preview/CHANGELOG.md
+          node -e 'const {CANDIDATE_VERSION: version, CANDIDATE_SHA: sha, RELEASE_BASELINE: baseSha, GITHUB_RUN_ID: runId, GITHUB_RUN_ATTEMPT: attempt} = process.env; console.log(JSON.stringify({version, sha, baseSha, runId, attempt}, null, 2))' > release-preview/release.json
+          cd release-preview
+          sha256sum api.tar.gz web.tar.gz CHANGELOG.md release.json > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-preview-v${{ inputs.version }}-${{ github.run_attempt }}
+          path: release-preview
+          if-no-files-found: error
+          retention-days: 7

@@ -43,6 +43,18 @@ Les impacts se cumulent. Les labels `risk:high` et `risk:cross-cutting` ne peuve
 - **Navigateur :** Chromium sur le runner, serveur Nuxt local sans `.env`, proxy de rejet et fixtures synthétiques. Le rapport JSON et les traces d’échec sont conservés sept jours. Toute exclusion ou résultat instable dans une suite sélectionnée fait échouer le job.
 - **Limites :** le mode navigateur complet couvre uniquement Community, Explorer et Passport, pas les autres suites comme les smoke tests de création ou de couverture. Les campagnes excluent Storage et Auth réels, la concurrence transactionnelle dédiée et la suite photo villes qui exige des faits `TripCity` préexistants. PostgreSQL utilise le rôle administrateur synthétique du conteneur : les résultats ne prouvent pas la parité avec le rôle runtime de recette ou de production. Aucun rejeu complet de l’historique des migrations ni déploiement. Playwright ne prouve pas l’autorisation réelle du backend.
 
-Le versionnement de livraison partira du `0.1.0` existant à la racine ; aucun changement de version ou tag n’est effectué ici.
+## Répétition de release — jalon 4
+
+Le [workflow de répétition](../.github/workflows/release-rehearsal.yml) prépare des preuves et des archives, sans créer de tag, de GitHub Release ni de déploiement. Il ne dispose que de la lecture du dépôt. Le lancer manuellement **après approbation**, depuis `develop` ou `master`, avec :
+
+- **`candidate_sha`** : SHA complet de la tête choisie. Une branche déplacée depuis l’approbation est refusée.
+- **`baseline_sha`** : ancêtre distinct et audité avec un contrat Prisma. Prendre le dernier tag de release approprié lorsqu’il existe ; pour le premier essai, faire approuver explicitement le point de comparaison.
+- **`version`** : version racine ou son candidat `-rc.N`, sans préfixe `v` dans le champ. Avec la version existante, utiliser par exemple `0.1.0-rc.1` ou `0.1.0`. Un tag déjà existant bloque la répétition de cette version.
+
+La répétition force les campagnes complètes PostgreSQL/Prisma et Playwright indépendamment du diff ou des labels, en plus du socle API/Web. Les limites ci-dessus restent applicables. Les archives intermédiaires proviennent des builds du même SHA et de la même tentative ; elles ne sont pas un feu vert de livraison. Seul l’artefact `release-preview-v…`, produit après un Verdict réussi, contient les archives API/Web, le brouillon de changelog, `release.json` (version, SHA, baseline et run) et `SHA256SUMS`. En cas de rejeu hébergé, relancer **tous** les jobs pour produire les deux archives dans la même tentative. L’archive API contient `dist` : elle ne remplace pas l’installation des dépendances de production depuis le lockfile.
+
+Avant une vraie release, relire le brouillon, noter les incompatibilités et les migrations éventuelles, puis vérifier les sommes et faire approuver le SHA et la version. Le format de tag proposé est `vMAJOR.MINOR.PATCH`, ou `vMAJOR.MINOR.PATCH-rc.N` pour une préversion. Le workflow ne crée aucun tag et ne modifie pas le manifeste.
+
+GitHub ne propose le déclenchement manuel que si le fichier de workflow existe sur la branche par défaut, actuellement `master`. Sa présence dans `develop` seule ne permet donc pas le premier essai manuel ; la propagation à `master` exige une autorisation distincte. [Documentation GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
 
 Les checks de branche ne sont rendus obligatoires qu’après l’approbation applicable. Un résultat local ne constitue pas un résultat GitHub Actions.
