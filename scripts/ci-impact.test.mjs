@@ -4,6 +4,15 @@ import { selectCampaigns } from './ci-impact.mjs';
 
 for (const [description, paths, risk, expected] of [
   ['documentation only', ['docs/ci.md'], false, ['none', 'none']],
+  ['root agent guide only', ['AGENTS.md'], false, ['none', 'none']],
+  ['skill guide only', ['.agents/skills/targeted-validation/SKILL.md'], false, ['none', 'none']],
+  ['agent guides mixed with a known Planner change', ['AGENTS.md', '.agents/skills/targeted-validation/SKILL.md', 'apps/web/app/pages/planner/index.vue'], false, ['none', 'planner']],
+  ['agent guides mixed with an unknown product change', ['AGENTS.md', 'apps/api/src/new-domain/service.ts'], false, ['full', 'full']],
+  ['agent guides mixed with a workflow', ['AGENTS.md', '.github/workflows/ci.yml'], false, ['full', 'full']],
+  ['agent guides mixed with a selector script', ['AGENTS.md', 'scripts/ci-impact.mjs'], false, ['full', 'full']],
+  ['executable alongside a skill guide', ['.agents/skills/targeted-validation/scripts/check.mjs'], false, ['full', 'full']],
+  ['unrecognized skill metadata', ['.agents/skills/targeted-validation/agents/openai.yaml'], false, ['full', 'full']],
+  ['elevated risk overrides documentation-only classification', ['AGENTS.md', '.agents/skills/tripdex-code-review/SKILL.md'], true, ['full', 'full']],
   ['planner API', ['apps/api/src/trip-projects/trip-project.service.ts'], false, ['planner', 'none']],
   ['planner UI', ['apps/web/app/pages/planner/[id].vue'], false, ['none', 'planner']],
   ['mixed planner API and UI', ['apps/web/app/pages/planner/index.vue', 'apps/api/test/trip-projects.integration.mjs'], false, ['planner', 'planner']],

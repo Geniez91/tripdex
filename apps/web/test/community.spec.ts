@@ -174,8 +174,15 @@ test("community API error offers recovery without showing stale counts", async (
   await expect.poll(async () => (await readCommunityMap(page))?.countries.find(country => country.iso3 === "JPN")?.fill).toBeTruthy();
 });
 
+const isNotebookPage = (url: URL) => url.pathname === "/test-api/community/notebook";
+
 test("notebook renders the empty state for a valid empty page", async ({ page }) => {
-  await page.goto("/");
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === "GET" && isNotebookPage(new URL(r.url()))),
+    page.goto("/"),
+  ]);
+  expect(response.status()).toBe(200);
+  expect(await response.finished()).toBeNull();
   const notebook = page.getByRole("region", { name: "Carnet commun" });
   await expect(notebook.getByText("Aucune activité pour ce filtre.")).toBeVisible();
   await expect(notebook.getByRole("alert")).toHaveCount(0);
@@ -183,16 +190,26 @@ test("notebook renders the empty state for a valid empty page", async ({ page })
 
 test("notebook recovers from a 503 without masquerading as empty", async ({ page }) => {
   let fail = true;
-  await page.route(url => url.pathname === "/test-api/community/notebook", route =>
+  await page.route(isNotebookPage, route =>
     fail ? route.fulfill({ status: 503, json: { message: "Notebook fixture unavailable" } })
       : route.fulfill({ json: emptyNotebook }),
   );
-  await page.goto("/");
+  const [unavailable] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === "GET" && isNotebookPage(new URL(r.url()))),
+    page.goto("/"),
+  ]);
+  expect(unavailable.status()).toBe(503);
+  expect(await unavailable.finished()).toBeNull();
   const notebook = page.getByRole("region", { name: "Carnet commun" });
   await expect(notebook.getByRole("alert")).toContainText("Le carnet est indisponible.");
   await expect(notebook.getByText("Aucune activité pour ce filtre.")).toHaveCount(0);
   fail = false;
-  await notebook.getByRole("button", { name: "Réessayer" }).click();
+  const [recovered] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === "GET" && isNotebookPage(new URL(r.url()))),
+    notebook.getByRole("button", { name: "Réessayer" }).click(),
+  ]);
+  expect(recovered.status()).toBe(200);
+  expect(await recovered.finished()).toBeNull();
   await expect(notebook.getByText("Aucune activité pour ce filtre.")).toBeVisible();
   await expect(notebook.getByRole("alert")).toHaveCount(0);
 });

@@ -9,7 +9,8 @@ export function selectCampaigns(paths, elevatedRisk = false) {
   if (elevatedRisk || !paths?.length) return { ...full };
   const result = { ...noExtraChecks };
   for (const path of paths) {
-    if (/^(docs\/.+\.md|README\.md)$/.test(path) || path.startsWith('apps/web/test/unit/')) continue;
+    if (/^(docs\/.+\.md|README\.md|AGENTS\.md|\.agents\/skills\/[^/]+\/SKILL\.md)$/.test(path) ||
+        path.startsWith('apps/web/test/unit/')) continue;
     if (/^apps\/api\/(src\/trip-projects\/|test\/trip-projects\.integration\.mjs$)/.test(path)) {
       if (result.postgres === 'none') result.postgres = 'planner';
       continue;
