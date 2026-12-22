@@ -542,7 +542,16 @@ for (const width of [1440, 390]) {
     await expect(primary.getByRole("link", { name: "Ma carte" })).toHaveAttribute("aria-current", "page");
     await expect(subnav.getByRole("link")).toHaveCount(4);
     await expect(page.getByRole("link", { name: /Retour à l.Atlas/ })).toHaveCount(0);
+    const profileResponse = page.waitForResponse(response =>
+      response.request().method() === "GET" && new URL(response.url()).pathname === "/test-api/me",
+    );
+    const visitedCountriesResponse = page.waitForResponse(response =>
+      response.request().method() === "GET" && new URL(response.url()).pathname === "/test-api/me/visited-countries",
+    );
     await page.reload();
+    for (const response of await Promise.all([profileResponse, visitedCountriesResponse])) {
+      expect(response.status()).toBe(200);
+    }
     await expect(page.locator(".passport-book")).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("passport.png") });
     await page.getByRole("link", { name: /Voir mon exploration : United States/ }).click();
