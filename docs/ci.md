@@ -60,3 +60,65 @@ Avant une vraie release, relire le brouillon, noter les incompatibilités et les
 GitHub ne propose le déclenchement manuel que si le fichier de workflow existe sur la branche par défaut, actuellement `master`. Sa présence dans `develop` seule ne permet donc pas le premier essai manuel ; la propagation à `master` exige une autorisation distincte. [Documentation GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
 
 Les checks de branche ne sont rendus obligatoires qu’après l’approbation applicable. Un résultat local ne constitue pas un résultat GitHub Actions.
+
+## Matrice durable de couverture TD-17 / TD-20
+
+Cette matrice est un registre de portee, et non une nouvelle campagne. Chaque
+ligne conserve la revision effectivement controlee et les limites qui
+empechent de transposer une preuve a une autre revision.
+
+| Domaine / preuve | Niveau | Campagne ou rapport | SHA controle | Resultat | Perimetre | Limites | Statut TD-17 / TD-20 |
+|---|---|---|---|---|---|---|---|
+| Contrats et regles de visibilite | unit | TD-3 | `89e2b1abc121d31693b3fc90c9549cbda281d4e1` (historique) | PASS historique | Regles d'acces et plafond `Trip` | Pas une preuve du SHA de release; pas de campagne Auth/Storage | TD-17 historique; TD-20 insuffisant seul |
+| Acces proprietaire a un Trip futur prive | unit | `apps/api/src/privacy/social-visibility.spec.ts` | Worktree courant, non commit | Scenario present dans le test source; resultat d'execution non relance/non disponible | Combine `tripVisibility: 'private'`, date future UTC et lecteur proprietaire; conserve les assertions lecteur, anonyme et blocage | Ne prouve pas Supabase/Auth reel ni l'absence de fuite dans toutes les projections | TD-20: couverture du code source presente; preuve d'execution actuelle et preuve 6C.4 encore manquantes |
+| API et HTTP avec frontieres simulees | HTTP / unit | TD-5, run CI final `51078244507`, tentative 1 | `20ce6976c9325bbcbf450f4eb546d6626207e7bd` | PASS | Suites unitaires API/Web, HTTP Nest et builds | La base est substituee dans HTTP; pas de preuve PostgreSQL, Supabase reel ou autorisation runtime | TD-17 socle couvert; TD-20 partiel |
+| Integrations PostgreSQL et Prisma | PostgreSQL | TD-2 / TD-5, campagnes qualifiees | Revisions historiques TD-2/TD-5; run final sous `20ce6976c9325bbcbf450f4eb546d6626207e7bd` | PASS selon les rapports reutilises | Base vierge, contrat, migrations et integrations | Role administrateur synthetique; pas de parite runtime/production, concurrence dediee ou Auth/Storage reels | TD-17 couvert; TD-20 ne prouve pas les projections sociales reelles |
+| Navigateur avec API et session simulees | Playwright / API-session simulee | TD-5, campagne Chromium CI | `20ce6976c9325bbcbf450f4eb546d6626207e7bd` | PASS | Fixtures synthetiques, Nuxt local, Community / Explorer / Passport selon selection | Playwright ne prouve pas l'autorisation backend reelle; Auth/Storage reels exclus | TD-17 couvert; TD-20 insuffisant seul |
+| Supabase local, lot 6C.2 | Supabase local | Rapport historique TD-2 / 6C.2 | SHA du rapport historique non disponible dans ce checkout | Preuve historique reutilisee | Campagnes locales isolees et nettoyage atteste selon rapport | Rapport non archive dans le depot inspecte; aucune transposition au SHA actuel | TD-17 contexte historique; TD-20 non probant |
+| Supabase local, lot 6C.3 | Supabase local | Rapport historique TD-2 / 6C.3 | SHA du rapport historique non disponible dans ce checkout | Preuve historique reutilisee | Couvertures Storage reelles et nettoyage par prefixe | Pas de preuve de visibilite future ni d'absence physique de blobs orphelins; pas de transposition | TD-17 contexte historique; TD-20 non probant |
+| Supabase local, lot 6C.4 | Supabase local | Rapports/logs 6C.4 identifiables | SHA/revision non disponible; marqueurs non retrouves | Preuve manquante | Releve TD-20 ci-dessous; harnais source seulement | Aucun rapport 6C.4 ne permet de confirmer `OWNER_PRIVATE` ou `FUTURE_UTC`, leur resultat ou leur rattachement au SHA controle | TD-17 contexte documentaire; TD-20 maintenir ouvert |
+| CI finale | CI | Run `51078244507`, tentative 1 | SHA teste `20ce6976c9325bbcbf450f4eb546d6626207e7bd` | PASS | Socle API/Web, PostgreSQL et Playwright selectionnes | Reserves CI documentees; ne remplace pas Supabase local | TD-17 preuve controlee; TD-20 partiel |
+| Repetition de release | release | Candidat `fd9a27be464b2c6c4fa5dd0304b949db6364e632`, merge `d2cbb43`, version `0.1.0`, artefact `17555427631` | SHA teste `20ce6976c9325bbcbf450f4eb546d6626207e7bd` | PASS | Archives API/Web, `release.json`, `SHA256SUMS` | Integrite et reproductibilite, pas autorisation de livraison ni preuve privacy Supabase | TD-17 recommandation de cloture; TD-20 ne change pas le verdict |
+| Integrite des artefacts | release | Empreinte globale et quatre empreintes internes `SHA256SUMS` | `20ce6976c9325bbcbf450f4eb546d6626207e7bd` | PASS | Empreinte globale `a0c1f4860cdcf18e6a43fa5dad6fb8cbbf68d8609b39b9e0fb251a23839ca42d`; API, Web, `CHANGELOG.md`, `release.json` | Ne prouve que les octets attestes; ne transforme pas une preuve historique en preuve fonctionnelle courante | TD-17 couvert; TD-20 hors preuve fonctionnelle |
+
+### Releve TD-20 des preuves 6C.4
+
+Recherche limitee aux rapports/logs explicitement identifiables TD-2, 6C.2,
+6C.3 et 6C.4: aucun rapport 6C.4 retrouve ne contient les marqueurs
+`OWNER_PRIVATE` ou `FUTURE_UTC`. Les scenarios existent dans le harnais source,
+mais leur resultat historique, leur SHA de campagne et leur rapport ne sont
+pas une preuve disponible dans ce checkout.
+
+| Preuve | Scenario observe | Resultat historique | Comparaison aux criteres actuels TD-20 | Verdict de portee |
+|---|---|---|---|---|
+| `OWNER_PRIVATE` | Scenario present dans le harnais: profil prive, puis lecture du Trip prive par son proprietaire. | Rapport 6C.4 identifiable non retrouve; resultat et SHA indisponibles. | Impossible d'attribuer une validation historique; le test unitaire courant couvre separement le proprietaire sur un Trip futur prive. | Preuve 6C.4 manquante. |
+| `FUTURE_UTC` | Scenario present dans le harnais: Trip au jour UTC suivant, acces proprietaire et refus des projections lecteur/anonyme. | Rapport 6C.4 identifiable non retrouve; resultat et SHA indisponibles. | Impossible d'attribuer une validation historique ou de confirmer la non-fuite Supabase sur le SHA actuel. | Preuve 6C.4 manquante. |
+
+Les criteres actuels exigent simultanement: proprietaire autorise pour ses
+Trips futurs prives et publics; refus du lecteur non-proprietaire avant le
+premier jour civil UTC; aucune fuite d'existence ou de projection; rapport
+rattache au SHA controle. Le test source courant couvre le premier cas
+prive, sans resultat d'execution relance dans cette mission, mais aucun rapport 6C.4 identifiable ne fournit la preuve Supabase
+attendue: **TD-20 reste ouvert**.
+
+### Historique != validation du SHA actuel
+
+Les preuves TD-2, TD-3, 6C.2, 6C.3 et 6C.4 restent de l'historique de
+couverture. Elles ne doivent pas etre presentees comme validation de
+`20ce6976c9325bbcbf450f4eb546d6626207e7bd`. Les seules preuves rattachees ici
+au SHA controle sont le run CI final, la repetition de release et les
+empreintes d'artefacts; elles ne couvrent pas seules la campagne Supabase 6C.4.
+
+### Recommandations de cloture
+
+- **TD-17 :** cloture recommandee sous approbation; le socle CI, PostgreSQL,
+  Playwright et la repetition de release sont documentes sur le SHA controle,
+  avec leurs reserves.
+- **TD-20 :** maintenir ouvert. Le test unitaire cible passe pour l'acces du
+  proprietaire a un futur prive, mais la preuve Supabase 6C.4 reste manquante:
+  `OWNER_PRIVATE` et `FUTURE_UTC` doivent etre retrouves ou rejoues sur un SHA
+  controle, avec assertions explicites pour les futurs prives et publics du
+  proprietaire, le refus non-proprietaire avant le jour UTC et l'absence de
+  fuite. Aucune campagne 6C.4 n'a ete rejouee ici.
+- **TD-21 / TD-22 :** restent ouverts avec leurs validations ciblees
+  restantes; ils ne sont pas traites par ce document.
