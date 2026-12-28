@@ -1,0 +1,462 @@
+[
+  {
+    "id": "table.personalCollection",
+    "label": "Create table \"personalCollection\"",
+    "summary": "Creates table \"personalCollection\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "personalCollection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"personalCollection\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollection\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"personalCollection\"",
+        "sql": "CREATE TABLE \"public\".\"personalCollection\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"name\" text NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"personalCollection\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollection\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.personalCollectionMember",
+    "label": "Create table \"personalCollectionMember\"",
+    "summary": "Creates table \"personalCollectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "personalCollectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"personalCollectionMember\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollectionMember\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"personalCollectionMember\"",
+        "sql": "CREATE TABLE \"public\".\"personalCollectionMember\" (\n  \"collectionId\" text NOT NULL,\n  \"placeId\" text NOT NULL,\n  PRIMARY KEY (\"collectionId\", \"placeId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"personalCollectionMember\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollectionMember\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.personalCollection.personalCollection_userId_createdAt_id_idx_786b3fe4",
+    "label": "Create index \"personalCollection_userId_createdAt_id_idx_786b3fe4\" on \"personalCollection\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "personalCollection_userId_createdAt_id_idx_786b3fe4",
+        "table": "personalCollection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"personalCollection_userId_createdAt_id_idx_786b3fe4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollection_userId_createdAt_id_idx_786b3fe4\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"personalCollection_userId_createdAt_id_idx_786b3fe4\"",
+        "sql": "CREATE INDEX \"personalCollection_userId_createdAt_id_idx_786b3fe4\" ON \"public\".\"personalCollection\" (\"userId\", \"createdAt\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"personalCollection_userId_createdAt_id_idx_786b3fe4\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollection_userId_createdAt_id_idx_786b3fe4\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.personalCollection.personalCollection_userId_idx_a489d58a",
+    "label": "Create index \"personalCollection_userId_idx_a489d58a\" on \"personalCollection\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "personalCollection_userId_idx_a489d58a",
+        "table": "personalCollection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"personalCollection_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollection_userId_idx_a489d58a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"personalCollection_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"personalCollection_userId_idx_a489d58a\" ON \"public\".\"personalCollection\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"personalCollection_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollection_userId_idx_a489d58a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.personalCollectionMember.personalCollectionMember_collectionId_idx_b344fc1a",
+    "label": "Create index \"personalCollectionMember_collectionId_idx_b344fc1a\" on \"personalCollectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "personalCollectionMember_collectionId_idx_b344fc1a",
+        "table": "personalCollectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"personalCollectionMember_collectionId_idx_b344fc1a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollectionMember_collectionId_idx_b344fc1a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"personalCollectionMember_collectionId_idx_b344fc1a\"",
+        "sql": "CREATE INDEX \"personalCollectionMember_collectionId_idx_b344fc1a\" ON \"public\".\"personalCollectionMember\" (\"collectionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"personalCollectionMember_collectionId_idx_b344fc1a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollectionMember_collectionId_idx_b344fc1a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.personalCollectionMember.personalCollectionMember_placeId_idx_918e92e1",
+    "label": "Create index \"personalCollectionMember_placeId_idx_918e92e1\" on \"personalCollectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "personalCollectionMember_placeId_idx_918e92e1",
+        "table": "personalCollectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"personalCollectionMember_placeId_idx_918e92e1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollectionMember_placeId_idx_918e92e1\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"personalCollectionMember_placeId_idx_918e92e1\"",
+        "sql": "CREATE INDEX \"personalCollectionMember_placeId_idx_918e92e1\" ON \"public\".\"personalCollectionMember\" (\"placeId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"personalCollectionMember_placeId_idx_918e92e1\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"personalCollectionMember_placeId_idx_918e92e1\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.personalCollection.personalCollection_userId_fkey",
+    "label": "Add foreign key \"personalCollection_userId_fkey\" on \"personalCollection\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "personalCollection_userId_fkey",
+        "table": "personalCollection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"personalCollection_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "personalCollection_userId_fkey",
+          "public",
+          "\"public\".\"personalCollection\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"personalCollection_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"personalCollection\"\nADD CONSTRAINT \"personalCollection_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"personalCollection_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "personalCollection_userId_fkey",
+          "public",
+          "\"public\".\"personalCollection\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.personalCollectionMember.personalCollectionMember_collectionId_fkey",
+    "label": "Add foreign key \"personalCollectionMember_collectionId_fkey\" on \"personalCollectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "personalCollectionMember_collectionId_fkey",
+        "table": "personalCollectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"personalCollectionMember_collectionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "personalCollectionMember_collectionId_fkey",
+          "public",
+          "\"public\".\"personalCollectionMember\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"personalCollectionMember_collectionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"personalCollectionMember\"\nADD CONSTRAINT \"personalCollectionMember_collectionId_fkey\"\nFOREIGN KEY (\"collectionId\")\nREFERENCES \"public\".\"personalCollection\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"personalCollectionMember_collectionId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "personalCollectionMember_collectionId_fkey",
+          "public",
+          "\"public\".\"personalCollectionMember\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.personalCollectionMember.personalCollectionMember_placeId_fkey",
+    "label": "Add foreign key \"personalCollectionMember_placeId_fkey\" on \"personalCollectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "personalCollectionMember_placeId_fkey",
+        "table": "personalCollectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"personalCollectionMember_placeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "personalCollectionMember_placeId_fkey",
+          "public",
+          "\"public\".\"personalCollectionMember\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"personalCollectionMember_placeId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"personalCollectionMember\"\nADD CONSTRAINT \"personalCollectionMember_placeId_fkey\"\nFOREIGN KEY (\"placeId\")\nREFERENCES \"public\".\"place\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"personalCollectionMember_placeId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "personalCollectionMember_placeId_fkey",
+          "public",
+          "\"public\".\"personalCollectionMember\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.personalCollection",
+    "label": "Enable row-level security on \"personalCollection\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "personalCollection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"personalCollection\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "personalCollection"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"personalCollection\"",
+        "sql": "ALTER TABLE \"public\".\"personalCollection\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"personalCollection\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "personalCollection"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.personalCollectionMember",
+    "label": "Enable row-level security on \"personalCollectionMember\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "personalCollectionMember"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"personalCollectionMember\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "personalCollectionMember"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"personalCollectionMember\"",
+        "sql": "ALTER TABLE \"public\".\"personalCollectionMember\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"personalCollectionMember\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "personalCollectionMember"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "protect_personal_collections",
+    "label": "Revoke direct client access to personal collections",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "personalCollection"
+      }
+    },
+    "precheck": [],
+    "postcheck": [],
+    "execute": [
+      {
+        "description": "Revoke direct client access to collections and members",
+        "params": [],
+        "sql": "REVOKE ALL ON public.\"personalCollection\", public.\"personalCollectionMember\" FROM PUBLIC, anon, authenticated"
+      }
+    ]
+  }
+]

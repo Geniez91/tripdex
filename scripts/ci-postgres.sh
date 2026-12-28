@@ -87,6 +87,9 @@ run_suite() {
 "$prisma" db verify
 npm run build
 run_suite test/trip-projects.integration.mjs
+if [[ $POSTGRES_CAMPAIGN == full ]]; then
+  run_suite test/personal-collections.integration.mjs
+fi
 
 if [[ $base_hash != "$head_hash" ]]; then
   sql tripdex_td4_ephemeral 'CREATE DATABASE tripdex_ci_upgrade'

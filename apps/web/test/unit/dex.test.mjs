@@ -69,6 +69,7 @@ function mount(collections, status = "success") {
   }
   app.component("VIcon", { render: () => Vue.h("i") });
   app.component("TripdexPreferenceActions", { render: () => Vue.h("preference-action") });
+  app.component("TripdexPersonalCollections", { render: () => null });
   const root = node("root");
   app.mount(root);
   const find = (tag, el = root) => el.children.flatMap(child => [

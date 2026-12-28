@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./browser-api-fixtures";
 import { communityCountries as countries } from "./community-fixtures";
 import type { ITripProject } from "../app/types/interfaces/trip-projects";
+import type { IPersonalCollectionDetail } from "../app/types/interfaces/personal-collections";
 
 // Isolated browser fixtures, never persisted in TripDex or sent to a live API.
 const profile = {
@@ -59,6 +60,78 @@ async function setup(page: Page, sessionDurationSeconds = 3600) {
 }
 
 for (const width of [1440, 390]) {
+  test(`Dex manages a private personal collection at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    await page.route(url => url.pathname === "/test-api/me/dex", route =>
+      route.fulfill({ json: { collections: [] } }));
+    const path = "/test-api/me/dex/personal-collections";
+    const place = { placeId: "park", name: "Parc de Dublin", country: "Irlande", countryIso2: "IE", city: null, visited: false };
+    let collection: IPersonalCollectionDetail | null = null;
+    await page.route(url => url.pathname === path || url.pathname.startsWith(path + "/"), async route => {
+      const { pathname } = new URL(route.request().url());
+      const method = route.request().method();
+      if (pathname === path && method === "GET") {
+        return route.fulfill({ json: { collections: collection ? [collection] : [], nextOffset: null } });
+      }
+      if (pathname === path && method === "POST") {
+        const { name } = route.request().postDataJSON();
+        collection = { id: "personal", name, visitedCount: 0, totalCount: 0, completed: false, members: [] };
+        return route.fulfill({ status: 201, json: collection });
+      }
+      if (pathname === path + "/places" && method === "GET") {
+        return route.fulfill({ json: { places: [place] } });
+      }
+      if (pathname === path + "/personal" && collection) {
+        if (method === "GET") return route.fulfill({ json: collection });
+        if (method === "PATCH") {
+          collection.name = route.request().postDataJSON().name;
+          return route.fulfill({ json: collection });
+        }
+        if (method === "DELETE") {
+          collection = null;
+          return route.fulfill({ status: 204 });
+        }
+      }
+      if (pathname === path + "/personal/places/park" && collection && ["PUT", "DELETE"].includes(method)) {
+        collection.members = method === "PUT" ? [place] : [];
+        collection.totalCount = collection.members.length;
+        return route.fulfill({ status: 204 });
+      }
+      return route.fallback();
+    });
+
+    await page.goto("/map/dex");
+    const collections = page.getByRole("region", { name: "Mes collections" });
+    await expect(collections.getByText("Vous n’avez pas encore de collection personnelle.")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("personal-collections-empty.png"), fullPage: true });
+
+    await collections.getByRole("button", { name: "Nouvelle collection" }).click();
+    await page.getByLabel("Nom de la collection").fill("Parcs à découvrir");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(collections.getByRole("heading", { name: "Parcs à découvrir" })).toBeVisible();
+    await collections.getByLabel("Nom du lieu").fill("Dublin");
+    await collections.getByRole("button", { name: "Rechercher" }).click();
+    await collections.getByRole("button", { name: "Ajouter Parc de Dublin" }).click();
+    await expect(collections.getByRole("list", { name: "Lieux de la collection" }).getByText("Non visité")).toBeVisible();
+    await expect(collections.getByRole("button", { name: /Parcs à découvrir.*0 \/ 1/ })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: info.outputPath("personal-collections-filled.png"), fullPage: true });
+
+    await collections.getByRole("button", { name: "Renommer" }).click();
+    await page.getByLabel("Nom de la collection").fill("Parcs irlandais");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(collections.getByRole("heading", { name: "Parcs irlandais" })).toBeVisible();
+    await collections.getByRole("button", { name: "Retirer Parc de Dublin" }).click();
+    await expect(collections.getByText("Aucun lieu dans cette collection.")).toBeVisible();
+    await collections.getByRole("button", { name: "Supprimer la collection" }).click();
+    const confirmation = page.getByRole("dialog").getByRole("button", { name: "Supprimer", exact: true });
+    await expect(confirmation).toBeVisible();
+    await page.screenshot({ path: info.outputPath("personal-collections-delete.png"), animations: "disabled" });
+    await confirmation.click();
+    await expect(collections.getByText("Vous n’avez pas encore de collection personnelle.")).toBeVisible();
+  });
+
   test(`trip visibility can be previewed, saved and reloaded at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await setup(page, 3 * 24 * 60 * 60);

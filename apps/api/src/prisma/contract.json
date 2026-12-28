@@ -28,6 +28,14 @@
       "model": "Country",
       "namespace": "public"
     },
+    "personalCollection": {
+      "model": "PersonalCollection",
+      "namespace": "public"
+    },
+    "personalCollectionMember": {
+      "model": "PersonalCollectionMember",
+      "namespace": "public"
+    },
     "photoContest": {
       "model": "PhotoContest",
       "namespace": "public"
@@ -764,6 +772,150 @@
               "table": "country"
             }
           },
+          "PersonalCollection": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "members": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "collectionId"
+                  ]
+                },
+                "to": {
+                  "model": "PersonalCollectionMember",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "personalCollection"
+            }
+          },
+          "PersonalCollectionMember": {
+            "fields": {
+              "collectionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "placeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "collection": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "collectionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PersonalCollection",
+                  "namespace": "public"
+                }
+              },
+              "place": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "placeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "collectionId": {
+                  "column": "collectionId"
+                },
+                "placeId": {
+                  "column": "placeId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "personalCollectionMember"
+            }
+          },
           "PhotoContest": {
             "fields": {
               "countryId": {
@@ -1222,6 +1374,21 @@
                 },
                 "to": {
                   "model": "Country",
+                  "namespace": "public"
+                }
+              },
+              "personalCollectionMemberships": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "placeId"
+                  ]
+                },
+                "to": {
+                  "model": "PersonalCollectionMember",
                   "namespace": "public"
                 }
               },
@@ -2199,6 +2366,21 @@
                   "namespace": "public"
                 }
               },
+              "personalCollections": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "PersonalCollection",
+                  "namespace": "public"
+                }
+              },
               "placePreferences": {
                 "cardinality": "1:N",
                 "on": {
@@ -2623,6 +2805,16 @@
               "kind": "rls",
               "namespaceId": "public",
               "tableName": "collectionMilestone"
+            },
+            "personalCollection": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "personalCollection"
+            },
+            "personalCollectionMember": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "personalCollectionMember"
             },
             "photoContestSubmission": {
               "kind": "rls",
@@ -3125,6 +3317,154 @@
                   ]
                 }
               ]
+            },
+            "personalCollection": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "personalCollection"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId",
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "personalCollection_userId_createdAt_id_idx_786b3fe4",
+                  "prefix": "personalCollection_userId_createdAt_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "personalCollection_userId_idx_a489d58a",
+                  "prefix": "personalCollection_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "personalCollectionMember": {
+              "columns": {
+                "collectionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "placeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "collectionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "personalCollectionMember"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "personalCollection"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "placeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "personalCollectionMember"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "collectionId"
+                  ],
+                  "name": "personalCollectionMember_collectionId_idx_b344fc1a",
+                  "prefix": "personalCollectionMember_collectionId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "placeId"
+                  ],
+                  "name": "personalCollectionMember_placeId_idx_918e92e1",
+                  "prefix": "personalCollectionMember_placeId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "collectionId",
+                  "placeId"
+                ]
+              },
+              "uniques": []
             },
             "photoContest": {
               "checks": [
@@ -4893,10 +5233,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "06ee514e7095b417c0eba03cfb94e5d61772f328cc84b6b03d27117db7fe61f2"
+    "storageHash": "7bcae93e2fadd1b1a49b4162a9f9bd398cc45a041747c28519e97b0e8135ab83"
   },
   "execution": {
-    "executionHash": "60b49f7a3e017aaf167555b57edd92c37beaebbe7a4225c429e7a1736ba507b7",
+    "executionHash": "c7f6ea2ac0920fc2c35f227269f93aa9124fea4b9badea4b4761f6378c39217f",
     "mutations": {
       "defaults": [
         {
@@ -4960,6 +5300,17 @@
             "column": "updatedAt",
             "namespace": "public",
             "table": "country"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "personalCollection"
           }
         },
         {

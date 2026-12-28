@@ -123,6 +123,7 @@ function markPhotoFailed(placeId: string): void {
       </article>
     </template>
     <p v-else>Aucune collection disponible.</p>
+    <TripdexPersonalCollections v-if="owner" :key="scope.version" />
   </section>
 </template>
 
