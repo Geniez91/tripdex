@@ -63,6 +63,13 @@ for (const width of [1440, 390]) {
   test(`Dex manages a private personal collection at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await setup(page);
+    const collectionHydrationWarnings: string[] = [];
+    page.on("console", message => {
+      const text = message.text();
+      if (text.includes("Hydration") && text.includes("TripdexPersonalCollections")) {
+        collectionHydrationWarnings.push(text);
+      }
+    });
     await page.route(url => url.pathname === "/test-api/me/dex", route =>
       route.fulfill({ json: { collections: [] } }));
     const path = "/test-api/me/dex/personal-collections";
@@ -104,6 +111,7 @@ for (const width of [1440, 390]) {
     await page.goto("/map/dex");
     const collections = page.getByRole("region", { name: "Mes collections" });
     await expect(collections.getByText("Vous n’avez pas encore de collection personnelle.")).toBeVisible();
+    expect(collectionHydrationWarnings).toEqual([]);
     await page.screenshot({ path: info.outputPath("personal-collections-empty.png"), fullPage: true });
 
     await collections.getByRole("button", { name: "Nouvelle collection" }).click();
@@ -541,7 +549,8 @@ for (const width of [1440, 390]) {
       continents: [], revisits: [], timeline: { countries: [], travelDays: [], yearlyVisits: [] },
     } }));
     const requests: string[] = [];
-    await page.route("**/test-api/me/dex**", route => {
+    await page.route(url => url.pathname === "/test-api/me/dex"
+      || url.pathname === "/test-api/me/dex/photos", route => {
       const pathname = new URL(route.request().url()).pathname;
       requests.push(pathname);
       const collection = (slug: string, name: string, park: string, visited: boolean) => ({
@@ -593,7 +602,10 @@ for (const width of [1440, 390]) {
     await page.keyboard.press("Enter");
     await expect(dex).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Universal Studios Florida" })).toBeVisible();
-    await page.getByRole("button", { name: /Disney Parks/ }).click();
+    const officialCollections = page.getByRole("region", { name: "Collections", exact: true });
+    const personalCollections = page.getByRole("region", { name: "Mes collections", exact: true });
+    await expect(personalCollections.getByText("Vous n’avez pas encore de collection personnelle.")).toBeVisible();
+    await officialCollections.getByRole("button", { name: /Disney Parks/ }).click();
     await expect(page.getByRole("heading", { name: "Magic Kingdom" })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("dex.png") });
 
