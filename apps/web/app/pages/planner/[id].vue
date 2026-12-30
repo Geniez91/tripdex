@@ -13,6 +13,7 @@ definePageMeta({ key: (route) => route.path });
 const route = useRoute();
 const id = String(route.params.id);
 const isNew = id === "new";
+const showSettings = computed(() => isNew || route.query.view === "settings");
 const api = useTripdexApi();
 const { scope } = usePrivateSession();
 const config = useRuntimeConfig();
@@ -109,7 +110,7 @@ async function remove() {
 <template>
   <section class="py-8" aria-labelledby="project-title">
     <VBtn to="/planner" variant="text" prepend-icon="mdi-arrow-left">Mes projets</VBtn>
-    <h1 id="project-title" class="mb-6">{{ isNew ? "Nouveau projet" : "Détail du projet" }}</h1>
+    <h1 id="project-title" class="mb-6">{{ isNew ? "Nouveau projet" : showSettings ? "Paramètres du projet" : project?.title ?? "Planificateur" }}</h1>
 
     <div v-if="loadError" role="alert">
       {{ statusCodeFrom(loadError) === 404 ? "Projet introuvable." : "Impossible de charger le projet." }}
@@ -117,6 +118,10 @@ async function remove() {
     </div>
     <p v-else-if="!isNew && !project" role="status">Chargement du projet…</p>
 
+    <div v-else-if="!showSettings && project">
+      <VBtn :to="{ query: { view: 'settings' } }" variant="text" prepend-icon="mdi-cog" class="mb-4">Paramètres du projet</VBtn>
+      <TripdexTripPlanner :key="scope.version" :project="project" />
+    </div>
     <VRow v-else>
       <VCol cols="12" md="8" lg="7">
         <VCard variant="outlined" class="pa-4 pa-sm-6">
@@ -152,6 +157,7 @@ async function remove() {
             <p v-if="formError" role="alert" class="text-error mb-4">{{ formError }}</p>
             <p v-if="saved" role="status" class="mb-4">Projet enregistré.</p>
             <div class="d-flex flex-wrap ga-3">
+              <VBtn v-if="!isNew" :to="`/planner/${id}`" variant="text">Retour au planificateur</VBtn>
               <VBtn type="submit" color="primary" :loading="busy && !confirmDelete">Enregistrer le projet</VBtn>
               <VBtn
                 v-if="!isNew"

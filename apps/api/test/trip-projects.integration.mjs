@@ -82,6 +82,28 @@ test('requires a session and scopes every project route to its owner including f
   await asOwner(http.get(detail)).expect(200, project).expect('Cache-Control', 'private, no-store');
 });
 
+test('keeps planner activities private, movable and separate from visits for undated projects', async () => {
+  const { body: project } = await asOwner(http.post(route)).send({ title: 'Undated itinerary' }).expect(201);
+  const path = route + '/' + project.id + '/activities';
+  const place = await db.orm.public.Place.create({
+    name: 'Planning only', countryId: countryIds[0], latitude: 0, longitude: 0,
+  });
+  const input = { title: 'Museum', day: 1, position: 0, timeZone: 'Europe/Paris', placeId: place.id };
+  const { body: [activity] } = await asOwner(http.post(path)).send(input).expect(201);
+
+  await http.get(path).expect(401);
+  await asOther(http.get(path)).expect(404);
+  await asOther(http.post(path)).send(input).expect(404);
+  await asOther(http.patch(path + '/' + activity.id)).send(input).expect(404);
+  await asOther(http.delete(path + '/' + activity.id)).expect(404);
+  await asOwner(http.post(path)).send({ ...input, startTime: '15:00', endTime: '14:00' }).expect(400);
+  await asOwner(http.patch(path + '/' + activity.id)).send({ ...input, day: 2 }).expect(200);
+  await asOwner(http.get(path)).expect(200, [{ ...activity, day: 2 }]);
+  assert.equal(activity.startTime, null);
+  assert.deepEqual(await db.orm.public.TripPlace.where({ placeId: place.id }).all(), []);
+  await asOwner(http.delete(path + '/' + activity.id)).expect(200, []);
+});
+
 test('persists independent optional countries, free label and dates, then cascades project links on deletion', async () => {
   const { body: project } = await asOwner(http.post(route)).send({ title: 'A project' })
     .expect(201).expect('Cache-Control', 'private, no-store');
@@ -152,7 +174,7 @@ test('project tables enforce RLS and deny privileges granted to anonymous and au
       has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE') AS "anonymous",
       has_table_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, DELETE') AS "authenticated"
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'public' AND c.relname IN ('tripProject', 'tripProjectCountry')
+    WHERE n.nspname = 'public' AND c.relname IN ('tripProject', 'tripProjectActivity', 'tripProjectCountry')
     ORDER BY c.relname
   `.returnsRow({
     name: 'pg/text@1', rls: 'pg/bool@1', anonymous: 'pg/bool@1', authenticated: 'pg/bool@1',
@@ -161,6 +183,7 @@ test('project tables enforce RLS and deny privileges granted to anonymous and au
   for await (const row of db.runtime().query(query)) rows.push(row);
   assert.deepEqual(rows, [
     { name: 'tripProject', rls: true, anonymous: false, authenticated: false },
+    { name: 'tripProjectActivity', rls: true, anonymous: false, authenticated: false },
     { name: 'tripProjectCountry', rls: true, anonymous: false, authenticated: false },
   ]);
 });
