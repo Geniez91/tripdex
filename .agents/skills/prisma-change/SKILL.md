@@ -56,7 +56,7 @@ Ne jamais assimiler le travail courant sur une fonctionnalité utilisant une bas
 4. Pour cette seule synchronisation temporaire, appliquer la mise à jour locale revue avec `npx prisma db update`. Utiliser `npx prisma db update -y` uniquement après revue de l’impact et si une confirmation non interactive convient.
 5. Pour un changement structurel destiné à être commité et déployé dans plusieurs environnements, produire et revoir une migration versionnée dans `migrations/app` avec le workflow Prisma 8 installé, même en développement local. Un `db update` sans historique ne peut pas livrer cette migration. Ne jamais l’utiliser sur une base partagée ou assimilable à la production.
 6. Utiliser `npx prisma db verify` pour une vérification explicite ou un diagnostic de dérive. Un `db update` réussi vérifie déjà le schéma. Éviter de relancer mécaniquement la vérification.
-7. Si le comportement applicatif change, invoquer `targeted-validation` pour les tests ciblés pertinents.
+7. Ajouter les preuves de migration et les tests comportementaux pertinents à la campagne finale. Conserver les inspections et aperçus requis avant toute opération sur la base ; ne pas reporter ces protections après l’application.
 
 ## Conditions d’arrêt de sécurité
 
@@ -68,18 +68,4 @@ Ne jamais assimiler le travail courant sur une fonctionnalité utilisant une bas
 
 ## Rapport
 
-Retourner une synthèse factuelle concise :
-
-```text
-Changement Prisma
-
-- Classement de la tâche : <A-F / description>
-- Régénération du contrat : DONE / N/A
-- Initialisation de la base : DONE / N/A
-- Mise à jour de la base : DONE / N/A
-- Vérification de la base : PASS / N/A
-- Artefacts générés inspectés : PASS / N/A
-- Validation ciblée : PASS / N/A
-- Impact destructif inattendu : NONE / <résumé>
-- Verdict : PASS / BLOCKED
-```
+Inclure dans la synthèse de livraison uniquement les opérations effectuées, la cible et la révision vérifiées, les résultats et les risques ou contrôles restants.

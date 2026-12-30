@@ -10,10 +10,12 @@ Le [workflow CI](../.github/workflows/ci.yml) s’exécute sur les PR vers `deve
 
 Les deux jobs installent le lockfile avec `npm ci`. Le cache npm conserve les téléchargements, pas les installations du projet. Une nouvelle exécution annule la précédente pour la même PR. Le workflow n’utilise aucun secret applicatif ni identifiant de production et le jeton du dépôt est en lecture seule.
 
-## Lire et transmettre les preuves
+## Validation de livraison et preuves
+
+Après intégration du lot complet, réunir les contrôles locaux utiles et les résultats GitHub Actions dans une seule campagne de validation. Laisser la CI exécuter son socle et ses campagnes sans les reproduire systématiquement en local ; après correction, limiter les rejeux locaux aux entrées affectées. Le verdict CI reste nécessaire sur la révision à fusionner, avec approbation humaine du merge.
 
 1. Relever la PR, le lien du run et sa tentative, les SHA de base, de tête et testé, puis le résultat et le périmètre de chaque job requis. Le résumé du Verdict indique les SHA testés et les campagnes sélectionnées. Un job explicitement hors périmètre n’est pas un test réussi.
-2. Utiliser le résumé du job ou le rapport expurgé avant ses logs. Si un résultat manque ou échoue, transmettre seulement le job et l’étape concernés, leur diagnostic, la limite de la preuve et l’action restante. Codex consolide une fois ; le Developer corrige le delta, QA en vérifie indépendamment la couverture, et le Project Manager reprend la synthèse pour Jira.
+2. Utiliser le résumé du job ou le rapport expurgé avant ses logs. Si un résultat manque ou échoue, transmettre seulement le job et l’étape concernés, leur diagnostic, la limite de la preuve et l’action restante. L’agent principal consolide une fois, corrige les anomalies et transmet uniquement la synthèse finale au Project Manager si un suivi Jira est demandé.
 3. Un résultat du bon SHA peut servir de preuve CI si le contrôle couvre le risque et a réussi. Si une ancienne preuve couvre des entrées inchangées, indiquer lesquelles et la réutiliser seulement pour éviter un rejeu local. Une modification de contrat, du lockfile, de la configuration, des fixtures ou de l’environnement peut invalider cette preuve ; ne jamais déduire qu’un ancien run satisfait un contrôle requis au nouveau SHA.
 
 ## Mesures observées

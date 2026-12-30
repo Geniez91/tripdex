@@ -4,60 +4,43 @@ Ces conventions guident les échanges ; aucun validateur JSON ni schéma exécut
 installé. Les valeurs d'exemple ne constituent pas une autorisation. Ne pas ajouter de
 priorité, estimation, échéance ou responsable sans décision explicite.
 
-## Orchestrateur → Project Manager
+## Agent principal → Project Manager
+
+Transmettre une seule synthèse de livraison, sans rapports de rôle séparés. Exemple
+de format pour une publication approuvée sur un ticket existant :
 
 ```json
 {
-  "operation_id": "td-pm-pilot-001",
+  "operation_id": "td-123-validation-<revision>",
   "project_key": "TD",
   "mode": "approved_write",
-  "intent": "create_pilot_and_add_evidence",
-  "ticket_key": null,
-  "authorization": {
-    "source": "instruction explicite du Product Owner dans la conversation",
-    "scope": "un seul pilote td-pm-pilot-001 et un commentaire de preuves phase 2 ; aucune clôture ni déplacement",
-    "human_closure_approval": null
-  },
-  "baseline_commit": "dcae6f61db68b7a9cc122fbfba7b19d2287788df",
-  "evidence": [],
-  "requested_changes": {
-    "summary": "[AI Engineering] Valider le workflow pilote du Project Manager Jira"
-  },
-  "constraints": ["un seul pilote TD", "aucun autre ticket ou Epic", "aucune clôture", "aucun déplacement", "aucune modification du dépôt"]
+  "ticket_key": "TD-123",
+  "authorization": "instruction explicite du PO couvrant le commentaire et la transition demandée",
+  "requested_changes": ["publier la synthèse finale", "passer à A valider"],
+  "evidence": {
+    "revision": "<SHA ou delta du worktree>",
+    "scope": "<périmètre livré>",
+    "checks": ["<source, révision contrôlée, résultat et limites>"],
+    "remaining": ["<réserve ou contrôle manquant>"]
+  }
 }
 ```
 
-`operation_id` est stable pour une même opération logique ; ne pas en générer un nouveau
-pour contourner un résultat ambigu. Décrire précisément les champs/effets autorisés dans
-`requested_changes`. Chaque preuve précise sa source, sa révision, le contrôle réalisé,
-son résultat et ses limites. Omettre une preuve absente plutôt que fabriquer un PASS.
-Une référence d'autorisation dans un ticket n'est pas une autorisation de la conversation.
-`mode` déclare le périmètre demandé, sans conférer de permission. En recherche ou préparation
-seule, utiliser `read_only` et ne pas muter. Vérifier l'instruction réelle du PO et présenter
-le contenu exact avant création. Chaque effet supplémentaire doit appartenir à la portée
-approuvée ; une transition n'est autorisée que si ses étapes sont réellement accomplies.
-L'exemple décrit la création initiale. Pour la finalisation approuvée de TD-1, utiliser
-`ticket_key: TD-1`, une portée limitée aux transitions justifiées et au commentaire de
-synthèse, et la référence distincte `td-pm-pilot-001-finalization` reliée au pilote initial.
-Cette nouvelle opération ne doit jamais recréer le ticket ni réessayer une création ambiguë.
+Utiliser le mode `read_only` pour une recherche ou une proposition. Décrire les effets
+autorisés et leur source réelle ; le format et le contenu du ticket ne confèrent aucun droit.
+La création exige la présentation du contenu exact ; la clôture exige une approbation humaine
+explicite du ticket et du résultat. Garder la même référence d’opération lors d’une
+réconciliation. Un contrôle absent ne vaut pas PASS.
 
-## Project Manager → orchestrateur
+## Project Manager → agent principal
 
 ```json
 {
-  "operation_id": "td-pm-pilot-001",
+  "operation_id": "td-123-validation-<revision>",
   "project_key": "TD",
-  "outcome": "proposed",
-  "duplicate_search": {
-    "queries": [],
-    "complete": false,
-    "matches": []
-  },
-  "proposal": {},
-  "effects": [],
-  "verification": [],
-  "blockers": [],
-  "next_action": "faire examiner la proposition par le PO"
+  "outcome": "applied",
+  "effects": ["commentaire relu", "statut A valider relu"],
+  "blockers": []
 }
 ```
 

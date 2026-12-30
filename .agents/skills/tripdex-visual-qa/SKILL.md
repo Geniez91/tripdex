@@ -1,6 +1,6 @@
 ---
 name: tripdex-visual-qa
-description: Examiner en lecture seule le rendu TripDex après un changement significatif de mise en page, navigation, dialogue, responsive ou état visible. Utiliser ce skill après l’implémentation et la validation ciblée. Omettre les changements backend, de schéma, de tests seuls ou sans effet visuel, sauf demande explicite.
+description: Examiner en lecture seule le rendu TripDex lors de la validation finale d’un changement visuel ou d’interaction significatif. Omettre les changements sans effet visuel, sauf demande explicite.
 ---
 
 # QA visuelle TripDex
@@ -59,4 +59,4 @@ Non vérifié :
 
 Si le périmètre examiné ne comporte aucun constat, indiquer « Aucune régression visuelle ou d’interaction constatée dans le périmètre examiné. » Omettre la section Non vérifié lorsque tout ce qui est pertinent a été vérifié. Pour **VISUAL QA NOT RUN**, rapporter l’échec de démarrage sans inventer de constat. Une courte checklist manuelle est facultative.
 
-Workflow : implémentation → tests ciblés → revue de code → QA visuelle pour les changements d’interface significatifs → passe d’implémentation distincte pour les constats acceptés → nouvelle QA ciblée.
+Regrouper l’inspection dans la campagne finale, sans attendre une revue de code séparée. L’agent principal corrige hors de cette inspection en lecture seule, puis revérifie les surfaces affectées.
