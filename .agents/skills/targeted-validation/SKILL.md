@@ -5,7 +5,7 @@ description: Sélectionner et exécuter le plus petit ensemble de tests TripDex 
 
 # Validation ciblée
 
-Valider le comportement modifié à la couche de test la moins coûteuse qui permette de le prouver. Ne pas sélectionner les tests uniquement d’après la similitude des noms de fichiers.
+Préparer la couverture pendant l’implémentation, puis valider le lot intégré dans la campagne finale d’[AGENTS.md](../../../AGENTS.md). En cours de développement, ne lancer qu’un contrôle rapide utile pour poursuivre. Choisir la couche de test la moins coûteuse qui prouve chaque comportement, sans sacrifier les frontières distinctes qu’il faut vérifier.
 
 ## Réutiliser la CI
 
@@ -60,18 +60,4 @@ Ne pas créer de tests uniquement pour augmenter les métriques de couverture. C
 
 ## Rapport
 
-Retourner une courte synthèse factuelle :
-
-```text
-Validation ciblée
-
-- Comportement modifié : <résumé>
-- Unitaire : PASS / N/A
-- Intégration : PASS / N/A
-- HTTP/E2E : PASS / N/A
-- Navigateur : PASS / N/A
-- Échecs pertinents : NONE / <résumé>
-- Verdict : PASS / BLOCKED
-```
-
-Inclure les décomptes uniquement si le runner les fournit de manière fiable.
+Dans la synthèse de livraison, noter la révision, les contrôles pertinents, leurs résultats et limites, et tout échec ou preuve manquante. Inclure les décomptes uniquement si le runner les fournit de manière fiable.

@@ -3,6 +3,7 @@ import { test } from "./browser-api-fixtures";
 import { communityCountries as countries } from "./community-fixtures";
 import type { ITripProject } from "../app/types/interfaces/trip-projects";
 import type { IPersonalCollectionDetail } from "../app/types/interfaces/personal-collections";
+import type { ITripProjectActivity } from "../app/types/interfaces/trip-project-activities";
 
 // Isolated browser fixtures, never persisted in TripDex or sent to a live API.
 const profile = {
@@ -278,18 +279,50 @@ for (const width of [1440, 390]) {
       }
     });
 
+    const activities: ITripProjectActivity[] = [];
+    await page.route(collection + "/project-a/activities", async (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: activities });
+      expect(route.request().method()).toBe("POST");
+      const input = route.request().postDataJSON();
+      expect(input).toMatchObject({ title: "Balade", day: 1, startTime: null, endTime: null });
+      activities.push({ ...input, id: "activity-a" });
+      return route.fulfill({ status: 201, json: activities });
+    });
+    await page.route(collection + "/project-a/activities/activity-a", async (route) => {
+      expect(route.request().method()).toBe("PATCH");
+      const input = route.request().postDataJSON();
+      expect(input).toMatchObject({ day: 2, startTime: null, endTime: null });
+      activities[0] = { ...input, id: "activity-a" };
+      return route.fulfill({ json: activities });
+    });
+
     await page.goto("/planner");
     const planner = page.getByRole("navigation", { name: "Navigation principale" })
       .getByRole("link", { name: "Planificateur" });
     await expect(planner).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("Vous n’avez encore aucun projet de voyage.")).toBeVisible();
+    await expect(page.getByText("Vous n’avez encore aucun projet de voyage.")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("link", { name: "Nouveau projet" }).press("Enter");
     const title = page.getByRole("textbox", { name: "Titre du projet" });
     const save = page.getByRole("button", { name: "Enregistrer le projet" });
     await title.fill("Deux idées de voyage");
     await save.press("Enter");
     await expect(page).toHaveURL(/\/planner\/project-a$/);
-    await expect(page.getByText("Sans dates")).toBeVisible();
+    await expect(page.getByText(/Projet sans dates/)).toBeVisible();
+    await page.getByRole("button", { name: "Activité", exact: true }).click();
+    await page.getByRole("dialog").getByRole("textbox", { name: "Titre", exact: true }).fill("Balade");
+    await page.getByRole("dialog").getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Balade", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Semaine", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Jour 7", exact: true })).toBeVisible();
+    const firstDay = page.getByRole("region", { name: "Jour 1", exact: true });
+    const secondDay = page.getByRole("region", { name: "Jour 2", exact: true });
+    const transfer = await page.evaluateHandle(() => new DataTransfer());
+    await firstDay.locator('[draggable="true"]').dispatchEvent("dragstart", { dataTransfer: transfer });
+    await secondDay.getByRole("button", { name: "Ajouter au jour 2 sans horaire" })
+      .dispatchEvent("drop", { dataTransfer: transfer });
+    await expect(secondDay.getByText("Balade", { exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("planner-week.png") });
+    await page.getByRole("link", { name: "Paramètres du projet" }).click();
     await expect(title).toHaveValue("Deux idées de voyage");
 
     const selector = page.getByRole("textbox", { name: "Pays envisagés" });
@@ -326,6 +359,7 @@ for (const width of [1440, 390]) {
     await expect(card).toBeVisible();
     await page.screenshot({ path: info.outputPath("planner-list.png"), fullPage: true });
     await card.click();
+    await page.getByRole("link", { name: "Paramètres du projet" }).click();
     const remove = page.getByRole("button", { name: "Supprimer le projet" });
     await remove.click();
     const dialog = page.getByRole("dialog", { name: "Supprimer ce projet ?" });

@@ -25,3 +25,17 @@ En modification, un champ omis conserve sa valeur. `null` efface un libellé ou 
 `TripProject` porte l’intention. `TripProjectCountry` associe des pays canoniques au projet. L’ajout, la modification et la suppression d’un projet ne produisent aucun `Trip`, `TripCountry`, `TripCity` ou `TripPlace`. Le passage d’une date prévue n’a aucun effet sur le carnet, le Dex, la progression, les succès ou les projections sociales.
 
 [Décisions produit](product-decisions.md#orientation-de-la-navigation) · [Contrat Prisma](../apps/api/src/prisma/contract.prisma)
+## Planificateur (TD-30 / PLAN-02)
+
+Le projet ouvre le planning ; ses paramètres restent accessibles depuis la page.
+Les activités privées sont gérées sous `/me/trip-projects/:projectId/activities`
+(GET, POST, PATCH ou DELETE sur une activité pour les deux dernières opérations).
+Les mutations renvoient la liste ordonnée ; une ressource hors du périmètre du
+propriétaire reçoit 404. Une activité ne crée jamais de fait de visite.
+
+Le jour est un indice à partir de 1, indépendant des dates du projet. Les heures
+locales sont facultatives et associées à un fuseau IANA par activité. Un horaire
+sans fin exporte un événement ponctuel ; sans horaire, un événement journée entière.
+Sans date de début, les vues restent disponibles, mais les exports attendent une
+date réelle. Le lien Google Agenda prépare un événement individuel ; l’ICS
+contient le planning complet et n’établit aucune synchronisation.

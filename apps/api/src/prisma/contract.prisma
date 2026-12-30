@@ -83,6 +83,7 @@ model Place {
   tripPlaces       TripPlace[]
   collectionMemberships CollectionMember[]
   personalCollectionMemberships PersonalCollectionMember[]
+  plannedActivities TripProjectActivity[]
   userPreferences UserPlacePreference[]
 
   createdAt TimestamptzString @default(now())
@@ -156,11 +157,32 @@ model TripProject {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   countries TripProjectCountry[]
+  activities TripProjectActivity[]
 
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
 
   @@index([userId, updatedAt, id])
+  @@rls
+}
+
+model TripProjectActivity {
+  id String @id @default(uuid())
+  projectId String
+  placeId String?
+  title String
+  description String
+  location String
+  imageUrl String?
+  day Int
+  position Int
+  startTime String?
+  endTime String?
+  timeZone String
+  project TripProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  place Place? @relation(fields: [placeId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, day, position])
   @@rls
 }
 

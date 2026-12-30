@@ -80,6 +80,10 @@
       "model": "TripProject",
       "namespace": "public"
     },
+    "tripProjectActivity": {
+      "model": "TripProjectActivity",
+      "namespace": "public"
+    },
     "tripProjectCountry": {
       "model": "TripProjectCountry",
       "namespace": "public"
@@ -1392,6 +1396,21 @@
                   "namespace": "public"
                 }
               },
+              "plannedActivities": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "placeId"
+                  ]
+                },
+                "to": {
+                  "model": "TripProjectActivity",
+                  "namespace": "public"
+                }
+              },
               "providerMappings": {
                 "cardinality": "1:N",
                 "on": {
@@ -2102,6 +2121,21 @@
               }
             },
             "relations": {
+              "activities": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "projectId"
+                  ]
+                },
+                "to": {
+                  "model": "TripProjectActivity",
+                  "namespace": "public"
+                }
+              },
               "countries": {
                 "cardinality": "1:N",
                 "on": {
@@ -2162,6 +2196,168 @@
               },
               "namespaceId": "public",
               "table": "tripProject"
+            }
+          },
+          "TripProjectActivity": {
+            "fields": {
+              "day": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "description": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "endTime": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "imageUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "location": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "placeId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "projectId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "startTime": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "timeZone": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "title": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "place": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "placeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Place",
+                  "namespace": "public"
+                }
+              },
+              "project": {
+                "cardinality": "N:1",
+                "on": {
+                  "localFields": [
+                    "projectId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "TripProject",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "day": {
+                  "column": "day"
+                },
+                "description": {
+                  "column": "description"
+                },
+                "endTime": {
+                  "column": "endTime"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "imageUrl": {
+                  "column": "imageUrl"
+                },
+                "location": {
+                  "column": "location"
+                },
+                "placeId": {
+                  "column": "placeId"
+                },
+                "position": {
+                  "column": "position"
+                },
+                "projectId": {
+                  "column": "projectId"
+                },
+                "startTime": {
+                  "column": "startTime"
+                },
+                "timeZone": {
+                  "column": "timeZone"
+                },
+                "title": {
+                  "column": "title"
+                }
+              },
+              "namespaceId": "public",
+              "table": "tripProjectActivity"
             }
           },
           "TripProjectCountry": {
@@ -2855,6 +3051,11 @@
               "kind": "rls",
               "namespaceId": "public",
               "tableName": "tripProject"
+            },
+            "tripProjectActivity": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "tripProjectActivity"
             },
             "tripProjectCountry": {
               "kind": "rls",
@@ -4644,6 +4845,140 @@
               },
               "uniques": []
             },
+            "tripProjectActivity": {
+              "columns": {
+                "day": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "description": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "endTime": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "imageUrl": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "location": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "placeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "projectId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "startTime": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "timeZone": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "title": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "projectId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tripProjectActivity"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tripProject"
+                  }
+                },
+                {
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": [
+                      "placeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tripProjectActivity"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "place"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "placeId"
+                  ],
+                  "name": "tripProjectActivity_placeId_idx_918e92e1",
+                  "prefix": "tripProjectActivity_placeId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "projectId",
+                    "day",
+                    "position"
+                  ],
+                  "name": "tripProjectActivity_projectId_day_position_idx_17c48427",
+                  "prefix": "tripProjectActivity_projectId_day_position_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "projectId"
+                  ],
+                  "name": "tripProjectActivity_projectId_idx_a96e4d92",
+                  "prefix": "tripProjectActivity_projectId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "tripProjectCountry": {
               "columns": {
                 "countryId": {
@@ -5233,10 +5568,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "7bcae93e2fadd1b1a49b4162a9f9bd398cc45a041747c28519e97b0e8135ab83"
+    "storageHash": "c3f65c5ba6e246eef49eea83293eac908491580f6c1e6a2f139572b4591fe0d5"
   },
   "execution": {
-    "executionHash": "c7f6ea2ac0920fc2c35f227269f93aa9124fea4b9badea4b4761f6378c39217f",
+    "executionHash": "e98293f8ee81fc81f71634a1e5f9acf243d6432031d3764d22f04bb2512a5277",
     "mutations": {
       "defaults": [
         {
@@ -5422,6 +5757,17 @@
             "column": "updatedAt",
             "namespace": "public",
             "table": "tripProject"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "tripProjectActivity"
           }
         },
         {

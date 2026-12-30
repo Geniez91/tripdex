@@ -5,7 +5,7 @@ description: Maintenir les contrats API TripDex, les descriptions Swagger/OpenAP
 
 # Documentation technique TripDex
 
-Suivre [AGENTS.md](../../../AGENTS.md). Partir du delta approuvé et repérer le document existant le plus pertinent. Examiner les sources qui établissent le contrat, puis mettre à jour uniquement la documentation touchée.
+Suivre [AGENTS.md](../../../AGENTS.md). Maintenir la documentation touchée dans le même lot, sans transmission systématique à un autre rôle. Partir du delta approuvé et des sources qui établissent le contrat.
 
 ## Documenter le contrat
 
@@ -16,5 +16,5 @@ Suivre [AGENTS.md](../../../AGENTS.md). Partir du delta approuvé et repérer le
 
 ## Vérification et transmission
 
-- Comparer le document et les exemples à l’implémentation et aux preuves ciblées existantes. Vérifier les chemins référencés, les liens, les statuts et les schémas. Exécuter un contrôle documentaire existant s’il est disponible et utile. Réutiliser les preuves pertinentes du Developer et du Reviewer.
-- Rapporter les chemins des documents, la révision source, les preuves du contrat, les contrôles et les écarts non résolus. Si les sources divergent sur un comportement significatif, signaler l’écart exact au Supervisor. Expliciter le comportement observé et la décision proposée.
+- Dans la campagne finale, comparer le document et ses exemples à l’implémentation et aux preuves existantes. Vérifier les chemins, liens, statuts et schémas sans rejouer les contrôles applicatifs pour la documentation seule.
+- Intégrer à la synthèse de livraison les documents modifiés et tout écart significatif non résolu, avec le comportement observé et l’arbitrage nécessaire.

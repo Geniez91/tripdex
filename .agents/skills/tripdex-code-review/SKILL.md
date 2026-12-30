@@ -5,14 +5,14 @@ description: Examiner un commit, une plage ou le worktree TripDex dans une tâch
 
 # Revue de code TripDex
 
-Mener la revue indépendamment de l’implémentation. Rapporter les constats pour décision du Product Owner. Ne pas corriger les constats, modifier les fichiers applicatifs, indexer de changements ni modifier la base. Préserver les modifications présentes dans le worktree.
+Effectuer cette revue indépendante sur le lot intégré, si demandée, requise ou justifiée par un risque concret. Ne pas la déclencher par sous-lot ni répéter une revue acquise sur des entrées inchangées. En lecture seule, ne pas corriger les constats, modifier les fichiers applicatifs, indexer de changements ni modifier la base.
 
 ## Méthode
 
 1. Choisir le mode de revue et consigner la baseline et la cible :
-   - **PRE-COMMIT** (par défaut pour les jalons). Confirmer la baseline explicite. Utiliser `git status --short`, `git diff --cached <baseline>` et `git diff` pour relever les changements indexés et non indexés. Examiner le résultat suivi combiné avec `git diff <baseline>`. Lister les fichiers non suivis avec `git ls-files --others --exclude-standard` et ouvrir les nouveaux fichiers eux-mêmes. HEAD peut encore correspondre à la baseline.
+   - **PRE-COMMIT** si le lot n’est pas commité. Examiner le diff depuis la baseline, l’index et les nouveaux fichiers non suivis. HEAD peut encore correspondre à la baseline.
    - **COMMIT REVIEW**. Examiner le commit demandé par rapport à son parent direct, ou la plage exacte demandée. L’isoler des changements ultérieurs et non commités.
-   - Identifier séparément les changements sans rapport. Si un contenu du périmètre n’a pas pu être examiné, déclarer la revue incomplète, préciser l’omission et suspendre l’acceptation du checkpoint.
+   - Identifier séparément les changements sans rapport. Si un contenu du périmètre n’a pas pu être examiné, déclarer la revue incomplète et préciser l’omission.
 2. Lire AGENTS.md et examiner le code et les tests modifiés dans la révision revue. Suivre si nécessaire les consommateurs, les autorisations, la persistance et les contrats publics ou privés. Lire le schéma et les contrats générés lorsque le diff en dépend.
 3. Vérifier les affirmations à partir des preuves transmises et du diff réel. Partir du verdict et des résumés CI ; vérifier la tentative et les SHA de tête, de base et testé, puis relier les jobs aux risques du delta. Consulter seulement les logs ou artefacts nécessaires. Ne pas rejouer une preuve adéquate ; une ancienne réussite ne valide pas un contrôle obligatoire du SHA courant. Utiliser un contrôle statique ou un test ciblé uniquement pour une question ouverte. Indiquer les limites dues aux mocks ou à une base de substitution.
 4. Classer les constats significatifs par sévérité. Consigner séparément les problèmes préexistants, sauf si le commit les introduit ou les aggrave. Indiquer explicitement l’absence de constat significatif le cas échéant.
@@ -37,12 +37,12 @@ Utiliser les sections suivantes :
 - `## Invariants vérifiés` avec les invariants pertinents et leur résultat.
 - `## Évaluation des tests` avec les références et le périmètre des preuves réutilisées, les contrôles réellement nouveaux et les lacunes significatives.
 - `## Évaluation du périmètre` précisant si le commit reste dans le périmètre prévu.
-- `## Recommandation finale` avec l’une des décisions suivantes : accepter le checkpoint, corriger les constats avant le prochain jalon ou bloquer le checkpoint.
+- `## Recommandation finale` : accepter la révision examinée, corriger les constats avant livraison ou bloquer la livraison.
 
-Un **BLOCKER** exige **BLOCKED**. Un constat **IMPORTANT** exige **CHANGES RECOMMENDED** ou **BLOCKED**. Résoudre ces deux niveaux avant d’accepter le checkpoint. Utiliser **PASS WITH MINOR FINDINGS** pour des constats mineurs uniquement et **PASS** pour une revue complète sans constat significatif.
+Un **BLOCKER** exige **BLOCKED**. Un constat **IMPORTANT** exige **CHANGES RECOMMENDED** ou **BLOCKED**. Résoudre ces deux niveaux avant livraison. Utiliser **PASS WITH MINOR FINDINGS** pour des constats mineurs uniquement et **PASS** pour une revue complète sans constat significatif.
 
 Utiliser uniquement les niveaux de sévérité suivants :
 
 - **BLOCKER** — violation d’un invariant produit, de la correction, de la confidentialité, de la sécurité ou de l’intégrité des données à corriger avant de poursuivre.
-- **IMPORTANT** — défaut concret ou risque de régression significatif à corriger normalement avant le prochain jalon.
+- **IMPORTANT** — défaut concret ou risque de régression significatif à corriger avant livraison.
 - **MINOR** — problème réel à faible impact, facultatif sauf s’il est trivial.

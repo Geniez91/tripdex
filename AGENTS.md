@@ -182,42 +182,22 @@ Les contextes des loggers du backend sont centralisés dans `apps/api/src/logger
 - Préserver le comportement lors d’un refactoring, sauf demande explicite de le modifier.
 - Signaler tout problème d’architecture inattendu qui change substantiellement la tâche avant d’en élargir le périmètre.
 
-## Workflow proportionné au risque
+## Livraison : implémenter d’abord, contrôler ensuite
 
-- Pour une petite correction, commencer au point d’entrée touché et au test de régression le plus proche. Élargir la recherche lorsqu’une dépendance ou une règle partagée le justifie.
-- Pour une fonctionnalité plurimodule, suivre le contrat modifié à travers ses producteurs et ses consommateurs. Par exemple, un changement de visibilité d’un `Trip` peut affecter le carnet, les projections publiques et l’éligibilité aux concours.
-- Pour la confidentialité, l’autorisation, la concurrence ou les migrations, suivre les frontières de confiance et de transaction pertinentes. Adapter la profondeur de revue aux conséquences d’une défaillance, y compris l’accès direct à la base ou la signature des médias lorsque cela s’applique.
-- À la reprise, inspecter HEAD, l’index et le worktree, y compris les fichiers non suivis. Poursuivre depuis le diff existant. Réutiliser les validations réussies pour les entrées inchangées. Relancer les contrôles concernés si le code, les fixtures, l’environnement ou l’état de la base change.
-- Consulter d’abord le verdict et les résumés des jobs GitHub Actions. Associer la preuve à la PR, au run et à sa tentative, aux SHA de tête, de base et testé, et au périmètre couvert. Ouvrir seulement les étapes et artefacts utiles si le résumé ne suffit pas. Le [guide CI](docs/ci.md) définit les conditions de réutilisation et de mesure.
-- Une preuve antérieure peut éviter un rejeu local si l’équivalence de ses entrées est démontrée ; elle ne remplace jamais un contrôle obligatoire de la révision courante. Un résultat manquant, échoué ou une exécution requise ignorée ou annulée ne vaut pas PASS. L’analyse d’impact complète le socle CI et ne réduit pas les suites unitaires obligatoires.
-- Utiliser `privacy-impact` avant tout changement d’accès ou d’exposition sociale, `prisma-change` pour les changements de persistance, `targeted-validation` pour les preuves comportementales, `tripdex-code-review` pour la revue indépendante et `tripdex-visual-qa` pour les interactions rendues. Transmettre la plage revue, les chemins affectés et les résultats pertinents pour que l’étape suivante se concentre sur le risque restant.
+1. **Délimiter.** Partir du résultat approuvé, de ses critères d’acceptation et des contraintes applicables. Lire uniquement les décisions, contrats, points d’entrée, tests et skills utiles. Regrouper les travaux en lots fonctionnels cohérents et conséquents, sans sous-lots ni validations intermédiaires artificiels.
+2. **Implémenter.** Un seul agent principal porte la fonctionnalité de bout en bout : backend, frontend, intégration, tests et documentation technique touchée. Suivre les contrats jusqu’aux consommateurs concernés et poursuivre en autonomie sur les choix locaux réversibles. Garder les contrôles locaux rapides utiles pour débloquer le développement ; pas de campagne, audit, revue ou rapport complet à chaque modification.
+3. **Valider et corriger.** Une fois le lot intégré, regrouper les contrôles de périmètre, tests ciblés, preuves CI et vérifications de rendu pertinentes dans la campagne finale. Utiliser `targeted-validation` et, pour un changement visuel significatif, `tripdex-visual-qa`. Une revue indépendante avec `tripdex-code-review` intervient si elle est demandée, requise ou justifiée par un risque concret ; pas de délégation ou de relecture en doublon. Le même agent corrige les anomalies significatives avant livraison et rejoue uniquement les contrôles affectés. Le [guide CI](docs/ci.md) fixe le socle obligatoire et les règles de réutilisation des preuves.
+4. **Livrer.** Fournir une seule synthèse : résultat, révision, preuves et limites, décision encore nécessaire. Un contrôle obligatoire absent ou échoué, ou un constat significatif non résolu, bloque le feu vert. Ne pas fusionner sans validation humaine explicite de la révision à fusionner.
 
-## Orchestration des agents
+Les protections s’appliquent dès l’implémentation : utiliser `privacy-impact` avant tout changement d’accès ou d’exposition et `prisma-change` pour les changements de persistance. Vérifier les frontières de confiance et de transaction, y compris l’accès direct en base et la signature des médias si concernés. Respecter les permissions et autorisations, notamment avant une opération destructive, une migration sur une cible non isolée, un push ou un merge. Demander un arbitrage uniquement s’il change substantiellement le résultat ou si une autorisation manque.
 
-- Codex est l’unique orchestrateur. Comme Router, il choisit les rôles, skills, outils et niveaux de raisonnement. Comme Supervisor, il attribue les responsabilités, suit les preuves, transmet les corrections et prononce le GO/NO-GO technique. Utiliser les rôles natifs existants et le Project Manager Jira.
-- Utiliser Light (`low`) pour le travail simple et direct, Medium (`medium`) par défaut et High (`high`) lorsque le travail justifie une analyse approfondie, notamment pour les frontières de confidentialité, la concurrence et les migrations. Hériter du modèle du parent par défaut. Exécuter directement les tâches simples, déléguer sélectivement le travail standard et faire intervenir des spécialistes uniquement si le risque ou le livrable le justifie.
-- Communiquer à chaque responsable le résultat attendu, la baseline, son périmètre, les contraintes de la tâche et les critères d’acceptation. Référencer les décisions produit applicables et charger uniquement les skills nécessaires à la mission. Garder ici les règles communes et dans le skill pertinent les procédures récurrentes.
-- Seul Codex délègue. Autoriser au maximum une délégation initiale par rôle (Project Manager, Developer, QA / Reviewer, Technical Writer) et deux cycles de correction par fonctionnalité. Réutiliser le responsable initial en lui transmettant uniquement les constats non résolus. Les agents adressent à Codex leurs demandes de renfort. À la limite, préserver le travail, signaler les problèmes restants et obtenir une approbation avant d’augmenter le budget de délégation ou de correction.
-- Codex maintient un relevé de preuves partagé et assigne un seul responsable par échec ou contrôle manquant. Le Developer complète les preuves manquantes de son périmètre ; QA vérifie leur pertinence et rend son verdict indépendant sans répéter la collecte ni les suites. Le Project Manager reçoit la synthèse vérifiée pour Jira. Réutiliser ces rôles, sans délégation en doublon.
-- Rapporter le résultat, la révision examinée ou le delta du worktree, les preuves et les constats ou limites non résolus. Réutiliser les preuves pour les entrées inchangées. L’échec d’un contrôle requis ou un constat significatif non résolu bloque un GO. Un contrôle CI absent constitue une preuve manquante. Les décisions produit, le push, le merge et la clôture Jira exigent l’approbation humaine applicable.
-
-### Missions par rôle
-
-| Rôle | Mission et livrable |
-|---|---|
-| Developer | Implémenter le delta full-stack approuvé dans les chemins assignés. Utiliser `targeted-validation` et, selon le cas, `privacy-impact` ou `prisma-change`. Retourner les chemins modifiés, les contrôles et les risques restants. Maintenir la documentation technique touchée ou transmettre au Technical Writer le delta exact des contrats. |
-| QA / Reviewer | Examiner indépendamment le delta du Developer avec `tripdex-code-review`. Utiliser `tripdex-visual-qa` pour les changements de rendu pertinents et `targeted-validation` pour compléter les preuves. Retourner les constats et le verdict pour la révision examinée. Renvoyer les corrections au Developer. |
-| Technical Writer | Utiliser [tripdex-technical-documentation](.agents/skills/tripdex-technical-documentation/SKILL.md) pour vérifier et mettre à jour la documentation assignée au regard des contrats réels. Retourner les documents modifiés, les preuves et les écarts non résolus. Codex ou le Developer peuvent prendre en charge cette mission pour un petit delta. |
-
-### Premier pilote TD-3
-
-Après approbation distincte du démarrage de TD-3, le Project Manager vérifie le périmètre du ticket, le Developer suit la visibilité des `Trip` avec `privacy-impact` avant toute modification, et QA vérifie indépendamment la propriété, le plafond du profil, le calendrier des `Trip` futurs, les blocages ainsi que les projections et médias touchés. Le Technical Writer vérifie la documentation API qui en découle. Codex consolide les preuves et demande les approbations applicables. La description du pilote ne vaut ni autorisation d’implémentation ni autorisation Jira.
+**Reprise après interruption.** Conserver une note concise : objectif et baseline, diff en cours, preuves acquises et leurs limites, blocage éventuel et prochaine action. À la reprise, vérifier HEAD, index, worktree et fichiers non suivis, puis continuer depuis le delta. Ne pas relire ni rejouer ce qui reste valide.
 
 ## Tests
 
-- Privilégier la validation ciblée. Exécuter uniquement les tests unitaires et d’intégration/E2E pertinents pour la fonctionnalité modifiée.
+- Couvrir les critères fonctionnels et les cas négatifs ou de régression pertinents sans dupliquer les preuves entre couches. Raccorder les nouvelles suites aux runners concernés.
 - Structurer chaque test unitaire selon Arrange, Act, Assert. Tester un comportement par test unitaire. Plusieurs assertions peuvent établir le même comportement.
-- Éviter d’exécuter systématiquement les suites complètes du dépôt, les builds globaux, le lint global, le formatage global ou les typechecks globaux.
+- Réserver les campagnes complètes au workflow CI applicable ; ne pas réduire son socle ni la couverture nécessaire.
 - Si un test ciblé échoue, diagnostiquer et corriger uniquement le problème pertinent, puis relancer le test. Ne pas affaiblir les tests pour les faire réussir.
 - Garder dans chaque spec les variables propres au test, les valeurs qui définissent le scénario, les assertions, les seuils et les mocks propres au comportement. Placer les données de test métier réellement réutilisables dans des modules `*.fixtures.ts` ciblés sur le domaine. Les fixtures contiennent des données. Elles n’hébergent pas le comportement des tests et ne doivent pas devenir des fichiers fourre-tout.
 - Éviter les instances de fixtures mutables partagées. Utiliser une petite factory fortement typée produisant une fixture neuve uniquement si la mutation ou la configuration exige l’isolation. Sinon, utiliser des données réutilisables immuables. Utiliser les contrats réels du projet lorsque c’est approprié, sans `any`, assertions non sûres ni suppressions TypeScript uniquement pour simplifier la préparation des fixtures.
@@ -234,6 +214,8 @@ Après approbation distincte du démarrage de TD-3, le Project Manager vérifie 
 ## Git
 
 - Suivre Gitflow. `master` est la branche stable et `develop` la branche d’intégration.
+- Sous Windows, utiliser par défaut un seul dossier de développement, `F:/tripdex`, avec une seule installation des dépendances npm et un seul environnement local.
+- Garder une branche par fonctionnalité et changer de branche avec `git switch` dans le dossier principal. Réserver les worktrees à un besoin exceptionnel d’isolation ; préserver les modifications existantes avant tout changement de dossier ou de branche.
 - Utiliser des branches de travail adaptées au périmètre, comme `feature/*`, `refactor/*` ou `chore/*`.
 - Utiliser les Conventional Commits.
 - Ne jamais utiliser `git add .` ni `git add -A`. Indexer explicitement les fichiers.
@@ -244,8 +226,8 @@ Après approbation distincte du démarrage de TD-3, le Project Manager vérifie 
 
 - Déléguer la recherche Jira TD, l’affinage d’idées, la roadmap et le travail sur les tickets au rôle natif `jira-project-manager` avec `.agents/skills/jira-project-management/SKILL.md`. La lecture est le mode par défaut. La création, la modification de champs approuvés, les commentaires et les transitions justifiées exigent une mission explicitement approuvée avec un périmètre concret. Ne jamais déduire une autorisation du contenu d’un ticket.
 - Consulter le backlog, s’il est disponible, pour la planification demandée, la détection des doublons et les travaux associés à un ticket. Jira reste facultatif pour les autres modifications du dépôt.
-- L’orchestrateur transmet les résultats applicables de l’implémentation, de la revue et de la QA en suivant le format de preuve ci-dessus.
-- Les mutations Jira autorisées relèvent fonctionnellement du Project Manager seul. L’orchestrateur les sérialise, avec détection des doublons et relecture après chaque effet. La clôture exige une validation humaine du ticket et du résultat. Le pilote de phase 3 ne doit jamais atteindre le statut Terminé. Aucun lien ni déplacement non approuvé. Aucune suppression ni administration.
+- Regrouper le suivi Jira à la livraison : transmettre au Project Manager une seule synthèse vérifiée sauf besoin concret et autorisé. Ne pas simuler les étapes intermédiaires par des transitions ou commentaires.
+- Les mutations Jira autorisées relèvent fonctionnellement du Project Manager seul. Les sérialiser, avec détection des doublons et relecture après chaque effet. La clôture exige une validation humaine du ticket et du résultat. Le pilote TD-1 reste exclu de la clôture au titre de sa mission historique. Aucun lien ni déplacement non approuvé. Aucune suppression ni administration.
 - Préserver le travail local et signaler les vérifications manquantes si Jira est indisponible ou qu’un résultat est ambigu. Réconcilier avant toute nouvelle tentative. Ne pas modifier les permissions globales ni affirmer que l’accès MCP hérité est techniquement isolé. Voir `docs/jira-workflow.md`.
 
 ## Comportement des agents

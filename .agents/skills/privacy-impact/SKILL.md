@@ -25,8 +25,8 @@ Partir de la ressource, du changement proposé et des acteurs dont l’accès po
 5. **CONCURRENCE** — Identifier les permissions qui peuvent évoluer entre leur vérification et leur utilisation. Si l’ordre importe, localiser la transaction et la synchronisation partagée avec l’opération qui modifie les permissions.
 6. **ÉTAT HISTORIQUE** — Déterminer le devenir des enregistrements et références existants après un changement de visibilité ou un blocage. Distinguer le masquage d’une référence de la modification d’un décompte historique.
 
-## Transmission
+## Vérification finale
 
 Noter uniquement les chemins concernés, la politique à réutiliser et les consommateurs non couverts. Pour chaque risque significatif, préciser les résultats attendus pour les cas autorisés et refusés ainsi que les preuves nécessaires. Signaler les décisions produit non résolues avant de modifier la sémantique historique.
 
-Transmettre les cas pertinents à `targeted-validation`. Cette analyse courte précède l’implémentation. L’exécution des tests et la revue indépendante du diff relèvent de leurs skills respectifs.
+Cette analyse courte précède le changement d’accès ; elle ne nécessite ni audit séparé ni délégation. Couvrir les cas pertinents avec `targeted-validation` dans la campagne finale, sauf vérification nécessaire pour poursuivre sans risque.
