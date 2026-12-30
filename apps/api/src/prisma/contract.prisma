@@ -13,6 +13,7 @@ model User {
   residenceCountry Country? @relation(fields: [residenceCountryId], references: [id], onDelete: SetNull)
 
   trips Trip[]
+  personalCollections PersonalCollection[]
   tripProjects TripProject[]
   countryPreferences UserCountryPreference[]
   cityPreferences UserCityPreference[]
@@ -81,6 +82,7 @@ model Place {
   providerMappings PlaceProviderMapping[]
   tripPlaces       TripPlace[]
   collectionMemberships CollectionMember[]
+  personalCollectionMemberships PersonalCollectionMember[]
   userPreferences UserPlacePreference[]
 
   createdAt TimestamptzString @default(now())
@@ -290,6 +292,29 @@ model CollectionMember {
   @@unique([collectionId, position])
   @@index([placeId])
 }
+model PersonalCollection {
+  id String @id @default(uuid())
+  userId String
+  name String
+  createdAt TimestamptzString @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  members PersonalCollectionMember[]
+
+  @@index([userId, createdAt, id])
+  @@rls
+}
+
+model PersonalCollectionMember {
+  collectionId String
+  placeId String
+  collection PersonalCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  place Place @relation(fields: [placeId], references: [id], onDelete: Restrict)
+
+  @@id([collectionId, placeId])
+  @@index([placeId])
+  @@rls
+}
+
 model UserCountryPreference {
   userId String
   countryId String

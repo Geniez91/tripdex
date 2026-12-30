@@ -32,6 +32,7 @@ const referenceReads = {
   "/me/visited-cities": [],
   "/me/trips": [],
   "/me/progression": emptyProgression,
+  "/me/dex/personal-collections": { collections: [], nextOffset: null },
   "/me/preferences": { countries: [], cities: [], places: [] } satisfies TPreferences,
   "/me/activity/inspiration/countries": { items: [], hasFriends: false, nextOffset: null } satisfies IInspirationPage,
 };

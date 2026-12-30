@@ -68,7 +68,9 @@ function mount(collections, status = "success") {
     app.component(component, { props: ["tag"], render() { return Vue.h(this.tag || "div", this.$slots.default?.()); } });
   }
   app.component("VIcon", { render: () => Vue.h("i") });
+  app.component("ClientOnly", { render() { return this.$slots.default?.(); } });
   app.component("TripdexPreferenceActions", { render: () => Vue.h("preference-action") });
+  app.component("TripdexPersonalCollections", { render: () => null });
   const root = node("root");
   app.mount(root);
   const find = (tag, el = root) => el.children.flatMap(child => [
